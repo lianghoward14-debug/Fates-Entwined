@@ -1,3 +1,4 @@
+import {bindSeat,seatSide} from './four-player-seats.mjs';
 function isOpponentAli(card, playerIndex){
   return String(card?.id || '') === 'bh03'
     && (Number(card.owner) !== Number(playerIndex)
@@ -35,6 +36,21 @@ export function isProtectedHandLimitCard(card, playerIndex){
 }
 
 export function refreshHandLimitRequirement(state){
+  if(!state.fourPlayer)return refreshBoundHandLimit(state);
+  if(state.pendingPrompt || state.effectStack?.length){state.pendingHandLimit=null;return null;}
+  const previous=[...state.fourPlayer.boundSeats];
+  let requirement=null;
+  for(const seatId of (state.activePlayer===0?[0,1,2,3]:[3,0,1,2])){
+    bindSeat(state,seatId);
+    const side=seatSide(seatId),player=state.players[side];
+    if(side!==state.activePlayer && player.hand.some(card=>isOpponentAli(card,side)&&card.counters?.aliHandLimitPendingUntilTurnStart))continue;
+    const limit=activeHandLimit(state,side),required=Math.max(0,player.hand.length-limit);
+    if(required){requirement={playerIndex:side,seatId,limit,required};break;}
+  }
+  for(const seat of previous)bindSeat(state,seat);
+  state.pendingHandLimit=requirement;return requirement;
+}
+function refreshBoundHandLimit(state){
   if(state.pendingPrompt || state.effectStack?.length){
     state.pendingHandLimit = null;
     return null;

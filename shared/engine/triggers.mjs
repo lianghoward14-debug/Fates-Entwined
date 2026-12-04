@@ -167,7 +167,8 @@ export function collectTriggeredOperations(state, event){
           playerIndex:sourceController === 0 ? 1 : 0,
           sourceIid,
           sourceController,
-          reason:'MARKED_FOR_DEATH'
+          reason:'MARKED_FOR_DEATH',
+          ...(state.fourPlayer && Number.isInteger(departed?.seatId)?{targetSeatId:departed.seatId}:{})
         });
       }
     }

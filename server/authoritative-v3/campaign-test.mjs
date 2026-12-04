@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {Campaigns} from './campaigns.mjs';
+import {createFourPlayerState} from '../../shared/engine/four-player.mjs';
+import {playerForSeat} from '../../shared/engine/four-player-seats.mjs';
+import {applyOperation} from '../../shared/engine/operations.mjs';
+import {zoneScore} from '../../shared/engine/scoring.mjs';
+
+const db=new DatabaseSync(':memory:'),battles=new Map();
+const options={db,cardPool:['08','32'],makeDeck:()=>Array(40).fill('08'),readBattle:id=>battles.get(id),startBattle:run=>{
+  const matchId=run.id+':'+run.attempt;battles.set(matchId,{turn:8,moralePressure:{morale:[150,0]}});
+  return {matchId,players:run.party.filter(Boolean).map(p=>({playerId:p.id,token:'private-'+p.id}))};
+}};
+let service=new Campaigns(options),view=service.create('host',{name:'First expedition'}),id=view.id;
+service.join('ally',id,{playerName:'Ally'});
+assert.throws(()=>service.get('outsider',id),/Join/);
+view=service.get('host',id);
+const act=(uid,type,extra={})=>{const current=service.get(uid,id);return service.action(uid,id,{type,revision:current.revision,...extra});};
+act('host','ready');act('ally','ready');act('host','confirm');
+assert.throws(()=>service.join('outsider',id,{}),/reserved/);
+act('host','ready');act('ally','ready');view=act('host','start');
+assert.equal(view.credential.token,'private-host');
+assert(!JSON.stringify(view).includes('private-ally'));
+assert.throws(()=>act('host','reward',{points:999999}),/Unknown/);
+battles.get(view.matchId).outcome={winner:0};
+view=service.get('host',id);assert.equal(view.phase,'shop');assert.equal(view.score,1800);assert.equal(view.inventory.embers,180);
+const originalWallet=view.inventory.embers;
+assert.equal(service.get('host',id).inventory.embers,originalWallet,'reward is not repeated');
+act('host','buy',{offerId:'card-0'});
+assert.throws(()=>act('host','buy',{offerId:'card-0'}),/unavailable/);
+view=service.get('host',id);assert.equal(view.inventory.collection.length,41);
+assert.equal(service.get('ally',id).inventory.collection.length,40);
+act('host','buy',{offerId:'ward'});assert.equal(service.get('host',id).inventory.wards,1);
+act('host','ready');act('ally','ready');view=act('host','continue');assert.equal(view.stage,1);
+service=new Campaigns(options);view=service.get('host',id);
+assert.equal(view.stage,1);assert.equal(view.inventory.embers,20);assert.equal(view.score,1800);
+assert.equal(service.list('host').length,1);
+const second=service.create('host',{});assert.equal(second.inventory.embers,0);assert.equal(second.inventory.collection.length,40);
+
+const state=createFourPlayerState({matchId:'campaign-buffs',seed:'campaign',cardDefinitions:[{id:'08',name:'Plain',type:'Supporter',fate:10,cost:0}],players:Array.from({length:4},(_,i)=>({id:'p'+i,deckIds:Array(40).fill('08')}))});
+const sizes=[0,1,2].map(i=>playerForSeat(state,i).hand.length);
+state.campaign={buff:{doubleTheft:true,zoneMultiplier:1.15}};
+applyOperation({state,events:[],ruleEvents:[]},{type:'RANDOM_STEAL_HAND',fromPlayerIndex:0,toPlayerIndex:1,sourceController:1});
+for(let i=0;i<3;i++)assert.equal(playerForSeat(state,i).hand.length,sizes[i]-2);
+const unit=state.players[1].hand.shift();unit.owner=1;unit.controller=1;state.board[0][0][0]=unit;
+assert.equal(zoneScore(state,0,1),14);
+db.close();
+console.log('PASS: saved party, private credentials, checkpoint resume, once-only rewards, isolated shops, boss buffs');

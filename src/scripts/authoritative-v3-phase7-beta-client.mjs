@@ -169,6 +169,12 @@ async function matchmakingIdentityToken(){
   return `session:${matchmakingClientSession()}`;
 }
 
+function campaignClientIdentity(){
+  const key='fateCampaignIdentityV1';
+  let id=localStorage.getItem(key);
+  if(!id){id='campaign:'+crypto.randomUUID();localStorage.setItem(key,id);}
+  return id;
+}
 async function matchmakingRequest(route, {method = 'GET', body} = {}){
   const spectatorAccount=(route.includes('/spectator-snapshot')||body?.queueMode==='warfront')?(globalThis.FateOnline?.auth?.currentUser||globalThis.FATE_ONLINE?.user):null;
   const spectatorToken=await spectatorAccount?.getIdToken?.();
@@ -179,7 +185,7 @@ async function matchmakingRequest(route, {method = 'GET', body} = {}){
         authorization:`Bearer ${await matchmakingIdentityToken()}`,
         'content-type':'application/json',
         'x-fate-client-version':CLIENT_VERSION,
-        'x-fate-client-session':matchmakingClientSession(),
+        'x-fate-client-session':route.startsWith('/v3/beta/campaigns')?campaignClientIdentity():matchmakingClientSession(),
         ...(spectatorToken?{'x-fate-spectator-account-token':spectatorToken}:{}),
         ...(ORGANIC_TEST_IDENTITY_ENABLED ? {'x-fate-organic-fixture':'1'} : {})
       },
@@ -869,6 +875,14 @@ async function startSpectating({matchId, playerIndex:requestedPerspective = 0} =
 globalThis.fateAuthorityV3Beta = Object.freeze({
   readTurnClock,
   apiBaseUrl:API_URL,
+  campaignRequest(path='',options={}){
+    if(!/^([A-F0-9]{10}(\/(join|action))?)?$/.test(path))throw new Error('Invalid campaign route');
+    return matchmakingRequest('/v3/beta/campaigns'+(path?'/':'')+path,options);
+  },
+  fourPlayerLobbyRequest(path='',options={}){
+    if(!/^([A-F0-9]{10}(\/(join|action))?)?(\?randomized=(true|false))?$/.test(path))throw new Error('Invalid lobby route');
+    return matchmakingRequest('/v3/beta/four-player/lobbies'+(path&&!path.startsWith('?')?'/':'')+path,options);
+  },
   connect,
   disconnect,
   sendCommand,

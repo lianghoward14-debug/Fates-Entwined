@@ -21,7 +21,9 @@
     // Eight ember orbit, rising flame, and the final warm pulse.
     '121':[['fuse',.08,.54,2350],['crack',.38,.18,1680],['rise',.58,.58,340],['firebolt',1.07,.36,1020]],
     // One ritual seal forms before the spirit rises through it.
-    '122':[['wind',.08,.66,560],['specter',.42,.68,780],['chord',.80,.64,392],['ping',1.28,.44,784]],
+    '122':[['veil',.12,1.66,400],['spirit-rise',.42,1.16,250],['seal',1.17,.77,522]],
+    // Six markers converge before Hsei-Ling's central tactical lock.
+    'bh15':[['marker',.09,.21,420],['marker',.20,.21,485],['marker',.31,.21,550],['marker',.42,.21,620],['marker',.53,.21,690],['converge',.70,.84,260],['seal',1.30,.46,550]],
     // Sunward Seal: dry flame crackle on the warm half, then a low water swell as the halves meet.
     '130':[['fuse',.08,.58,2600],['surf',.27,1.04,470],['water',.82,.62,620],['ping',1.33,.37,760]],
     // Seconds match normalized visual beats multiplied by the two-second duration.
@@ -113,7 +115,7 @@
  '77':['surf',410,.58,3,.4], '100':['sand',990,.57,4,.3], 'bh18':['engine',85,.56,5,0],
  'bh17':['engine',85,.58,7,.65],
  '15':['glass',392,.57,6,.5], '34':['paper',460,.58,6,.6],
- '55':['glass',190,.59,4,.7], '85':['sand',560,.62,3,.6], '36':['steel',190,.49,3,0], 'bh02':['electric',520,.46,3,.3],
+ '55':['glass',190,.59,4,.7], '85':['sand',560,.62,3,.6], 'bh15':['tactical',290,.62,6,0], '36':['steel',190,.49,3,0], 'bh02':['electric',520,.46,3,.3],
  'bh08':['silk',300,.6,5,.15], '57':['steel',310,.5,12,.3], '12':['wing',630,.47,3,.4], '23':['glass',440,.57,5,.5],
  '41':['glass',170,.61,6,.5], '89':['sand',880,.56,5,.3],
  '35':['steel',270,.46,3,.35], '88':['sand',1000,.52,4,.5], '11':['paper',940,.45,3,.3], '46':['stone',85,.5,3,0],
@@ -151,6 +153,7 @@
   delete motion['bh04'];
   const sampleBuffers = new Map();
   const approvedMediaFiles={
+    '122':'ellie_ghost_breath_rise.wav',
     '07':'maja_armored_advance.wav',
     '43':'mark_kemper_projector_and_paper.wav',
     '46':'phil_pillars_and_crown.wav',
@@ -259,7 +262,7 @@ if(String(id)==='bh17'){const gain=ac.createGain();gain.gain.value=Math.min(1,vo
  '77':'canyon','100':'ice','bh18':'stone',
  'bh17':'stone',
       '15':'harp','34':'dance',
-      '55':'space','85':'specter','36':'chain','bh02':'mechanism','bh08':'chuckle','57':'mechanism','12':'wing','23':'harp',
+      '55':'space','85':'specter','122':'spirit-breath','bh15':'tactical','36':'chain','bh02':'mechanism','bh08':'chuckle','57':'mechanism','12':'wing','23':'harp',
       '41':'glass','89':'ice',
       '35':'blade','88':'ice','11':'parchment',
       '10':'implosion','19':'river','bh12':'garden',
@@ -334,8 +337,24 @@ if(String(id)==='bh17'){const gain=ac.createGain();gain.gain.value=Math.min(1,vo
         }else if(material==='dance'){
           sample=(Math.sin(phase)+Math.sin(phase*2)*.28+Math.sin(phase*3)*.13)*.28*swell*(.7+.3*Math.sin(sec*18));
           sample+=low*2*Math.exp(-sec*22);
+        }else if(material==='spirit-breath'){
+          const drift=Math.sin(phase*(1+.08*u))*.15;
+          sample=role==='veil'?low*1.5*swell
+            :role==='spirit-rise'?drift*swell
+            :(Math.sin(phase)*.085+low*.18)*swell;
         }else if(material==='specter'){
-          sample=(Math.sin(phase*(.6+.08*Math.sin(sec*13)))*.24+Math.sin(phase*.89)*.1+low*3)*swell;
+          // A breathy, detuned voice rises through the ritual circle; the seal
+          // resolves as a soft bell without a percussive hit.
+          const drift=Math.sin(phase*(.70+.035*Math.sin(sec*8)))*.21
+            +Math.sin(phase*.707+Math.sin(sec*6)*1.3)*.13;
+          sample=(drift+low*3.6+high*.045)*swell*(role==='spirit-rise'?1.2:.75);
+          if(role==='seal')sample+=Math.sin(phase*1.94)*.32*Math.exp(-sec*5.5);
+        }else if(material==='tactical'){
+          const pulse=Math.exp(-sec*(role==='marker'?24:5));
+          const body=Math.sin(phase*.56)*.22+Math.sin(phase*1.49)*.13;
+          sample=(body+high*.085)*pulse;
+          if(role==='converge')sample+=(Math.sin(phase*(.43+.22*u))*.25+low*3.1)*swell;
+          if(role==='seal')sample+=Math.sin(phase*.52)*.32*Math.exp(-sec*6);
         }else if(material==='chuckle'){
           const pulse=Math.sin(sec*Math.PI*8)**4;
           sample=(Math.sin(phase*(1-.25*u))*.32+Math.sin(phase*2.07)*.12+n*.09)*pulse*swell;

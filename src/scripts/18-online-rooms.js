@@ -2938,10 +2938,17 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       '_serverPendingModalAction','_serverPendingZonePick','_serverPendingMove','_serverPendingCardPick','_westCaribNext',
       '_consolidating','_wolfCreekMoving','_expMoving','_berkeleyMoving','_bh01Moving',
       '_landscapeMoving','_busserMoving','_busserMovingCard','_markSelecting','_havanoDeploying','_boardTargeting',
-      '_phase7CoinFlip','_phase7PendingPrompt','_phase7PendingHandLimit','_phase7Outcome','_phase7Geometry','_phase7Statuses','_phase7Revision','_phase7ViewerIndex','_phase7ZoneScores','_moralePressure','_saboteurConcealment'
+      '_fourPlayerOnline','_phase7CoinFlip','_phase7PendingPrompt','_phase7PendingHandLimit','_phase7Outcome','_phase7Geometry','_phase7Statuses','_phase7Revision','_phase7ViewerIndex','_phase7ZoneScores','_moralePressure','_saboteurConcealment'
     ].forEach(function(k){
       if(Object.prototype.hasOwnProperty.call(state, k)) g[k] = cloneOnlinePlain(state[k]);
     });
+    if(g._fourPlayerOnline){
+      window.FATE_RUNTIME_FORCE_DOM_BOARD=true;
+      document.documentElement.classList.add('fourplayer-mode','fourplayer-online-mode');
+    }else if(document.documentElement.classList.contains('fourplayer-online-mode')){
+      window.FATE_RUNTIME_FORCE_DOM_BOARD=false;
+      document.documentElement.classList.remove('fourplayer-online-mode','fourplayer-mode');
+    }
     [0, 1].forEach(function(playerIndex){
       if(Number(previousHardCapCounts[playerIndex] || 0) < 5
         && Number(g.supportersSetForCapThisTurn?.[playerIndex] || 0) >= 5
@@ -3172,6 +3179,8 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
   function phase7CardToLegacy(card, projectedState){
     if(!card || typeof card !== 'object') return null;
     const next = cloneOnlinePlain(card) || {};
+    if(Number.isInteger(card.seatId))next._fourPlayerSeat=card.seatId;
+    if(card.aiProtected)next._fourPlayerProtected=true;
     // The shipping renderer and scoring helpers use `owner` as the current
     // controller.  Authoritative state preserves printed ownership separately
     // and records control in `controller`; copying the printed owner through
@@ -3745,6 +3754,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       _phase7Outcome:cloneOnlinePlain(projected.outcome || null),
       _phase7Geometry:cloneOnlinePlain(projected.geometry || null),
       _phase7Statuses:cloneOnlinePlain(projected.statuses || []),
+      _fourPlayerOnline:cloneOnlinePlain(projected.fourPlayer || null),
       _saboteurConcealment:cloneOnlinePlain(projected.saboteurConcealment || null),
       _phase7ZoneScores:cloneOnlinePlain(projected.zoneScores || null),
       _snowyVillageUses:[0,1].map(function(playerIndex){
@@ -18512,6 +18522,9 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       };
     }
   });
+  window.fatePhase7MarkAlliedCard = function(card,marked){
+    return phase7SubmitCommand({type:'MARK_ALLIED_CARD',payload:{cardIid:card.iid,marked}});
+  };
   window.fatePhase7CanActivateSource = phase7CanActivateSource;
   window.fatePhase7PopulateCardActions = phase7PopulateCardActions;
   window.fatePhase7HandleHandDrop = phase7HandleHandDrop;

@@ -163,17 +163,28 @@
 
   window.resolveLedgerArchive = async function(player, source, options = {}){
     const game = G;
+    if(game._fourPlayerState && options.targetSeatId===undefined){
+      const actor=player===1?3:(window.getFourPlayerActingSeat?.()??0);
+      const chosen=(options.deckOwner??player)!==player ? await window.chooseFourPlayerOpponent(player,'oligarch') : null;
+      const ids=chosen ? [chosen.id] : [actor];
+      for(const id of ids){
+        if(G!==game)return;
+        await window.resolveLedgerArchive(player,source,{...options,targetSeatId:id});
+      }
+      return;
+    }
     const deckOwner = options.deckOwner ?? player;
-    const title = options.title || 'The Hidden Archive';
-    const deck = game.players[deckOwner].deck;
+    const target=game._fourPlayerState && Number.isInteger(options.targetSeatId) ? game._fourPlayerState.seats[options.targetSeatId] : game.players[deckOwner];
+    const title = (options.title || 'The Hidden Archive') + (game._fourPlayerState && deckOwner!==player ? ' - '+target.name : '');
+    const deck = target.deck;
     const top = deck.slice(0,5);
     if(!top.length){ if(typeof toast === 'function') toast(title+': the deck is empty.'); return; }
     const apply = ordered=>{
       if(G !== game) return false;
-      const remaining = new Map(game.players[deckOwner].deck.map(card=>[String(card.iid),card]));
+      const remaining = new Map(target.deck.map(card=>[String(card.iid),card]));
       const arranged = ordered.map(card=>remaining.get(String(card.iid))).filter(Boolean);
       const ids = new Set(arranged.map(card=>String(card.iid)));
-      game.players[deckOwner].deck = arranged.concat(game.players[deckOwner].deck.filter(card=>!ids.has(String(card.iid))));
+      target.deck = arranged.concat(target.deck.filter(card=>!ids.has(String(card.iid))));
       if(typeof log === 'function') log(player === 0 ? 'p1' : 'p2',title+': rearranged '+arranged.length+' cards.');
       return true;
     };
@@ -191,7 +202,7 @@
     game._ledgerArchivePending = true;
     try{
       if(typeof waitForEffectPresentationBeforeChoice === 'function') await waitForEffectPresentationBeforeChoice();
-      await window.openLedgerArchive(top,{key:'local-ledger:'+source.iid+':'+game.turn,title,opponentDeck:deckOwner !== player,onConfirm:apply});
+      await window.openLedgerArchive(top,{key:'local-ledger:'+source.iid+':'+game.turn+':'+(options.targetSeatId??deckOwner),title,opponentDeck:deckOwner !== player,onConfirm:apply});
     }finally{ delete game._ledgerArchivePending; }
   };
 })();

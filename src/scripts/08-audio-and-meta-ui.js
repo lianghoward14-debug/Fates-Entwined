@@ -2469,11 +2469,13 @@ const CARD_SOUNDS = {
   '84': '../new voices/84set', '85': '../new voices/85set', '86': '../new voices/86set',
   '87': '../new voices/87set', '88': '../new voices/88set', '89': '../new voices/89set',
   '90': '../new voices/90set', '99': '../new voices/99set', '100': '../new voices/100set',
-  '121': '121set', '122':'122set', '123':'123set', '124':'124set', '125':'125set', '126':'126set', '127':'127set', '130':'130set',
+  '121': '121set', '122':'122set', '123':'123set', '124':'124set', '125':'125set', '126':'126set', '127':'127set', '128':'128', '130':'130set',
   'bh01': 'bh-anicka-20261127', 'bh02': 'bh2', 'bh03': 'bh3', 'bh04': 'selva-anicka-20261127', 'bh05': 'bh5', 'bh06': 'bh6', 'bh07': 'bh7', 'bh08': 'bh8', 'bh09': 'bh9', 'bh10': 'bh10', 'bh11': 'bh11', 'bh12': 'bh12', 'bh13': 'bh13', 'bh14': 'bh14', 'bh15': 'bh15', 'bh16': 'bh16', 'bh17': 'bh17', 'bh18': 'bh18', 'bh19': 'bh19', 'bh20': 'bh20', 'bh25': 'bh25set'
 };
 const GAME_SONGS = Array.from({length:24}, (_,i)=>'board'+(i+1));
 const GAME_AUDIO_FALLBACKS = {
+  board6:'landscape9',
+  board21:'landscape24',
   board17:'../igb17/board17'
 };
 const IGB17_BACKGROUND_FILES = Object.freeze([
@@ -2482,7 +2484,7 @@ const IGB17_BACKGROUND_FILES = Object.freeze([
   'igb17/9.png','igb17/10.png'
 ]);
 const AVAILABLE_CARD_SOUND_FILES = new Set([
-  '121set','122set','123set','124set','125set','126set','127set','130set',
+  '121set','122set','123set','124set','125set','126set','127set','128','130set',
   '110',
   '109',
   '108',
@@ -3198,19 +3200,26 @@ function clearBh19TurnSongFade() {
   }
 }
 
-function playBh19TurnSongOnce(turnKey) {
+function playBh19TurnSongOnce(turnKey, sourceOverride) {
   const key = String(turnKey ?? 'turn');
   // The first successful High-T activation owns the song for this turn.
   // Further copies still stack their Fate modifier but never restart it.
-  if(_bh19TurnSong) return false;
+  let inheritedMusic=null;
+  if(_bh19TurnSong){
+    if(!sourceOverride || _bh19TurnSongKey===key)return false;
+    inheritedMusic=_bh19UnderlyingGameMusic;
+    clearBh19TurnSongFade();
+    _bh19TurnSong.pause();
+    _bh19TurnSong=null;
+  }
   if(!_musicEnabled || _currentScreen !== 's-game') return false;
   try{
-    const audio = new Audio(SET_VOICELINE_PATH('bh19song'));
+    const audio = new Audio(sourceOverride || SET_VOICELINE_PATH('bh19song'));
     audio.loop = true;
     audio.volume = 0;
     _bh19TurnSong = audio;
     _bh19TurnSongKey = key;
-    _bh19UnderlyingGameMusic = _gameMusic && !_gameMusic.paused ? _gameMusic : null;
+    _bh19UnderlyingGameMusic = inheritedMusic || (_gameMusic && !_gameMusic.paused ? _gameMusic : null);
     const targetVolume = _musicVol * _masterVol;
     const steps = 12;
     let step = 0;

@@ -15,7 +15,7 @@ export function chooseWarfrontCommand(legal,projection,context){
       settled=true;clearTimeout(timer);void worker.terminate();
       if(command)resolve(command);else reject(error||new Error('Warfront AI produced no move'));
     };
-    const timer=setTimeout(()=>finish(candidate,new Error('Warfront AI decision timed out')),4000);
+    const timer=setTimeout(()=>finish(candidate,new Error('Warfront AI decision timed out')),Math.max(250,Math.min(4000,Number(context.decisionMs)||4000)));
     worker.on('message',message=>{
       if(message.kind==='candidate')candidate=message.command;
       else finish(message.command||candidate);

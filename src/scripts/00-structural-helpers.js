@@ -9,7 +9,7 @@ function createEmptyBoard(zoneCount = 3, rowCount = 3, colCount = 3) {
         && window.FATE_EXPANDED_CONTESTED_ROW_ENABLED !== false);
       const uniformFour = expanded && (typeof window === 'undefined'
         || window.FATE_ZONE_444_LAYOUT_ENABLED !== false);
-      return Array(uniformFour ? 4 : (expanded && rowIndex === 1 ? 6 : colCount)).fill(null);
+      return Array(((typeof window !== 'undefined' && window.FATE_FOUR_PLAYER_MODE === true)) ? (rowIndex === 1 ? 6 : 5) : uniformFour ? 4 : (expanded && rowIndex === 1 ? 6 : colCount)).fill(null);
     })
   );
 }
@@ -22,6 +22,8 @@ function createEmptyExtraCells(zoneCount = 3, rowCount = 3) {
 
 function getPerspectivePlayerIndex() {
   if (typeof G === 'undefined' || !G) return 0;
+  // Allied AI temporarily changes aiPlayer; the human camera stays on the team.
+  if (G._fourPlayer) return G._fourPlayerLocalSeat===3?1:0;
   if (typeof G.viewerPlayerIndex === 'number') return G.viewerPlayerIndex;
   if (typeof G.localPlayerIndex === 'number') return G.localPlayerIndex;
   if (typeof G._onlinePlayerIndex === 'number') return G._onlinePlayerIndex;
@@ -510,6 +512,7 @@ function createCardInstance(cardDef, owner) {
   if (card.cantBeReduced === undefined) card.cantBeReduced = false;
   if (card.cantBeMoved === undefined) card.cantBeMoved = false;
   if (card.faceDown === undefined) card.faceDown = false;
+  if(typeof G!=='undefined' && G?._fourPlayer){card._fourPlayerSeat=card.owner===1?3:(window.getFourPlayerActingSeat?.()??0);delete card._fourPlayerProtected;}
   applyPermanentEffectImmunity(card);
   return card;
 }
@@ -619,6 +622,7 @@ function isOpponentEffectOnlyImmuneCard(card) {
 
 function isTargetImmuneToEffectOwner(card, effectOwner) {
   if (!card) return false;
+  if(effectOwner===0 && window.isFourPlayerAIProtected?.(card)) return true;
   if (isFullyEffectImmuneCard(card)) return true;
   const controller = card.controller === 0 || card.controller === 1 ? card.controller : card.owner;
   return isOpponentEffectOnlyImmuneCard(card) && typeof effectOwner === 'number' && Number(controller) !== Number(effectOwner);
@@ -1381,7 +1385,8 @@ function fatePushDiscard(playerIndex, cardOrCards, options = {}) {
       card.guerilla_transferred=true;
       card.guerilla_turnsLeft=5;
       card.guerilla_owner=playerIndex;
-      G.players[1-playerIndex].hand.push(card);
+      if(G._fourPlayer) window.distributeFourPlayerHandCard(playerIndex,card,'wine-country');
+      else G.players[1-playerIndex].hand.push(card);
       if(typeof resetCaliforniqueHandTenure==='function') resetCaliforniqueHandTenure(card,1-playerIndex);
       if(typeof showWineCountryGuerillaSentBanner==='function') showWineCountryGuerillaSentBanner();
       return;
@@ -1569,6 +1574,7 @@ function resetMatchTransientState() {
   G._aiRunning = false;
   G._turnInputLockUntil = 0;
   G._aiTurnToken = 0;
+  G._custardStatuses = [];
   G._aiOpponentMemory = null;
   G._aiTurnPlan = null;
   G._aiOpponentHandModel = null;

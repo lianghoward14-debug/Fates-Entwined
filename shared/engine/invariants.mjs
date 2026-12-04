@@ -48,7 +48,7 @@ export function collectInvariantViolations(state){
   }
   if(state.activePlayer !== 0 && state.activePlayer !== 1) violations.push(issue('activePlayer', 'must be 0 or 1'));
   if(state.supportCompanyUses !== undefined && (!Array.isArray(state.supportCompanyUses)
-    || state.supportCompanyUses.length !== 2 || state.supportCompanyUses.some(value=>!Number.isInteger(value) || value < 0 || value > 2))){
+    || state.supportCompanyUses.length !== 2 || state.supportCompanyUses.some((value,side)=>!Number.isInteger(value) || value < 0 || value > (state.fourPlayer&&side===1?6:2)))){
     violations.push(issue('supportCompanyUses', 'must contain two use counts from 0 to 2'));
   }
   if(typeof state.landscapeId !== 'string') violations.push(issue('landscapeId', 'must be a string'));
@@ -127,7 +127,7 @@ export function collectInvariantViolations(state){
               .filter(column=>Number.isInteger(column) && column >= 0)
           : [];
         const expectedColumns = rowIndex < 3
-          ? (uniformFour ? 4 : (expanded && rowIndex === 1 ? 6 : 3))
+          ? (state.fourPlayer ? (rowIndex===1?6:5) : uniformFour ? 4 : (expanded && rowIndex === 1 ? 6 : 3))
           : Math.max(3, playableExtraColumns.length ? Math.max(...playableExtraColumns) + 1 : 3);
         if(!Array.isArray(row) || (row.length !== expectedColumns && !(rowIndex >= 3 && expectedColumns <= 4 && row.length === 4))){
           violations.push(issue(`board.${zoneIndex}.${rowIndex}`, `must contain exactly ${expectedColumns} columns`));

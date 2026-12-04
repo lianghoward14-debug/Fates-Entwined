@@ -1,3 +1,4 @@
+import {playerForSeat} from './four-player-seats.mjs';
 import {cloneSerializable} from './serialization.mjs';
 import {effectiveFate, isEffectSourceSuppressed} from './modifiers.mjs';
 import {zoneScore} from './scoring.mjs';
@@ -6,7 +7,7 @@ import {flowerPickingStatus} from './cards/flower-picking.mjs';
 function flowerPickingProjection(state, card){
   if(String(card.id) === '115'){
     const counts = new Map();
-    for(const original of state.players[Number(card.controller ?? card.owner)]?.originalDeck || []){
+    for(const original of (state.fourPlayer && Number.isInteger(card.seatId)?playerForSeat(state,card.seatId):state.players[Number(card.controller ?? card.owner)])?.originalDeck || []){
       const affiliation = original.affiliation || original.aff;
       if(affiliation) counts.set(affiliation, (counts.get(affiliation) || 0) + 1);
     }

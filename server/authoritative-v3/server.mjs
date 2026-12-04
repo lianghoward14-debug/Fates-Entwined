@@ -1,3 +1,9 @@
+import {campaignBossDeck} from './campaign-boss-decks.mjs';
+import {createFourPlayerAiDriver,readyFourPlayerAiSeats} from './four-player-ai.mjs';
+import {Campaigns} from './campaigns.mjs';
+import {multiplayerEligibleCardIds} from '../../shared/engine/cards/registry.mjs';
+import {createRequire} from 'node:module';
+import {FourPlayerLobbies} from './four-player-lobbies.mjs';
 import {projectStateForPlayer} from '../../shared/engine/projections.mjs';
 import {serveGame} from './game-static.mjs';
 import crypto from 'node:crypto';
@@ -113,15 +119,16 @@ const promptTimers = new Map();
 const turnTimers = new Map();
 const takeoverJobs = new Set();
 const driveTakeover = createWarfrontTakeoverDriver();
+const driveFourPlayerAi=createFourPlayerAiDriver();
 function scheduleTakeover(actor){
   const id=actor.state.matchId;
   if(actor.state.outcome||takeoverJobs.has(id))return;
   const seat=Number(actor.state.phase==='coin'?actor.state.coinFlip?.winner:(actor.state.pendingHandLimit?.playerIndex ?? actor.state.pendingPrompt?.playerIndex ?? actor.state.activePlayer));
-  if(!actor.state.aiTakeoverSeats?.includes(seat))return;
+  if(actor.state.fourPlayer ? !readyFourPlayerAiSeats(actor.state).length : !actor.state.aiTakeoverSeats?.includes(seat))return;
   takeoverJobs.add(id);
   setTimeout(async()=>{
     try{
-      const result=await driveTakeover(actor);
+      const result=await (actor.state.fourPlayer?driveFourPlayerAi(actor):driveTakeover(actor));
       if(result?.broadcasts.length)broadcastPrivate(id,result.broadcasts);
     }catch(error){console.error('Warfront AI takeover failed',error);}
     finally{takeoverJobs.delete(id);scheduleAuthorityTimers(actor);}
@@ -356,7 +363,7 @@ function scheduleDisconnectForfeit(matchId, playerId){
   if(!actor || actor.state.outcome || actor.state.phase === 'ended') return;
   if(actor.state.warfrontAiSeats?.includes(actor.state.players.findIndex(player=>player.id===pid)))return;
   const waitingForMatchStart = actor.state.phase === 'coin' && Number(actor.state.revision || 0) === 0;
-  const allowance = waitingForMatchStart ? Math.max(DISCONNECT_FORFEIT_MS, MATCH_JOIN_GRACE_MS) : DISCONNECT_FORFEIT_MS;
+  const allowance = actor.state.fourPlayer ? Math.max(DISCONNECT_FORFEIT_MS,60000) : waitingForMatchStart ? Math.max(DISCONNECT_FORFEIT_MS, MATCH_JOIN_GRACE_MS) : DISCONNECT_FORFEIT_MS;
   const timer = setTimeout(async ()=>{
     disconnectForfeitTimers.delete(key);
     if((matchSockets.get(id)?.get(pid)?.size || 0) > 0) return;
@@ -407,6 +414,7 @@ function register(ws, session){
 }
 
 function broadcastPrivate(matchId, broadcasts){
+  campaigns.settleMatch(manager.actor(matchId)?.state);
   settleTurnClock(matchId);
   flyDataApi.settleWarfrontForfeit?.(manager.actor(matchId)?.state,clockUsage(matchId));
   const players = matchSockets.get(matchId);
@@ -482,6 +490,14 @@ function armTurnTimer(actor, timeout, delayMs){
       current.command.expectedRevision = actor.state.revision;
       const outcome = await actor.dispatch(current.playerId, current.command);
       if(outcome.broadcasts.length) broadcastPrivate(matchId, outcome.broadcasts);
+      if(actor.state.fourPlayer && actor.state.activePlayer===0 && !actor.state.pendingPrompt && !actor.state.pendingHandLimit){
+        for(const seat of actor.state.fourPlayer.seats.slice(0,3)){
+          if(actor.state.activePlayer!==0 || actor.state.fourPlayer.ended[seat.seatId])continue;
+          const expired=await actor.dispatch(seat.playerId,{type:'END_TURN',payload:{expirePickers:true},matchId,
+            commandId:'server-four-expiry:'+actor.state.turn+':'+seat.seatId,expectedRevision:actor.state.revision});
+          if(expired.broadcasts.length)broadcastPrivate(matchId,expired.broadcasts);
+        }
+      }
       scheduleAuthorityTimers(actor);
     }catch(error){
       turnTimers.delete(matchId);
@@ -570,7 +586,7 @@ const chatterCardIds = {
 function relayChatter(session, message){
   const actor = manager.actor(session.matchId), state = actor?.state;
   if(!state || state.outcome || state.phase !== 'main'
-    || Number(state.activePlayer) !== Number(session.playerIndex)) return;
+    || Number(state.activePlayer) !== Number(state.fourPlayer ? (session.playerIndex===3?1:0) : session.playerIndex)) return;
   const ids = Object.hasOwn(chatterCardIds,message.characterKey) ? chatterCardIds[message.characterKey] : null;
   if(!ids || !Number.isInteger(message.index) || message.index < 0 || message.index >= 5) return;
   if(!state.board.flat(3).some(card => card && !card.faceDown && ids.includes(String(card.id)))) return;
@@ -589,7 +605,7 @@ function relayChatter(session, message){
       const seat = peer.authorityV3Session?.playerIndex;
       if(!Number.isInteger(seat)) continue;
       if(!visibleSeats.has(seat)){
-        const projected = projectStateForPlayer(state, seat);
+        const projected = state.fourPlayer?actor.snapshotForPlayer(seat).state:projectStateForPlayer(state, seat);
         visibleSeats.set(seat, projected.board.flat(3).some(card => card && !card.faceDown
           && ids.includes(String(card.id)) && liveIids.has(String(card.iid))));
       }
@@ -621,7 +637,7 @@ async function handleSocketMessage(ws, message){
       protocolVersion:3,
       matchId:String(message.matchId),
       playerId:String(message.playerId),
-      playerIndex:Number(credential.seat)
+      playerIndex:actor.state.fourPlayer?(Number(credential.seat)===3?1:0):Number(credential.seat)
     });
     settleTurnClock(actor.state.matchId);
     send(ws, withTurnClock(actor.state.matchId,actor.snapshotForPlayer(Number(credential.seat))));
@@ -744,6 +760,46 @@ function bearer(req){
   return match ? match[1] : '';
 }
 
+const fourPlayerLobbies=new FourPlayerLobbies({
+  isMatchEnded:matchId=>!!manager.actor(matchId)?.state.outcome,
+  validateDeck:ids=>{manager.validateDeckIds(ids);return true;},
+  async startMatch(room){
+    const matchId='HEADMASTER_'+Date.now().toString(36)+'_'+crypto.randomBytes(5).toString('hex');
+    const players=room.seats.map((seat,index)=>({id:seat.playerId,kind:seat.kind,name:seat.name,
+      photoURL:seat.photoURL,rankElo:seat.rankElo,
+      deckIds:seat.kind==='ai'?warfrontAiDeck({id:matchId+':'+index,elo:600}):seat.deckIds}));
+    const settings=resolvePhase7GameSettings({},matchId);
+    const result=manager.createMatch({matchId,seed:matchId,mode:'headmasters-challenge',players,
+      landscapeId:settings.resolvedLandscapeId,gameSettings:settings,turnTimerSeconds:settings.turnTimerSeconds});
+    for(const player of players)if(player.kind!=='ai'){
+      const credential=betaCredentialFor(result,player.id);
+      betaDeliveries.set(player.id,credential);store.upsertBetaMatchmakingDelivery(player.id,credential);
+    }
+    scheduleAuthorityTimers(manager.actor(matchId));
+    return result;
+  }
+});
+const campaignCatalog=createRequire(import.meta.url)('../fate-card-catalog.js').getCardCatalog().cards;
+const campaignEligible=new Set(multiplayerEligibleCardIds());
+const campaignCards=campaignCatalog.filter(card=>campaignEligible.has(String(card.id)) && !card.retired && !card.temporarilyDisabled);
+function campaignDeck(){
+  const supporters=campaignCards.filter(card=>card.type==='Supporter');
+  const characters=campaignCards.filter(card=>card.type!=='Supporter' && card.type!=='Counter');
+  return Array.from({length:40},(_,i)=>{const pool=i<22?supporters:characters;return String(pool[crypto.randomInt(pool.length)].id);});
+}
+const campaigns=new Campaigns({db:store.db,cardPool:campaignCards.map(c=>String(c.id)),makeDeck:campaignDeck,
+  readBattle:id=>manager.actor(id)?.state,
+  startBattle(run){
+    const matchId='CAMPAIGN_'+run.id+'_'+run.stage+'_'+run.attempt;
+    const players=run.party.map((member,index)=>member?{id:member.id,name:member.name,photoURL:member.photoURL,rankElo:member.rankElo,kind:'human',deckIds:member.deck}:{id:'campaign-empty-'+index,name:'Empty seat',kind:'empty',deckIds:[]});
+    players.push({id:'campaign-headmaster',name:run.stages[run.stage].name+' Guardian',kind:'ai',rankElo:600+run.stage*100,deckIds:campaignBossDeck(run.stages[run.stage].bossDeckId||('boss-'+String(run.stage+1).padStart(2,'0')))});
+    const settings=resolvePhase7GameSettings({},matchId);
+    const stage=run.stages[run.stage];
+    const result=manager.createMatch({matchId,seed:matchId,mode:'headmasters-challenge',players,landscapeId:settings.resolvedLandscapeId,gameSettings:settings,turnTimerSeconds:settings.turnTimerSeconds,
+      campaign:{id:run.id,stage:run.stage,buff:stage.buff,headmasterMorale:stage.morale,partyMorale:200+run.party.filter(Boolean).reduce((n,p)=>n+p.wards*10,0)}});
+    scheduleAuthorityTimers(manager.actor(matchId));return result;
+  }
+});
 const server = http.createServer(async (req, res)=>{
   try{
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -751,6 +807,46 @@ const server = http.createServer(async (req, res)=>{
       setCors(res);
       res.writeHead(204);
       res.end();
+      return;
+    }
+    if(BETA_MODE && /^\/v3\/beta\/campaigns(?:\/|$)/.test(url.pathname)){
+      if(!phase7ClientCompatible(req)){writeJson(res,426,{ok:false,error:'Update the game client.'});return;}
+      const identity=await phase7Identity(req);
+      if(!identity){writeJson(res,401,{ok:false,error:'A campaign identity is required.'});return;}
+      const parts=url.pathname.slice('/v3/beta/campaigns'.length).split('/').filter(Boolean);
+      try{
+        let result;
+        if(req.method==='GET'&&!parts.length)result={campaigns:campaigns.list(identity.uid)};
+        else if(req.method==='GET'&&parts.length===1)result=campaigns.get(identity.uid,parts[0]);
+        else if(req.method==='POST'){
+          const body=await readBody(req,65536);
+          if(!parts.length)result=campaigns.create(identity.uid,body);
+          else if(parts.length===2&&parts[1]==='join')result=campaigns.join(identity.uid,parts[0],body);
+          else if(parts.length===2&&parts[1]==='action')result=campaigns.action(identity.uid,parts[0],body);
+          else throw Error('Unknown campaign route.');
+        }else throw Error('Unknown campaign route.');
+        writeJson(res,200,{ok:true,...result});
+      }catch(error){writeJson(res,400,{ok:false,error:error.message});}
+      return;
+    }
+    if(BETA_MODE && url.pathname.startsWith('/v3/beta/four-player/lobbies')){
+      if(!phase7ClientCompatible(req)){writeJson(res,426,{ok:false,error:'Update the game client.'});return;}
+      const identity=await phase7Identity(req);
+      if(!identity){writeJson(res,401,{ok:false,error:'A client session is required.'});return;}
+      const tail=url.pathname.slice('/v3/beta/four-player/lobbies'.length).split('/').filter(Boolean);
+      try{
+        let result;
+        if(req.method==='GET' && !tail.length)result={rooms:fourPlayerLobbies.list(identity.uid,url.searchParams.get('randomized')==='true')};
+        else if(req.method==='GET' && tail.length===1)result=fourPlayerLobbies.get(identity.uid,tail[0]);
+        else if(req.method==='POST'){
+          const body=await readBody(req,65536);
+          if(!tail.length)result=fourPlayerLobbies.create(identity.uid,body);
+          else if(tail.length===2 && tail[1]==='join')result=fourPlayerLobbies.join(identity.uid,tail[0],body);
+          else if(tail.length===2 && tail[1]==='action')result=await fourPlayerLobbies.action(identity.uid,tail[0],body);
+          else throw new Error('Unknown lobby route.');
+        }else throw new Error('Unknown lobby route.');
+        writeJson(res,200,{ok:true,...result});
+      }catch(error){writeJson(res,400,{ok:false,error:error.message});}
       return;
     }
     if(['GET', 'HEAD'].includes(String(req.method || '')) && url.pathname === OFFICIAL_INSTALLER_PATH){
@@ -779,6 +875,8 @@ const server = http.createServer(async (req, res)=>{
         matchesPath:MATCHES_PATH,
         socketPath:SOCKET_PATH,
         authenticatedMatchmaking:false,
+        fourPlayerMatches:true,
+        fourPlayerReconnectGraceMs:Math.max(DISCONNECT_FORFEIT_MS,60000),
         matchmakingIdentityMode:BETA_MODE ? 'client-session' : null,
         queuedPlayers:BETA_MODE ? betaQueue.size : 0,
         queuedPlayersByMode:BETA_MODE ? [...betaQueue.values()].reduce((counts, entry)=>{

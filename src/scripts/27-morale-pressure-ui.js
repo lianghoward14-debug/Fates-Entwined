@@ -325,8 +325,9 @@
   function createLegacyMoralePressureState(startingPlayer){
     return {
       version:1,
-      maxMorale:200,
-      morale:[200,200],
+      maxMorale:(window.FATE_FOUR_PLAYER_MODE === true || /^\/fourplayer\/?$/.test(location.pathname)) ? 400 : 200,
+      morale:(window.FATE_FOUR_PLAYER_MODE === true || /^\/fourplayer\/?$/.test(location.pathname)) ? [200,400] : [200,200],
+      maxMoraleByPlayer:(window.FATE_FOUR_PLAYER_MODE === true || /^\/fourplayer\/?$/.test(location.pathname)) ? [200,400] : null,
       shields:[0,0],
       seals:[0,0],
       pressure:[0,0],
@@ -348,7 +349,7 @@
   function legacyMoralePercent(player){
     const system = legacyGameState()?._moralePressure;
     if(!legacyRulesEnabled() || !system) return 100;
-    const max = Math.max(1, Number(system.maxMorale || 200));
+    const max = Math.max(1, Number(system.maxMoraleByPlayer?.[Number(player)] || system.maxMoraleBySide?.[Number(player)] || system.maxMorale || 200));
     return Math.max(0, Number(system.morale?.[Number(player)] || 0)) / max * 100;
   }
 
@@ -489,7 +490,7 @@
       if(type === 'Coordinator' && !suppressed){
         const affected = board.filter(function(target){
           return target.card !== card && target.z === entry.z
-            && Math.abs(target.r-entry.r) + Math.abs(target.c-entry.c) === 1;
+            && (state._fourPlayer ? window.FateFourPlayerState.adjacent(target,entry) : Math.abs(target.r-entry.r) + Math.abs(target.c-entry.c) === 1);
         });
         if(affected.length){
           entries.push({key:'coordinator:'+card.iid,playerIndex:player,amount:affected.length,reason:'COORDINATOR_ADJACENCY',sourceIid:String(card.iid || ''),sourceName:String(card.name || 'Coordinator'),affectedIids:affected.map(function(target){return String(target.card.iid || '');})});
@@ -810,8 +811,8 @@
     // Match the canonical rule: no Morale calculation on Turn 2. The
     // every-two-turn cadence starts at the end of Turn 4.
     if(turn < 4 || turn%2!==0){
-      const lowMoraleDiscard = resolveLegacyMoraleLowHandDiscard(Number(endingPlayer));
-      if(lowMoraleDiscard) events.push(lowMoraleDiscard);
+      const owners=state._fourPlayerState ? state._fourPlayerState.seats.filter(p=>p.side===Number(endingPlayer)) : [null];
+      for(const owner of owners){const result=resolveLegacyMoraleLowHandDiscard(Number(endingPlayer),owner);if(result)events.push(result);}
       if(events.length) queueLegacyPresentation(events);
       return expired.length > 0 || events.length > 0;
     }
@@ -939,20 +940,23 @@
       });
       if(before>0&&system.morale[player]===0)events.push({type:'MORALE_BROKEN',playerIndex:player,sourcePlayerIndex:1-player});
     }
-    const lowMoraleDiscard = resolveLegacyMoraleLowHandDiscard(Number(endingPlayer));
-    if(lowMoraleDiscard) events.push(lowMoraleDiscard);
+    const handOwners=state._fourPlayerState ? state._fourPlayerState.seats.filter(p=>p.side===Number(endingPlayer)) : [null];
+    for(const owner of handOwners){
+      const lowMoraleDiscard=resolveLegacyMoraleLowHandDiscard(Number(endingPlayer),owner);
+      if(lowMoraleDiscard)events.push(lowMoraleDiscard);
+    }
     system.cycle+=1;
     applyLegacyBlazingInfernoEvents(state,events);
     queueLegacyPresentation(events);
     return true;
   }
 
-  function resolveLegacyMoraleLowHandDiscard(player){
+  function resolveLegacyMoraleLowHandDiscard(player, handOwner=null){
     const state = legacyGameState();
     const seat = Number(player);
     const system = state?._moralePressure;
     const morale = Math.max(0, Number(system?.morale?.[seat] || 0));
-    const hand = state?.players?.[seat]?.hand;
+    const hand = handOwner ? handOwner.hand : state?.players?.[seat]?.hand;
     if(!system || morale <= 0 || !legacyMoralePenaltyActive(seat,40) || !Array.isArray(hand) || !hand.length) return null;
     const index = Math.floor(Math.random()*hand.length);
     const card = hand.splice(Math.max(0,Math.min(hand.length-1,index)),1)[0];
@@ -967,6 +971,7 @@
       cardId:String(card.id || ''),
       cardName:String(card.name || 'Card'),
       threshold:40,
+      targetSeatId:handOwner?.id ?? null,
       reason:'MORALE_40_RANDOM_HAND_DISCARD'
     };
   }
@@ -1160,7 +1165,7 @@
 
   function renderPlayer(root, system, seat, label){
     const morale = Math.max(0, Number(system.morale?.[seat] || 0));
-    const max = Math.max(1, Number(system.maxMorale || 200));
+    const max = Math.max(1, Number(system.maxMoraleByPlayer?.[seat] || system.maxMoraleBySide?.[seat] || system.maxMorale || 200));
     const shield = Math.max(0, Number(system.shields?.[seat] || 0));
     const total = morale + shield;
     const scale = total > max ? max / total : 1;
@@ -1190,7 +1195,7 @@
 
   function renderMoraleOnlyPlayer(root, system, seat, label){
     const morale = Math.max(0, Number(system.morale?.[seat] || 0));
-    const max = Math.max(1, Number(system.maxMorale || 200));
+    const max = Math.max(1, Number(system.maxMoraleByPlayer?.[seat] || system.maxMoraleBySide?.[seat] || system.maxMorale || 200));
     const moraleWidth = Math.max(0, Math.min(100, morale / max * 100));
     root.innerHTML = '<div class="mp-heading"><span>' + escapeHtml(label) + '</span><strong>' + morale + ' Morale</strong></div>' +
       '<div class="mp-morale-line" tabindex="0" aria-label="Morale details">' +
@@ -1201,7 +1206,7 @@
   }
 
   function moraleTooltip(system, seat){
-    const max = Math.max(1, Number(system?.maxMorale || 200));
+    const max = Math.max(1, Number(system?.maxMoraleByPlayer?.[seat] || system?.maxMoraleBySide?.[seat] || system?.maxMorale || 200));
     const morale = Math.max(0, Number(system?.morale?.[seat] || 0));
     return '<header><span>Morale</span><b>' + morale + '/' + max + '</b></header>' +
       '<div class="mp-morale-rule active"><b>Every 2 turns, starting Turn 4</b><span>In each zone you do not control, 33% of the Fate difference is dealt as Morale damage (rounded down).</span></div>' +

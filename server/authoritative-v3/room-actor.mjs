@@ -1,3 +1,7 @@
+import {reduceFourPlayerCommand,projectFourPlayerState} from '../../shared/engine/four-player.mjs';
+import {seatSide,seatForPlayer,bindSeat,canAnswerSeatPrompt} from '../../shared/engine/four-player-seats.mjs';
+const participants=state=>state.fourPlayer?state.fourPlayer.seats.map(s=>({id:s.playerId})):state.players;
+const dispatchEngine=(state,command,options)=>state.fourPlayer?reduceFourPlayerCommand(state,command,options):reduceCommand(state,command,options);
 import {
   canonicalHash,
   landscapeRule,
@@ -34,6 +38,11 @@ export function privateActionCardsForLegalCommands(state, playerIndex, legalComm
 }
 
 function privateViewFields(state, playerIndex){
+  if(state.fourPlayer){
+    const view=projectFourPlayerState(state,state.fourPlayer.seats[playerIndex].playerId);
+    const bound=cloneSerializable(state);bindSeat(bound,playerIndex);
+    return {...view,privateActionCards:privateActionCardsForLegalCommands(bound,seatSide(playerIndex),view.legalCommands)};
+  }
   const legalCommands = legalCommandTemplates(state, playerIndex);
   return {
     legalCommands,
@@ -59,7 +68,7 @@ export class AuthoritativeRoomActor {
       throw new Error(`snapshot hash mismatch for ${matchId} revision ${recovery.snapshot.revision}`);
     }
     for(const item of recovery.commands){
-      const result = reduceCommand(state, item.command, {playerId:item.playerId});
+      const result = dispatchEngine(state, item.command, {playerId:item.playerId});
       if(!result.ok){
         throw new Error(`replay rejected ${item.commandId}: ${result.rejection.reason}`);
       }
@@ -106,7 +115,7 @@ export class AuthoritativeRoomActor {
   promptTimeoutCommand(){
     const prompt = this.state.pendingPrompt;
     if(!prompt) return null;
-    const player = this.state.players[Number(prompt.playerIndex)];
+    const player = this.state.fourPlayer ? {id:this.state.fourPlayer.seats[prompt.eligibleSeatIds?.[0] ?? prompt.seatId ?? this.state.fourPlayer.boundSeats[Number(prompt.playerIndex)]].playerId} : this.state.players[Number(prompt.playerIndex)];
     if(!player) throw new Error('pending prompt owner is invalid');
     const payload = {
       promptId:prompt.promptId
@@ -136,7 +145,7 @@ export class AuthoritativeRoomActor {
     return {
       playerId:player.id,
       command:{
-        commandId:`server-timeout:${prompt.promptId}`,
+        commandId:`server-timeout:${prompt.promptId}${this.state.fourPlayer?':'+player.id:''}`,
         matchId:this.state.matchId,
         expectedRevision:this.state.revision,
         type:'ANSWER_PROMPT',
@@ -150,7 +159,8 @@ export class AuthoritativeRoomActor {
       || this.state.outcome){
       return null;
     }
-    const player = this.state.players[this.state.activePlayer];
+    const timeoutSeat=this.state.fourPlayer?(this.state.activePlayer===1?3:this.state.fourPlayer.ended.findIndex(ended=>!ended)):null;
+    const player = this.state.fourPlayer ? {id:this.state.fourPlayer.seats[timeoutSeat].playerId} : this.state.players[this.state.activePlayer];
     if(!player) throw new Error('active turn owner is invalid');
     const activeLandscapeRule = landscapeRule(this.state.landscapeId);
     const timeoutMs = activeLandscapeRule?.kind === 'SERVER_TURN_TIMER'
@@ -161,7 +171,7 @@ export class AuthoritativeRoomActor {
       turnSignature:`${this.state.matchId}:${this.state.turn}:${this.state.activePlayer}`,
       timeoutMs:Math.max(20000, Math.min(600000, timeoutMs)),
       command:{
-        commandId:`server-turn-timeout:${this.state.turn}:${this.state.activePlayer}`,
+        commandId:`server-turn-timeout:${this.state.turn}:${this.state.activePlayer}:${timeoutSeat ?? 'normal'}`,
         matchId:this.state.matchId,
         expectedRevision:this.state.revision,
         type:'END_TURN',
@@ -195,7 +205,7 @@ export class AuthoritativeRoomActor {
         idempotentReplay:false
       };
     }
-    const actorIndex = this.state.players.findIndex(player=>player.id === String(playerId || ''));
+    const actorIndex = participants(this.state).findIndex(player=>player.id === String(playerId || ''));
     if(actorIndex < 0){
       return {
         response:{
@@ -210,7 +220,7 @@ export class AuthoritativeRoomActor {
       };
     }
     const previousTurn = this.state.turn;
-    const result = reduceCommand(this.state, command, {playerId});
+    const result = dispatchEngine(this.state, command, {playerId});
     if(!result.ok){
       return {
         response:{
@@ -239,10 +249,10 @@ export class AuthoritativeRoomActor {
       snapshot:takeSnapshot
     });
     this.state = result.state;
-    const broadcasts = this.state.players.map((_player, playerIndex)=>({
-      playerId:this.state.players[playerIndex].id,
+    const broadcasts = participants(this.state).flatMap((_player, playerIndex)=>this.state.fourPlayer?.seats[playerIndex]?.kind==='empty'?[]:[{
+      playerId:_player.id,
       message:this.#acceptedMessage(result, playerIndex)
-    }));
+    }]);
     return {response:actorResponse, broadcasts, idempotentReplay:false};
   }
 
@@ -255,9 +265,9 @@ export class AuthoritativeRoomActor {
       revision:result.revision,
       stateHash:result.stateHash,
       status:result.status,
-      prompt:Number(result.prompt?.playerIndex) === playerIndex ? result.prompt : null,
-      handLimit:Number(result.handLimit?.playerIndex) === playerIndex ? result.handLimit : null,
-      events:projectEvents(result.events, playerIndex),
+      prompt:(result.state.fourPlayer?canAnswerSeatPrompt(result.state,playerIndex):Number(result.prompt?.playerIndex)===playerIndex)?result.prompt:null,
+      handLimit:(result.state.fourPlayer?canAnswerSeatPrompt(result.state,playerIndex):Number(result.handLimit?.playerIndex)===playerIndex)?result.handLimit:null,
+      events:projectEvents(result.state.fourPlayer?result.events.filter(event=>!event.privateTo || playerIndex===result.state.fourPlayer.actorSeat):result.events, result.state.fourPlayer?seatSide(playerIndex):playerIndex),
       ...privateViewFields(result.state, playerIndex)
     };
   }

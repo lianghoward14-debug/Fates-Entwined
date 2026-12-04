@@ -1,3 +1,4 @@
+import {createFourPlayerState} from '../../shared/engine/four-player.mjs';
 import crypto from 'node:crypto';
 import {normalizeMultiplayerPhoto} from '../../shared/profile-photo.mjs';
 import {createRequire} from 'node:module';
@@ -41,7 +42,7 @@ function validatePlayer(player, seat){
   const testDeckTopCardIds = Array.isArray(player?.testDeckTopCardIds)
     ? player.testDeckTopCardIds.map(String).filter(Boolean).slice(0, 2)
     : [];
-  return {id, name:String(player?.name || `Player ${seat + 1}`).slice(0, 80), photoURL:normalizeMultiplayerPhoto(player?.photoURL), rankElo:Math.max(0, Math.round(Number(player?.rankElo) || 600)), deckIds, testOpeningCardIds, testDeckCardIds, testDeckTopCardIds};
+  return {id, kind:player?.kind === 'ai' ? 'ai' : 'human', name:String(player?.name || `Player ${seat + 1}`).slice(0, 80), photoURL:normalizeMultiplayerPhoto(player?.photoURL), rankElo:Math.max(0, Math.round(Number(player?.rankElo) || 600)), deckIds, testOpeningCardIds, testDeckCardIds, testDeckTopCardIds};
 }
 
 function forceTestOpeningCards(state, players){
@@ -130,7 +131,7 @@ function forceTestDeckTopCards(state, players){
   });
 }
 
-function validateDeck(deckIds, catalog, allowTestMatches){
+function validateDeck(deckIds, catalog, allowTestMatches, unrestrictedCopies=false){
   if(allowTestMatches){
     if(deckIds.length < 1 || deckIds.length > 80) throw new Error('test decks must contain 1-80 cards');
   }else if(deckIds.length !== 40){
@@ -142,7 +143,7 @@ function validateDeck(deckIds, catalog, allowTestMatches){
     const definition = catalog.byId.get(id);
     if(!definition) throw new Error(`deck contains unknown card ${id}`);
     if(!eligible.has(id)) throw new Error(`card ${id} is not yet eligible for authoritative v3 multiplayer`);
-    if(allowTestMatches) continue;
+    if(allowTestMatches || unrestrictedCopies) continue;
     const count = (counts.get(id) || 0) + 1;
     counts.set(id, count);
     const maximum = String(definition.rarity || '').toLowerCase() === 'star' ? 1 : 3;
@@ -189,7 +190,15 @@ export class AuthorityV3RoomManager {
     if(this.store.hasMatch(matchId)) throw new Error('matchId already exists');
     const requestedPlayers = input.players || [];
     const players = requestedPlayers.map(validatePlayer);
-    if(players.length !== 2 || players[0].id === players[1].id) throw new Error('two distinct players are required');
+    if(input.campaign){
+      if(input.mode!=='headmasters-challenge' || players[0]?.kind!=='human')throw Error('Campaign requires a human host');
+      requestedPlayers.slice(0,3).forEach((p,i)=>{
+        if(p.kind==='ai')throw Error('Campaign allies must be human');
+        if(p.kind==='empty'){players[i].kind='empty';players[i].deckIds=[];}
+      });
+    }
+    const fourPlayer=input.mode==='headmasters-challenge';
+    if(players.length !== (fourPlayer?4:2) || new Set(players.map(p=>p.id)).size !== players.length) throw new Error('Distinct players are required for every seat');
     const catalog = getCardCatalog();
     const organicFixtureMatch = this.allowOrganicTestFixtures
       && requestedPlayers.length === 2
@@ -197,13 +206,13 @@ export class AuthorityV3RoomManager {
     players.forEach((player, index)=>{
       const allowExactFixtureDeck = this.allowOrganicTestFixtures
         && requestedPlayers[index]?.organicFixture === true;
-      validateDeck(player.deckIds, catalog, this.allowTestMatches || allowExactFixtureDeck);
+      if(player.kind!=='empty')validateDeck(player.deckIds, catalog, this.allowTestMatches || allowExactFixtureDeck, !!input.campaign);
     });
     const landscapeId = String(input.landscapeId || 'igb1');
     if(!multiplayerEligibleLandscapeIds().includes(landscapeId)){
       throw new Error(`landscape ${landscapeId || '(missing)'} is not yet eligible for authoritative v3 multiplayer`);
     }
-    const state = createInitialState({
+    const state = (fourPlayer ? createFourPlayerState : createInitialState)({
       matchId,
       seed:String(input.seed || matchId),
       players,
@@ -221,6 +230,11 @@ export class AuthorityV3RoomManager {
         ? {zeroReinforcementCost:true}
         : null
     });
+    if(fourPlayer && input.campaign){
+      state.campaign=JSON.parse(JSON.stringify(input.campaign));
+      state.moralePressure.morale=[input.campaign.partyMorale,input.campaign.headmasterMorale];
+      state.moralePressure.maxMoraleBySide=[...state.moralePressure.morale];
+    }
     state.warfrontMatch = input.mode === 'warfront';
     // Only server-created Warfront AI seats receive automatic control.
     if(state.warfrontMatch && input.aiSeats?.length){
@@ -228,7 +242,7 @@ export class AuthorityV3RoomManager {
       state.warfrontAiSeats=[...state.aiTakeoverSeats];
     }
     if(state.warfrontMatch) state.warfrontMatchmakingKey=String(input.warfrontMatchmakingKey || '');
-    if(this.allowOrganicTestFixtures){
+    if(this.allowOrganicTestFixtures && !fourPlayer){
       forceTestOpeningCards(state, players);
       forceTestDeckCards(state, players);
       forceTestDeckTopCards(state, players);
@@ -237,7 +251,7 @@ export class AuthorityV3RoomManager {
     const credentials = players.map((player, seat)=>{
       const token = makeToken();
       return {playerId:player.id, seat, token, tokenHash:tokenHash(token)};
-    });
+    }).filter(c=>players[c.seat].kind!=='empty');
     this.store.createMatch(state, stateHash, credentials);
     const actor = new AuthoritativeRoomActor({
       state,
@@ -252,7 +266,7 @@ export class AuthorityV3RoomManager {
       rulesetVersion:RULESET_VERSION,
       revision:state.revision,
       stateHash,
-      players:credentials.map(({playerId, seat, token})=>({playerId, seat, token}))
+      players:credentials.filter(c=>players[c.seat].kind!=='empty').map(({playerId, seat, token})=>({playerId, seat, token}))
     };
   }
 

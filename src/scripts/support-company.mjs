@@ -130,7 +130,7 @@ function context(player){
     : game.currentPlayer === player && game.phase === 'main' && !game._endgameResolved && !game._reactionPending
       && !game.pendingEffect && !game._consolidating && !game._handLimitDiscard && !game._whenSetEffectsResolving;
   const commands = authority?.commands || view?.legalCommands;
-  const available = supportCompanyAvailability(uses[player], morale, enabled);
+  const available = supportCompanyAvailability(uses[player], morale, enabled, game._fourPlayer && player === 1 ? 5 : 1);
   const browseAvailable = {...available};
   if(commands){
     available.call = commands.some(c=>c.type==='SUPPORT_COMPANY' && c.payload.ability==='call');

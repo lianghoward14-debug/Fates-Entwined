@@ -12,7 +12,7 @@ export function supportCompanyCommands(state, player){
   if(state.phase !== 'main' || state.outcome || state.pendingPrompt || state.pendingHandLimit
     || state.activePlayer !== player) return [];
   const available = supportCompanyAvailability(state.supportCompanyUses?.[player],
-    state.moralePressure?.morale?.[player], state.gameSettings?.healthPressureSeals === true);
+    state.moralePressure?.morale?.[player], state.gameSettings?.healthPressureSeals === true,state.fourPlayer&&player===1?5:1);
   const ability = available.call ? 'call' : available.desperate ? 'desperate' : null;
   if(!ability) return [];
   return SUPPORT_COMPANY_CATEGORIES.flatMap(category=>
@@ -54,7 +54,8 @@ export function addSupportCompanyCard(ctx, player, cardId, options = {}){
     type:definition.type, affiliation:definition.affiliation, rarity:definition.rarity,
     baseFate:fate, currentFate:fate, cost:definition.cost, owner:player, controller:player,
     faceDown:false, statuses:[], counters:{supportCompanyCreated:true}};
-  state.players[player].hand.push(card);
+  if(state.fourPlayer) card.seatId=state.fourPlayer.boundSeats[player];
+    state.players[player].hand.push(card);
   // Never put the selection, IID, type, or art in the public event.
   ctx.events.push({type:'SUPPORT_COMPANY_USED', playerIndex:player, ability:options.ability || 'call', moraleCost:options.moraleCost || 0, ...(options.category ? {category:options.category} : {}), ...(options.sourceIid ? {sourceIid:options.sourceIid} : {})});
   ctx.events.push({type:'SUPPORT_COMPANY_CARD_ADDED', playerIndex:player, cardId:card.id,

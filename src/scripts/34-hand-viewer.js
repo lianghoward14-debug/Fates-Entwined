@@ -2,8 +2,17 @@
   'use strict';
   function viewer(){var n=typeof getPerspectivePlayerIndex==='function'?Number(getPerspectivePlayerIndex()):0;return Number.isInteger(n)?n:0;}
   function visible(card,owner,local){return owner===local||(typeof isLandscapeActive==='function'&&isLandscapeActive('igb12'))||!!(G&&G._revealedCards&&card&&G._revealedCards[card.iid]);}
-  function openHand(playerIndex){
+  async function openHand(playerIndex,targetSeatId=null){
     var player=G&&G.players&&G.players[playerIndex];if(!player)return;
+    if(G._fourPlayerState){
+      const game=G,local=viewer();
+      if(playerIndex!==local && targetSeatId===null){
+        targetSeatId=await window.FateFourPlayerState.chooseOpponent(G._fourPlayerState,local===1?3:(window.getFourPlayerActingSeat?.()??0),'view-hand');
+        if(G!==game)return;
+      }
+      if(targetSeatId!==null){player=G._fourPlayerState.seats[targetSeatId];if(!player||player.side!==playerIndex)return;}
+      else if(typeof window.getFourPlayerVisiblePlayer==='function')player=window.getFourPlayerVisiblePlayer(playerIndex);
+    }
     var hand=Array.isArray(player.hand)?player.hand:[],local=viewer();
     showModal((player.name||('Player '+(playerIndex+1)))+"'s Hand",'',[{label:'Close',action:closeModal}],{immediate:true});
     var body=document.getElementById('modal-body'),wrap=document.createElement('div');wrap.className='hand-viewer-window';

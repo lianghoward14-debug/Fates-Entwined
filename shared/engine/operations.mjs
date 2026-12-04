@@ -1,3 +1,4 @@
+import {seatsOnSide,bindSeat,playerForSeat,seatSide} from './four-player-seats.mjs';
 import {emeraldChildrenEligible,emeraldChildrenFreeSet} from './emerald-children.mjs';
 import {MAX_SUPPORTERS_SET_PER_TURN, OPERATION_TYPES, RULE_EVENT_TYPES} from './constants.mjs';
 import {
@@ -13,7 +14,8 @@ import {
   isImmuneToOpponentEffects,
   isEffectSourceSuppressed,
   runtimeRuleId,
-  structuralCardType
+  structuralCardType,
+  adjacencyBonusMultiplier
 } from './modifiers.mjs';
 import {
   boardEntries,
@@ -139,6 +141,7 @@ function applyHandArrivalModifiers(ctx, playerIndex, card){
 
 export function applySpecialHandArrival(ctx, playerIndex, card){
   if(!card) return playerIndex;
+  if(ctx.state.fourPlayer)card.seatId=ctx.state.fourPlayer.boundSeats[playerIndex];
   if(card.id==='91'){
     (ctx.state.villagerArrivals ||= []).push({sourceIid:card.iid,controller:playerIndex});
   }
@@ -157,6 +160,7 @@ export function applySpecialHandArrival(ctx, playerIndex, card){
     ctx.state.statuses.push({
       statusId:`selva-support:${card.iid}:t${ctx.state.turn}:e${ctx.events.length}`,
       type:'SELVA_EXTRA_SUPPORTER',
+      ...(ctx.state.fourPlayer?{seatId:ctx.state.fourPlayer.boundSeats[playerIndex]}:{}),
       playerIndex,
       sourceIid:card.iid,
       extraSupports:1,
@@ -200,6 +204,14 @@ export function applySpecialHandArrival(ctx, playerIndex, card){
     if(!card.statuses.includes('HAND_EFFECT_IMMUNE')) card.statuses.push('HAND_EFFECT_IMMUNE');
     card.statuses.sort();
     ctx.state.players[recipient].hand.push(card);
+    if(ctx.state.fourPlayer){
+      card.seatId=ctx.state.fourPlayer.boundSeats[recipient];
+      if(recipient===0)for(const seatId of seatsOnSide(0,ctx.state)){
+        if(seatId===card.seatId)continue;
+        const copy=cloneSerializable(card);copy.iid=card.iid+':seat'+seatId;copy.seatId=seatId;
+        playerForSeat(ctx.state,seatId).hand.push(copy);
+      }
+    }
     ctx.events.push({
       type:'CARD_TRANSFERRED',
       playerIndex:recipient,
@@ -239,6 +251,7 @@ function drawCards(ctx, operation){
           status?.type === 'FORT_CALVIN_WATCHER'
           && Number(status.playerIndex) === playerIndex
           && Number(status.remaining || 0) > 0
+          && (!ctx.state.fourPlayer || status.seatId==null || status.seatId===ctx.state.fourPlayer.boundSeats[playerIndex])
         )
       : [];
     let redirected = false;
@@ -709,6 +722,18 @@ function discardCard(ctx, operation){
     };
     ctx.state.statuses = ctx.state.statuses.filter(status=>status?.statusId !== infiltrationStatus.statusId);
     ctx.state.statuses.push(infiltrationStatus);
+    if(ctx.state.fourPlayer){
+      card.seatId=ctx.state.fourPlayer.boundSeats[recipient];
+      infiltrationStatus.seatId=card.seatId;
+      if(recipient===0)for(const seatId of seatsOnSide(0,ctx.state)){
+        if(seatId===card.seatId)continue;
+        const copy=cloneSerializable(card);
+        copy.iid=card.iid+':seat'+seatId;copy.seatId=seatId;
+        playerForSeat(ctx.state,seatId).hand.push(copy);
+        ctx.state.statuses.push({...infiltrationStatus,
+          statusId:'wine-country-guerilla:'+copy.iid,sourceIid:copy.iid,seatId});
+      }
+    }
     ctx.events.push({type:'STATUS_CREATED', status:cloneSerializable(infiltrationStatus)});
     emit(ctx, {
       type:RULE_EVENT_TYPES.CARD_TRANSFERRED,
@@ -999,6 +1024,10 @@ function revealHand(ctx, operation){
   const target = Number(operation.targetPlayerIndex);
   if(!ctx.state.players[viewer] || !ctx.state.players[target]){
     throw operationError('PLAYER_NOT_FOUND', 'reveal hand player is invalid');
+  }
+  if(ctx.state.fourPlayer){
+    const key=viewer+':'+ctx.state.fourPlayer.boundSeats[target];
+    (ctx.state.fourPlayer.revealedHands ||= {})[key]=ctx.state.players[target].hand.filter(card=>!operation.charactersOnly || !['Supporter','Counter'].includes(effectiveCardType(ctx.state,card))).map(card=>card.iid);
   }
   ctx.events.push({
     type:'HAND_REVEALED',
@@ -1332,9 +1361,10 @@ function createMatchStatus(ctx, operation){
   }
   const type = String(input.type).toUpperCase();
   if(type === 'MERCHANT_DRAW_DENIAL'){
-    const existing=ctx.state.statuses.filter(status=>status.type===type && Number(status.playerIndex)===playerIndex);
+    const seatId=ctx.state.fourPlayer?.boundSeats[playerIndex];
+    const existing=ctx.state.statuses.filter(status=>status.type===type && Number(status.playerIndex)===playerIndex && (seatId===undefined || status.seatId===seatId));
     const remaining=existing.reduce((sum,status)=>sum+Math.max(0,Number(status.remainingDrawPhases)||0),0);
-    const status={...input,type,sourceIid,playerIndex,statusId:'rule:merchant_draw_denial:p'+playerIndex,
+    const status={...input,type,sourceIid,playerIndex,...(seatId===undefined?{}:{seatId}),statusId:'rule:merchant_draw_denial:p'+playerIndex+':'+(seatId??'normal'),
       remainingDrawPhases:remaining+Math.max(0,Number(input.remainingDrawPhases)||0)};
     ctx.state.statuses=ctx.state.statuses.filter(status=>!existing.includes(status));
     ctx.state.statuses.push(status);
@@ -1355,6 +1385,7 @@ function createMatchStatus(ctx, operation){
       )
     : [];
   const sourceUse = Math.max(1, Number(sourceEntry?.card?.counters?.effectUses || 1));
+  const personalSeat=ctx.state.fourPlayer && ['FORT_CALVIN_WATCHER','PERMANENT_DRAW_PHASE_LOCK'].includes(type)?ctx.state.fourPlayer.boundSeats[playerIndex]:null;
   const statusId = String(input.statusId || (
     type === 'NEXT_CHARACTER_HAND_ARRIVAL'
       ? `rule:${type.toLowerCase()}:p${playerIndex}`
@@ -1377,11 +1408,12 @@ function createMatchStatus(ctx, operation){
     sourceIid,
     playerIndex
   }));
+  if(personalSeat!==null){status.seatId=personalSeat;status.statusId+=':seat'+personalSeat;}
   delete status.inferSourceZone;
   delete status.countControlledAffiliation;
   delete status.valuePerControlledCard;
   delete status.stackPerUse;
-  const existingIndex = ctx.state.statuses.findIndex(item=>item.statusId === statusId);
+  const existingIndex = ctx.state.statuses.findIndex(item=>item.statusId === status.statusId);
   if(existingIndex >= 0){
     ctx.state.statuses[existingIndex] = status;
     ctx.events.push({type:'STATUS_CREATED', status:JSON.parse(JSON.stringify(status)), refreshed:true});
@@ -1642,18 +1674,22 @@ function discardAndGainFate(ctx, operation){
     berkeleyCostPaid:berkeleyCostPaidIids.has(targetIid),
     reason:operation.reason || ''
   }));
+  const source = findBoardCard(ctx.state, operation.sourceIid);
+  const multiplier = operation.reason === 'UNSEEN_STRIKES' && source
+    ? adjacencyBonusMultiplier(ctx.state, source.z, controllerOf(source.card)) : 1;
+  const fateGained = discarded.length * (Number(operation.fatePerCard || 1) || 1) * multiplier;
   if(discarded.length && operation.sourceIid){
     changeFate(ctx, {
       type:OPERATION_TYPES.MODIFY_FATE,
       targetIid:operation.sourceIid,
-      amount:discarded.length * (Number(operation.fatePerCard || 1) || 1),
+      amount:fateGained,
       sourceIid:operation.sourceIid,
       sourceController:operation.sourceController,
       bypassReaction:true,
       reason:operation.reason || ''
     }, false);
   }
-  return {discardedIids:discarded.map(item=>item.cardIid), fateGained:discarded.length};
+  return {discardedIids:discarded.map(item=>item.cardIid), fateGained};
 }
 
 function createCardMark(ctx, operation){
@@ -1837,6 +1873,7 @@ function scheduleCard(ctx, operation){
   const status = {
     statusId:`delivery:${operation.sourceIid}:${card.iid}`,
     type:'DELAYED_HAND_DELIVERY',
+    ...(ctx.state.fourPlayer?{seatId:ctx.state.fourPlayer.boundSeats[playerIndex]}:{}),
     playerIndex,
     cardIid:card.iid,
     sourceIid:operation.sourceIid || null,
@@ -2396,6 +2433,24 @@ function dispatchOperation(ctx, operation){
 export function applyOperation(ctx, operation){
   if(!ctx?.state || !Array.isArray(ctx.events) || !Array.isArray(ctx.ruleEvents)){
     throw new TypeError('operation context is invalid');
+  }
+  if(ctx.state.campaign?.buff?.doubleTheft && operation.type==='RANDOM_STEAL_HAND' && Number(operation.toPlayerIndex)===1 && !operation._campaignBonusApplied){
+    let result;
+    for(let i=0;i<2;i++)result=applyOperation(ctx,{...operation,_campaignBonusApplied:true});
+    return result;
+  }
+  if(ctx.state.fourPlayer && !operation._seatResolved){
+    const four=ctx.state.fourPlayer;
+    const targets=Number.isInteger(operation.targetSeatId)?[operation.targetSeatId]:
+      operation.type==='RANDOM_STEAL_HAND' && Number(operation.fromPlayerIndex)===0?seatsOnSide(0,ctx.state):
+      operation.type==='REVEAL_HAND' && Number(operation.targetPlayerIndex)===0?seatsOnSide(0,ctx.state):
+      operation.type==='CREATE_MATCH_STATUS' && operation.status?.type==='FORT_CALVIN_WATCHER' && Number(operation.status.playerIndex)===0?seatsOnSide(0,ctx.state):null;
+    if(targets){
+      const previous=[...four.boundSeats];let result;
+      try{for(const seat of targets){bindSeat(ctx.state,seat);result=applyOperation(ctx,{...operation,_seatResolved:true});}}
+      finally{for(const seat of previous)bindSeat(ctx.state,seat);}
+      return result;
+    }
   }
   const depth = Math.max(0, Number(ctx._operationDepth) || 0);
   const suppressedBefore = depth === 0 ? new Set(boardEntries(ctx.state)

@@ -2834,6 +2834,10 @@
     const iid = getCardIid(entry && entry.card);
     let hash = 0;
     for(let i = 0; i < iid.length; i++) hash = ((hash << 5) - hash + iid.charCodeAt(i)) | 0;
+    if(window.FATE_FOUR_PLAYER_MODE===true){
+      const col=r===1?c%3+1:c%5;
+      return (col-2)*.009+(z-1)*.004+((Math.abs(hash)%11)-5)*.003;
+    }
     const jitter = ((Math.abs(hash) % 7) - 3) * .0022;
     return (c - 1) * .014 + (z - 1) * .007 + (r - 1) * .004 + jitter;
   }
@@ -3227,10 +3231,13 @@
       if(!ownsBoard() || !isActiveMatchScreen()) return;
       // Keep the turn-long beat independent of queued gameplay/action redraws.
       renderFromGameState({source:'high-t-beat', dirtyMask:DIRTY_BOARD_CARDS});
-      if((lastHitMap.cards || []).some(isHighTBeatCard)) scheduleHighTBeat();
+      if((lastHitMap.cards || []).some(isMusicAnimatedCard)) scheduleHighTBeat();
     }, 34);
   }
 
+  function isMusicAnimatedCard(entry){
+    return isHighTBeatCard(entry) || !!(entry?.card && !entry.card.faceDown && !entry.card.hidden && window.isCustardSourceActive?.(entry.card));
+  }
   function isHighTBeatCard(entry){
     return !!(entry && entry.card && typeof window !== 'undefined'
       && typeof window.isHighTSourceCardActive === 'function'
@@ -3257,7 +3264,9 @@
     const beat = highTBeat ? Math.pow(.5 - .5 * Math.cos(beatPhase * Math.PI * 2), 1.55) : 0;
     if(!opts.noShadow) drawCardContactShadow(ctx, r, opts);
     ctx.save();
-    ctx.translate(cx + offset.x, cy + offset.y - lift * 4);
+    const custardLift=entry?.z!=null ? Number(window.getCustardBounceOffset?.(entry.card)||0) : 0;
+    ctx.translate(cx + offset.x, cy + offset.y - lift * 4 - custardLift);
+    if(entry?.z!=null && isMusicAnimatedCard(entry))scheduleHighTBeat();
     ctx.rotate(tilt);
     ctx.scale((1 + lift * .012) * (1 + beat * .035), (1 - Math.abs(tilt) * .22 + lift * .008) * (1 + beat * .035));
     ctx.translate(-cx, -cy);
@@ -3312,6 +3321,9 @@
     }
     const contentOpts = opts.hideFateBadge ? opts : Object.assign({}, opts, {hideFateBadge:true});
     drawCardContent(ctx, entry, visual, r, onChange, contentOpts);
+    if(entry?.z!=null && window.isCustardSourceActive?.(entry.card)){
+      window.drawCustardRainbow?.(ctx,r,nowMs()/1000);
+    }
     if(opts.opponent) drawOpponentTint(ctx, r);
     drawCardPlaneGleam(ctx, r, tilt);
     if(showStatus){
@@ -6282,7 +6294,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       // A High T beat changes one card, not the entire board. Restore its
       // surrounding scene under a clip so overlapping neighbours remain correct.
-      const repaintRegions = sourceText === 'high-t-beat' ? (lastHitMap.cards || []).filter(isHighTBeatCard).map(hit=>{
+      const repaintRegions = sourceText === 'high-t-beat' ? (lastHitMap.cards || []).filter(isMusicAnimatedCard).map(hit=>{
         const r = hit.motionRect || hit.rect;
         const margin = Math.max(48, r.w * .25, r.h * .25);
         const x=Math.floor((r.x-margin)*dpr)/dpr, y=Math.floor((r.y-margin)*dpr)/dpr;

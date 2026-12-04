@@ -36,11 +36,11 @@ function hasNoSuppressibleFieldEffect(card){
   return id==='76';
 }
 function isFlowerPickingEligible(player){
-  if(typeof G.players?.[player]?.flowerPickingEligible==='boolean')return G.players[player].flowerPickingEligible;
+  if(!G._fourPlayer && typeof G.players?.[player]?.flowerPickingEligible==='boolean')return G.players[player].flowerPickingEligible;
   // Online eligibility belongs to the server; local deck selections may be stale
   // or belong to the other seat and cannot fill in a missing server flag.
   if(G._onlineRoomCode || G._phase7CurrentMultiplayer)return false;
-  const original=player===0?G.p1Deck:G.p2Deck;
+  const original=G.players[player]?.originalDeckIds || (player===0?G.p1Deck:G.p2Deck);
   const drawIds=['27','32','42','80','86','108'];
   if(Array.isArray(original) && original.length)return !original.some(c=>drawIds.includes(String(c?.id || c)));
   return false;
@@ -939,7 +939,7 @@ function endTurn(opts) {
   }
   // Online rooms are not a same-device handoff, so pass directly to the
   // replayed next turn instead of showing the local pass-turn overlay.
-  if(G._onlineRoomCode){
+  if(G._onlineRoomCode || G._fourPlayer){
     nextPlayerTurn();
   } else if(G.aiEnabled && (next===G.aiPlayer || G.currentPlayer===G.aiPlayer)){
     const transition = nextPlayerTurn();
@@ -958,7 +958,8 @@ function endTurn(opts) {
 }
 
 function showPassTurn(nextPlayer) {
-  if(G._onlineRoomCode){
+  if(G._endgameResolved || !document.getElementById('s-game')?.classList.contains('active'))return;
+  if(G._onlineRoomCode || G._fourPlayer){
     nextPlayerTurn();
     return;
   }
@@ -1897,7 +1898,7 @@ async function nextPlayerTurn() {
   }); }); });
   G.extraSupportsThisTurn = 0;
   G._majaSupportBoost = null;
-  G.maxSupportsPerTurn = 2; // reset (Selva Islands Pirate may have changed it)
+  G.maxSupportsPerTurn = G._fourPlayer && G.currentPlayer === 1 ? 3 : 2; // reset base allowance
   if(Array.isArray(G._selvaSupportBoosts)) G._selvaSupportBoosts[G.currentPlayer] = null;
   if(typeof resetLandscapeSupporterEffectTurnCount === 'function') resetLandscapeSupporterEffectTurnCount(G.currentPlayer);
   if(typeof applyPendingSelvaSupportBoost === 'function') applyPendingSelvaSupportBoost(G.currentPlayer);
@@ -1948,7 +1949,9 @@ async function nextPlayerTurn() {
       else if(typeof window.refreshLegacyMoralePressure==='function')window.refreshLegacyMoralePressure({announce:true});
     }
   }
-  const holderHand = G.players[currentPlayer].hand;
+  const guerillaHolders=G._fourPlayerState ? G._fourPlayerState.seats.filter(p=>p.side===currentPlayer) : [G.players[currentPlayer]];
+  for(const holder of guerillaHolders){
+  const holderHand = holder.hand;
   const guerillaCards = holderHand.filter(c=>cardActsAsPassive(c, '70') && c.guerilla_transferred && c.guerilla_turnsLeft>0);
   guerillaCards.forEach(gc=>{
     // Pick a random non-guerilla card in this hand and reduce its fate by 2.
@@ -1980,7 +1983,7 @@ async function nextPlayerTurn() {
     gc.guerilla_turnsLeft--;
     if(gc.guerilla_turnsLeft<=0){
       // Send to original owner's discard
-      G.players[currentPlayer].hand = G.players[currentPlayer].hand.filter(c=>c.iid!==gc.iid);
+      holder.hand = holder.hand.filter(c=>c.iid!==gc.iid);
       const origOwner = gc.guerilla_owner;
       delete gc.guerilla_transferred;
       delete gc.guerilla_turnsLeft;
@@ -1990,14 +1993,16 @@ async function nextPlayerTurn() {
       toast('Wine Country Guerilla returned to original owner\'s discard');
     }
   });
+  }
   renderHand();
 
   // Draw 1 card unless the current landscape skips this draw phase.
-  const merchantDrawSkipped=Number(G.players[currentPlayer]._merchantDrawPhases)>0;
-  if(merchantDrawSkipped){
+  const merchantDrawReduced=G._fourPlayer && currentPlayer===1 && Number(G.players[currentPlayer]._merchantDrawPhases)>0;
+  const merchantDrawSkipped=!G._fourPlayer && Number(G.players[currentPlayer]._merchantDrawPhases)>0;
+  if(merchantDrawSkipped || merchantDrawReduced){
     G.players[currentPlayer]._merchantDrawPhases--;
     window.showMerchantDrawSkippedBanner?.(currentPlayer);
-    log('sys','Art of the Deal: P'+(currentPlayer+1)+' skips this draw. '+G.players[currentPlayer]._merchantDrawPhases+' Draw Phases remaining.');
+    log('sys','Art of the Deal: P'+(currentPlayer+1)+(merchantDrawReduced?' draws 1 card instead of 2. ':' skips this draw. ')+G.players[currentPlayer]._merchantDrawPhases+' Draw Phases remaining.');
   }
   const landscapeDrawSkipped = typeof shouldSkipLandscapeDrawPhase === 'function' && shouldSkipLandscapeDrawPhase(currentPlayer);
   const moraleDrawSkipped = typeof window.shouldSkipLegacyMoraleDraw === 'function' && window.shouldSkipLegacyMoraleDraw(currentPlayer);
@@ -2011,13 +2016,14 @@ async function nextPlayerTurn() {
     toast('Big Sur: draw phase skipped.');
     if(typeof triggerLandscapeFlash === 'function') triggerLandscapeFlash('Big Sur skipped draw phase', 'major');
     log('sys', 'Big Sur skipped P' + (currentPlayer + 1) + ' draw phase.');
-  } else if(!merchantDrawSkipped && !moraleDrawSkipped && !G.players[currentPlayer]._emeraldDrawPhaseLocked) {
+  } else if(!merchantDrawSkipped && !moraleDrawSkipped && ((G._fourPlayer && currentPlayer===0) || !G.players[currentPlayer]._emeraldDrawPhaseLocked)) {
     const drawParams = new URLSearchParams(window.location.search || '');
     const legacyCorpusCapture = drawParams.get('fateV3LegacyCorpus') === '1'
       && drawParams.get('fateV3Recorder') === '1'
       && drawParams.get('fateV3SinglePlayer') !== '1';
     await drawCard(currentPlayer, 1, {
       drawPhase:true,
+      merchantDrawReduction:merchantDrawReduced?1:0,
       skipPresentationWait:!!G._onlineRoomCode || legacyCorpusCapture
     });
   }
@@ -2703,7 +2709,7 @@ window.showAliIndomitableResolvingBanner = showAliIndomitableResolvingBanner;
 function activateAliIndomitableHandLimitForPlayer(player) {
   if(!G || !Array.isArray(G.players)) return false;
   let activated = false;
-  G.players.forEach(function(holder){
+  (G._fourPlayerState?.seats || G.players).forEach(function(holder){
     const hand = holder && Array.isArray(holder.hand) ? holder.hand : [];
     hand.forEach(function(card){
       if(!card || String(card.id || '') !== 'bh03' || card._bh03HandLimitPendingUntilTurnStart !== true) return;
@@ -2796,7 +2802,7 @@ function placeSelected() {
     && isStructurallySupporterCard(card)
     && isSupporterHardCapReached(G.currentPlayer)) {
     if(typeof showSupporterHardCapBanner === 'function') showSupporterHardCapBanner(G.currentPlayer);
-    toast('Hard Supporter cap reached: 5/5 this turn.');
+    toast(G._fourPlayer && G.currentPlayer===0 ? 'Supporter set used: 1/1 this allied turn.' : 'Hard Supporter cap reached: 5/5 this turn.');
     return;
   }
 
@@ -3044,7 +3050,7 @@ function markCardForVigilantes(target, sourceCard, sourceOwner) {
   if(!Array.isArray(target._vigilantesMarks)) target._vigilantesMarks = [];
   const sourceIid = String(sourceCard && (sourceCard.iid || sourceCard.id) || '52');
   if(target._vigilantesMarks.some(function(mark){ return String(mark && mark.sourceIid || '') === sourceIid; })) return false;
-  target._vigilantesMarks.push({sourceIid:sourceIid, sourceOwner:sourceOwner, targetOwner:targetOwner, createdTurn:G.turn});
+  target._vigilantesMarks.push({sourceIid:sourceIid, sourceOwner:sourceOwner, targetOwner:targetOwner, targetSeatId:G._fourPlayer ? (targetOwner===1?3:target._fourPlayerSeat) : null, createdTurn:G.turn});
   target._markedForDeath = true;
   return true;
 }
@@ -3062,7 +3068,7 @@ function resolveVigilantesMarkedCardDeparture(card, options) {
     const targetOwner = Number(mark && mark.targetOwner);
     const sourceOwner = Number(mark && mark.sourceOwner);
     if((targetOwner !== 0 && targetOwner !== 1) || !G.players[targetOwner]) return;
-    const hand = G.players[targetOwner].hand || [];
+    const hand = (G._fourPlayerState ? G._fourPlayerState.seats[mark.targetSeatId]?.hand : G.players[targetOwner].hand) || [];
     const candidates = hand.filter(function(candidate){
       if(typeof isTargetImmuneToEffectOwner === 'function') return !isTargetImmuneToEffectOwner(candidate, sourceOwner);
       return !candidate.immuneFlag && String(candidate.id || '') !== '76';
@@ -4470,7 +4476,7 @@ async function clickCell(z,r,c) {
     && isStructurallySupporterCard(card)
     && isSupporterHardCapReached(cp)) {
     if(typeof showSupporterHardCapBanner === 'function') showSupporterHardCapBanner(cp);
-    toast('Hard Supporter cap reached: 5/5 this turn.');
+    toast(G._fourPlayer && G.currentPlayer===0 ? 'Supporter set used: 1/1 this allied turn.' : 'Hard Supporter cap reached: 5/5 this turn.');
     G.placing=false;
     clearPlaceHighlights();
     return;
@@ -5151,6 +5157,7 @@ function getMilitaryBlockadeTurns(card, zone) {
 window.getMilitaryBlockadeTurns = getMilitaryBlockadeTurns;
 
 function canUseAsConsolidationTribute(card, owner, z, r, c) {
+  if(window.isFourPlayerAIProtected?.(card)) return false;
   if(!card) return false;
   if(card.owner !== owner) return false;
   if(card.noConsolidate) return false;
@@ -6559,8 +6566,8 @@ function tickMailDeliveriesForCurrentPlayer() {
       deliveries.splice(i, 1);
       if(card) {
         card.owner = recipient;
-        if(typeof addCardToHand === 'function') addCardToHand(recipient, card);
-        else G.players[recipient].hand.push(card);
+        const deliver=()=>{if(typeof addCardToHand==='function')addCardToHand(recipient,card);else G.players[recipient].hand.push(card);};
+        if(G._fourPlayer && Number.isInteger(d.seatId))window.withFourPlayerSeatSync(d.seatId,deliver);else deliver();
         toast('Mail Delivery arrived: ' + card.name + ' was added to your hand.');
         if(typeof playSfx === 'function') playSfx('effect');
       }
@@ -6783,7 +6790,7 @@ function tickCarpathianSpecters(player) {
 const INITIAL_SET_INITIATOR_IDS = new Set(['108','03','04','06','07','08','13','17','22','29','30','39','43','45','48','51','54','66','81','82','83','87','90','99','bh04','bh05','bh06','bh10','bh13','bh14','bh18','bh19','bh20','bh21','bh22']);
 // Browser timing mirror for shared/engine/cards/registry.mjs. This is the seam
 // that keeps single-player interaction timing identical to authoritative play.
-const AUTHORITATIVE_ACTIVATE_EFFECT_IDS = new Set(['03','06','20','22','27','29','30','38','39','40','48','83','93','102','103','104','105','107','bh01']);
+const AUTHORITATIVE_ACTIVATE_EFFECT_IDS = new Set(['128','03','06','20','22','27','29','30','38','39','40','48','83','93','102','103','104','105','107','bh01']);
 const AUTHORITATIVE_WHEN_SET_EFFECT_IDS = new Set(['119','108','111','112','113','115','116','117','118','122','123','125','126','127','130',
   '02','04','05','07','08','12','13','14','16','17','18','25','26','31','32','33','37','42','43','50','51','52','54','58','60','61','62','65','66','68','69','71','72','73','75','76','77','78','80','81','82','84','87','90','94','96','97','99','bh04','bh05','bh06','bh09','bh10','bh12','bh13','bh14','bh18','bh19','bh20','bh21','bh22','bh23','bh24','bh25'
 ]);
@@ -7290,7 +7297,7 @@ function isMariaSongHandCandidate(card, opponent, sourceOwner) {
   return !(typeof isTargetImmuneToEffectOwner === 'function' && isTargetImmuneToEffectOwner(card, sourceOwner));
 }
 
-function applyMariaSongPreciseShot(sourceCard, selectedCard, sourceOwner) {
+function applyMariaSongPreciseShot(sourceCard, selectedCard, sourceOwner, targetSeat=null) {
   if(!selectedCard) return {affected:0, fateLost:0};
   const opponent = sourceOwner === 0 ? 1 : 0;
   const targetId = String(selectedCard.id || '');
@@ -7321,7 +7328,7 @@ function applyMariaSongPreciseShot(sourceCard, selectedCard, sourceOwner) {
     }
   };
   ['hand','deck'].forEach(function(location){
-    (G.players[opponent][location] || []).forEach(function(target){ applyLoss(target, null); });
+    ((targetSeat || G.players[opponent])[location] || []).forEach(function(target){ applyLoss(target, null); });
   });
   forEachBoardCard(function(target, z, r, c){
     if(target && target.owner === opponent) applyLoss(target, {z:z, r:r, c:c});
@@ -7978,18 +7985,26 @@ async function resolveJimmyHandReset(card, cp) {
   const presenter = typeof window !== 'undefined' ? window.FateActionPresentation : null;
   if(presenter?.waitForIdle) await presenter.waitForIdle({minQuietMs:110,timeoutMs:9000});
   const opponent=1-cp;
-  const targets=G.players[opponent].hand.slice().filter(target=>!isTargetImmuneToEffectOwner(target,cp));
+  const holders=G._fourPlayer ? window.getFourPlayerOpponentSeats(cp) : [G.players[opponent]];
+  let total=0;
+  for(const holder of holders){
+  const targets=holder.hand.slice().filter(target=>!isTargetImmuneToEffectOwner(target,cp));
   let count=0;
   for(const target of targets){
-    G.players[opponent].hand=G.players[opponent].hand.filter(item=>item.iid!==target.iid);
+    holder.hand=holder.hand.filter(item=>item.iid!==target.iid);
     fatePushDiscard(opponent,target,{source:'hand',sound:false});
     if(G.players.some(player=>player.discard.some(item=>item.iid===target.iid)))count++;
   }
   if(count && typeof playSfx==='function')playSfx('discard');
   if(count && presenter?.waitForIdle) await presenter.waitForIdle({minQuietMs:110,timeoutMs:7600});
-  if(count)await drawCard(opponent,count,{afterSetOrCinematic:true,activatedDrawEffect:true,effectSource:card,sequentialHandReveal:true});
+  if(count){
+    const draw=()=>drawCard(opponent,count,{afterSetOrCinematic:true,activatedDrawEffect:true,effectSource:card,sequentialHandReveal:true});
+    if(G._fourPlayer)await window.withFourPlayerSeat(holder.id,draw);else await draw();
+  }
+  total+=count;
+  }
   renderEffectResolutionForPlayer(cp,{bothHands:true,piles:true,scores:true});
-  return count;
+  return total;
 }
 
 async function resolveChaparralCallToArms(card,z,cp) {
@@ -8317,12 +8332,13 @@ function resolvePanaceaMilitia(card, z, cp) {
 }
 
 async function resolveSofiaOriginalDeck(card, cp) {
+  const deckTarget=G._fourPlayer ? await window.chooseFourPlayerOpponent(cp,'sofia') : G.players[1-cp];
   for(const target of G.players[cp].hand.slice()){
     if(typeof isTargetImmuneToEffectOwner==='function' && isTargetImmuneToEffectOwner(target,cp)) continue;
     G.players[cp].hand=G.players[cp].hand.filter(item=>item.iid!==target.iid);
     fatePushDiscard(cp,target,{source:'hand',sound:false});
   }
-  const original = G.players[1-cp].originalDeckIds || (cp===0 ? G.p2Deck : G.p1Deck);
+  const original = deckTarget.originalDeckIds || (cp===0 ? G.p2Deck : G.p1Deck);
   G.players[cp].deck = shuffle(original.map(id=>CARDS.find(c=>c.id===String(id))).filter(Boolean).map(def=>createCardInstance(def,cp)));
   await drawCard(cp,6,{afterSetOrCinematic:true,activatedDrawEffect:true,effectSource:card});
   markInitialEffectResolved(card);
@@ -8391,7 +8407,9 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
     return;
   }
   if(id === '118'){
-    const deck=G.players[1-cp].deck;
+    const holders=G._fourPlayer ? window.getFourPlayerOpponentSeats(cp) : [G.players[1-cp]];
+    for(const holder of holders){
+    const deck=holder.deck;
     if(deck.length){
       const deterministic=deterministicOnlineRandomIndex(deck.length,'treacherousSeas',cp);
       const rng=typeof G._onlineRng==='function'?G._onlineRng:Math.random;
@@ -8400,6 +8418,7 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
       addCardToHand(cp,card,{arrivalKind:'treacherous-seas'});
       playSfx('draw');
       renderHand();
+    }
     }
     return;
   }
@@ -8466,6 +8485,7 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
     case 'bh18':
       await resolveJimmyHandReset(inst, cp);
       break;
+
     case 'bh19':
       activateHighTForTurn(inst, cp);
       break;
@@ -8565,14 +8585,14 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
       });
     } break;
     case '26': { // UCPD: reveal opponent hand — mark cards as revealed persistently
-      const oppHand = G.players[opp].hand;
+      const oppHand = G._fourPlayer ? window.getFourPlayerOpponentSeats(cp).flatMap(p=>p.hand) : G.players[opp].hand;
       if(!oppHand.length){toast('Opponent has no cards in hand');break;}
       // Mark all current opponent hand cards as revealed
       if(!G._revealedCards) G._revealedCards = {};
       const revealed = oppHand.filter(function(c){ return !(typeof isTargetImmuneToEffectOwner === 'function' && isTargetImmuneToEffectOwner(c, cp)); });
       revealed.forEach(c => { G._revealedCards[c.iid] = true; });
       // Show the reveal window
-      if(typeof showRevealedHandWindow === 'function') showRevealedHandWindow(opp);
+      if(typeof showRevealedHandWindow === 'function' && !(G.aiEnabled && cp===G.aiPlayer)) showRevealedHandWindow(opp);
       toast(revealed.length + ' eligible card' + (revealed.length === 1 ? '' : 's') + ' in ' + G.players[opp].name + "'s hand revealed!");
       renderOppHand();
       break;
@@ -8722,8 +8742,9 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
         renderHand();
         toast((freeMoraleCost?'La Helena waived the Morale cost. Added ':'Paid 15 Morale and added ')+c.name+' to hand');
       }, {sourceCardId:'58',minCount:1,subtitle:'Pay 15 Morale, then choose a Supporter from your discard.'}); break;
-    case '60': // IB Student: search deck for supporter
-      searchDeckForType(cp,'Supporter','Search deck for a Supporter:',1,{sourceCardId:'60'}); break;
+    case '60': // IB Student resolves on placement, never as a manual board ability.
+      markInitialEffectResolved(inst);
+      searchDeckForType(cp,'Supporter','Search deck for a Supporter:',1,{sourceCardId:'60',sourceCard:inst}); break;
     case '75': // The Hidden Archive: reorder the actual deck once on set.
       await resolveLedgerArchive(cp, inst); break;
     case '76': // ALPINE Infantry: gains 5 Fate, immune, can't consolidate or discard
@@ -8760,7 +8781,8 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
       break;
     }
     case '61': { // Maria Song: reveal opponent Characters, then all copies lose 9 Fate
-      const candidates = G.players[opp].hand.filter(function(target){ return isMariaSongHandCandidate(target, opp, cp); });
+      const targetSeat=G._fourPlayer ? await window.chooseFourPlayerOpponent(cp,'maria') : G.players[opp];
+      const candidates = targetSeat.hand.filter(function(target){ return isMariaSongHandCandidate(target, opp, cp); });
       if(!candidates.length){toast('Opponent has no eligible Character cards in hand');break;}
       pickCardsVisual(candidates, {sourceCard:inst,
         title:'Precise Shot',
@@ -8774,8 +8796,8 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
         if(!target) return;
         const game=G, turn=G.turn;
         try{await window.FateMariaCenterFx?.play(inst);}catch(e){console.warn('Maria presentation failed open',e);}
-        if(G!==game || G.turn!==turn || !G.players[opp].hand.includes(target))return;
-        const result = applyMariaSongPreciseShot(inst, target, cp);
+        if(G!==game || G.turn!==turn || !targetSeat.hand.includes(target))return;
+        const result = applyMariaSongPreciseShot(inst, target, cp, targetSeat);
         toast(target.name + ': ' + result.affected + ' cop' + (result.affected === 1 ? 'y' : 'ies') + ' lost 9 Fate.');
         log(cp===0?'p1':'p2','Maria Song reduced ' + result.affected + ' copies of ' + target.name + ' by 9 Fate');
         renderEffectResolutionForPlayer(cp, {bothHands:true, piles:true});
@@ -8895,7 +8917,9 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
     case '71': { // Fort Calvin Watcher: reveal three draws, redirect only the first Character
       // Flag: next 3 draws by opponent during draw phase are revealed
       if(!G._fortCalvinActive) G._fortCalvinActive = [];
-      G._fortCalvinActive.push({
+      const watchedSeats=G._fourPlayer ? window.getFourPlayerOpponentSeats(cp) : [{id:null}];
+      watchedSeats.forEach(seat=>G._fortCalvinActive.push({
+        targetSeatId:seat.id,
         owner:cp,
         remaining:3,
         characterSent:false,
@@ -8903,14 +8927,16 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
         lastRevealedName:null,
         lastRevealedWasCharacter:false,
         sentCharacterName:null
-      });
+      }));
       toast('Fort Calvin Watcher active — next 3 opponent draws will be revealed!');
       break;
     }
     case '72': { // Robo en la Noche: steal random card from opponent's hand
-      const oppHand = G.players[opp].hand;
+      const recipientHands=G._fourPlayer ? window.getFourPlayerOpponentSeats(cp) : [G.players[opp]];
+      for(const targetSeat of recipientHands){
+      const oppHand = targetSeat.hand;
       const candidates = oppHand.filter(function(target){ return !(typeof isTargetImmuneToEffectOwner === 'function' && isTargetImmuneToEffectOwner(target, cp)); });
-      if(candidates.length===0){toast('Opponent has no eligible cards');break;}
+      if(candidates.length===0)continue;
       const rng = (typeof G._onlineRng === 'function') ? G._onlineRng : Math.random;
       const onlineIdx = deterministicOnlineRandomIndex(candidates.length, 'roboEnLaNoche', cp);
       const stolen = candidates[onlineIdx >= 0 ? onlineIdx : Math.floor(rng()*candidates.length)];
@@ -8923,6 +8949,7 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
       log(cp===0?'p1':'p2',`Robo en la Noche stole ${stolen.name}`);
       playSfx('effect');
       renderHand();
+      }
       break;
     }
     case '73': {
@@ -9007,7 +9034,7 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
           if(!found) return;
           G.players[cp].deck = G.players[cp].deck.filter(x=>x.iid!==found.iid);
           found._fateHandArrivalKind = 'search';
-          ensureMailDeliveryState().push({player:cp, card:found, turnsLeft:4, sourceIid:inst.iid});
+          ensureMailDeliveryState().push({player:cp, seatId:G._fourPlayer?(cp===1?3:window.getFourPlayerActingSeat()):null, card:found, turnsLeft:4, sourceIid:inst.iid});
           toast(found.name + ' will arrive after four of your turns.');
           inst.whenSetActivated = true;
           if(typeof refreshStatusEffectsNow === 'function') refreshStatusEffectsNow();
@@ -9107,10 +9134,10 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
         });
         if(gained) {
           const before = Math.max(0, Number(inst.currentFate ?? inst.fate) || 0);
-          inst.currentFate = before + gained;
+          inst.currentFate = before + gained * 3 * getSuperiorMarksMultiplier(z, cp);
           if(typeof applyChineseMacArthurFateRider === 'function') applyChineseMacArthurFateRider(inst, before, inst.currentFate);
         }
-        if(gained) toast(`Alondra discarded ${gained} adjacent supporters, gained ${gained} Fate`);
+        if(gained) toast(`Alondra discarded ${gained} adjacent supporters, gained ${gained * 3 * getSuperiorMarksMultiplier(z, cp)} Fate`);
         renderEffectResolutionForPlayer(cp, {hand:false, piles:true});
       } break;
   }
@@ -9154,6 +9181,7 @@ function activateBoardCard(card, z, r, c) {
 }
 
 function getAdjacentBoardSquareEntries(z, r, c) {
+  if(G._fourPlayer)return window.FateFourPlayerState.neighbors(G.board,z,r,c);
   const entries = [];
   const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
   dirs.forEach(function(dir){
@@ -9179,6 +9207,7 @@ function isSameBoardSquare(a, b) {
 
 function isAdjacentBoardSquare(a, b) {
   if(!a || !b || a.z !== b.z) return false;
+  if(G._fourPlayer)return window.FateFourPlayerState.adjacent(a,b);
   return Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
 }
 
@@ -9340,7 +9369,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
   try {
   // These abilities are player-timed. Never enter their
   // cinematics or pickers from placement or the automatic board scheduler.
-  if(['36','38','86','103','bh01','bh16','120','121'].includes(getCardRuntimeEffectId(card)) && (opts.fromSet || opts.autoActivation)) return false;
+  if(['128','36','38','86','103','bh01','bh16','120','121'].includes(getCardRuntimeEffectId(card)) && (opts.fromSet || opts.autoActivation)) return false;
   closeModal();
   const cp = G.currentPlayer;
   const opp = 1-cp;
@@ -9380,7 +9409,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
     toast(card.name + "'s set effect already activated.");
     return;
   }
-  if(card.type==='Initiator' && !['103','107'].includes(id) && card.effectUsedInitial && card._effectTurnLocked && !reusableCopiedEffect){
+  if(card.type==='Initiator' && !['103','107','128'].includes(id) && card.effectUsedInitial && card._effectTurnLocked && !reusableCopiedEffect){
     toast(card.name + "'s Initiator effect already activated.");
     return;
   }
@@ -9465,7 +9494,13 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
     case '103': {
       if(opts.fromSet || opts.autoActivation) break;
       if(Number(card.counters?.santiagoSupporterCounters||0)<2) break;
-      pickCardFromAnyZone('Choose a friendly card for Santiago’s Morale strike.',function(target,tz){
+      const chooseSantiagoTarget = G.aiEnabled && cp === G.aiPlayer
+        ? function(_title,apply,filter){
+          const choices=[];forEachBoardCard((target,z)=>{if(filter(target))choices.push({target,z});});
+          choices.sort((a,b)=>getEffectiveFate(b.target,b.z)-getEffectiveFate(a.target,a.z));
+          if(choices[0]) apply(choices[0].target,choices[0].z);
+        } : pickCardFromAnyZone;
+      chooseSantiagoTarget('Choose a friendly card for Santiago’s Morale strike.',function(target,tz){
         if(!target || Number(target.owner)!==cp || Number(card.counters?.santiagoSupporterCounters||0)<2) return;
         const selected=card.counters.santiagoSelectedIids||[];
         if(selected.includes(String(target.iid))) return;
@@ -9701,12 +9736,17 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
         if(typeof window.FateCodexUi?.update === 'function') window.FateCodexUi.update();
       });
     } break;
+    case '128': {
+      window.activateCustard?.(card,cp);
+      break;
+    }
     case '127': {
       markInitialEffectResolved(card);
       recalibrateLocalOpponentBoard(cp,card);
       break;
     }
     case '126': { // Cipher: chosen deck discards, then random opponent hand discards
+      const targetSeat=G._fourPlayer ? await window.chooseFourPlayerOpponent(cp,'cipher') : G.players[opp];
       markInitialEffectResolved(card);
       const deck=G.players[cp].deck;
       const finish=(chosen)=>{
@@ -9716,7 +9756,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
           const index=deck.findIndex(item=>item.iid===target.iid);
           if(index>=0){const removed=deck.splice(index,1)[0];deckDiscarded.push(removed.name);fatePushDiscard(cp,removed);}
         });
-        const hand=G.players[opp].hand;
+        const hand=targetSeat.hand;
         const discarded=[];
         for(let i=0;i<2 && hand.length;i++){
           const index=deterministicOnlineRandomIndex(hand.length,'flamingLightningStorm:'+String(card.iid)+':'+i,opp);
@@ -9735,6 +9775,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
       break;
     }
     case '125': { // The Detective: identify cards in the opponent's original deck
+      const deckTarget=G._fourPlayer ? await window.chooseFourPlayerOpponent(cp,'detective') : G.players[opp];
       markInitialEffectResolved(card);
       const catalog=[...new Map((typeof CARDS!=='undefined'?CARDS:[])
         .filter(candidate=>candidate?.id && !candidate.token)
@@ -9744,7 +9785,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
         subtitle:'Select up to 15 different cards. Each match in your opponent’s original deck grants this card 3 Fate.',
         minCount:0,maxCount:15,confirmLabel:'Finish Investigation',immediate:true},function(chosen){
         const selected=[...new Set((chosen||[]).map(candidate=>String(candidate?.id||'')))].filter(Boolean).slice(0,15);
-        const original=G.players[opp]?.originalDeckIds||(cp===0?G.p2Deck:G.p1Deck)||[];
+        const original=deckTarget?.originalDeckIds||(cp===0?G.p2Deck:G.p1Deck)||[];
         const originalIds=new Set(original.map(entry=>String(entry?.id||entry)));
         const matches=selected.filter(id=>originalIds.has(id));
         const gained=matches.length*3;
@@ -10200,12 +10241,14 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
       const chosen=G.aiEnabled && cp===G.aiPlayer ? 'Initiator' : await new Promise(resolve=>{
         showJorgeTypeDeclarationPicker(types.map(type=>({label:type,action:()=>{closeModal();resolve(type);}})));
       });
+      card.effectUsedInitial=true;
       card._jorgeDeclaredType=chosen;
       card._jorgeTriggerTurn=Number(G.turn)+1;
       break;
     }
     case '104': {
       if(card.effectUsedInitial){toast('A Brighter Future has already been used.');break;}
+      card.effectUsedInitial=true;
       G._riveraFateTransfer = {sourceIid:String(card.iid),owner:cp,turn:Number(G.turn)+1};
       break;
     }
@@ -10213,8 +10256,11 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
       if(card._blackRoseUsed) break;
       const entries=[];
       (G.board||[]).forEach(function(zone,bz){(zone||[]).forEach(function(row,br){(row||[]).forEach(function(_cell,bc){entries.push({z:bz,r:br,c:bc,squareOnly:true});});});});
+      const chooseBlackRose = G.aiEnabled && cp === G.aiPlayer
+        ? function(options,done){done(options.entries.filter(e=>e.r===(opp===0?2:0) && !G.board[e.z][e.r][e.c]).slice(0,3));}
+        : showBoardTargetPicker;
       await new Promise(function(resolve){
-        showBoardTargetPicker({sourceCard:card,title:'The Black Rose',prompt:'Choose up to three squares to secretly arm with bombs.',entries:entries,zones:[0,1,2],minCount:1,maxCount:3,confirmLabel:'Arm Bombs',viewerPlayerIndex:cp,showZoneTitles:true,allowSquareTargets:true,onCancel:resolve},function(chosen){
+        chooseBlackRose({sourceCard:card,title:'The Black Rose',prompt:'Choose up to three squares to secretly arm with bombs.',entries:entries,zones:[0,1,2],minCount:1,maxCount:3,confirmLabel:'Arm Bombs',viewerPlayerIndex:cp,showZoneTitles:true,allowSquareTargets:true,onCancel:resolve},function(chosen){
           const squares=(chosen||[]).slice(0,3);
           if(squares.length){
             card._blackRoseUsed=true;card.effectUsedInitial=true;
@@ -10288,15 +10334,21 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
       if(!count){toast('Blazing Inferno needs a counter.');break;}
       card.counters.infernoCounters=count-1;
       window.dismissCardInfoOverlay?.();
-      const deck=G.players?.[opp]?.deck;
       let discardedName='';
+      const names=[];
+      const recipients=G._fourPlayer ? window.getFourPlayerOpponentSeats(cp) : [G.players[opp]];
+      for(const recipient of recipients){
+      const deck=recipient?.deck;
       if(deck?.length){
         const discarded=deck.shift();
         G.players[Number(discarded.owner)].discard.push(discarded);
         discardedName=discarded.name;
+        names.push(discardedName);
         card.counters.infernoCardsDiscarded=Math.max(0,Number(card.counters.infernoCardsDiscarded)||0)+1;
         card.counters.infernoLastDiscardedCard=discardedName;
       }
+      }
+      discardedName=names.join(', ');
       window.showBlazingInfernoDiscard?.(discardedName,card.iid,opp);
       window.playBraveHorizonsCounterSfx?.(true);
       renderGame({board:true,hand:true,piles:true});
@@ -10346,6 +10398,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 const MANUAL_EFFECT_BLOCKED_CARD_IDS = new Set([
+  '60',
   '14',
   '35',
   '41',
@@ -10367,6 +10420,7 @@ const MANUAL_EFFECT_BLOCKED_CARD_IDS = new Set([
 // activation decision.
 function canUseManualCharacterEffect(card) {
   if(!card) return false;
+  if(G?._fourPlayerState && G.currentPlayer!==G.aiPlayer && Number.isInteger(card._fourPlayerSeat) && card._fourPlayerSeat!==(G._fourPlayerLocalSeat??0))return false;
   if((typeof isCardEffectSuppressed === 'function' && isCardEffectSuppressed(card))
     || (typeof isSupporterEffectSuppressed === 'function' && isSupporterEffectSuppressed(card))) return false;
   const id = getCardRuntimeEffectId(card);
@@ -10380,6 +10434,7 @@ function canUseManualCharacterEffect(card) {
     G._serverPendingModalAction ||
     G.pendingInteraction
   )) return false;
+  if(id === '128')return window.canActivateCustard?.(card)===true;
   if(id === '102') return !card._blackRoseUsed;
   if(id === '104') return card.effectUsedInitial !== true;
   if(id === '105') return card.effectUsedInitial !== true;
@@ -11079,18 +11134,12 @@ function queueChineseMacArthurOverlay(target, sourceIids, options) {
   const displayTarget = resolveSequentialFateDisplayTarget(targetKey, target);
   state.target = displayTarget;
   const startValue = Number.isFinite(Number(opts.startValue)) ? Math.max(0, Number(opts.startValue)) : null;
-  if(startValue != null) beginSequentialFateDisplay(displayTarget, startValue, opts.finalValue != null ? opts.finalValue : startValue + sourceIids.length);
+  if(startValue != null && !state.running) beginSequentialFateDisplay(displayTarget, startValue, opts.finalValue != null ? opts.finalValue : startValue + sourceIids.length);
   const readyAt = Date.now() + Math.max(0, Number(opts.delayMs) || 780);
-  // Every active Hseih-Ling source contributes its own permanent +1, so keep
-  // one queued overlay/number presentation per source position. The indexed
-  // fallback preserves two physical copies even if legacy state lacks IIDs.
-  sourceIids.forEach(function(sourceIid, index){
-    state.queue.push({
-      sourceIid:String(sourceIid || ('bh15-' + index)),
-      before:startValue == null ? null : startValue + index,
-      after:startValue == null ? null : startValue + index + 1,
-      readyAt:index === 0 ? readyAt : 0
-    });
+  // All copies contribute mechanically, but share one final-value presentation.
+  const after = opts.finalValue != null ? Number(opts.finalValue) : startValue == null ? null : startValue + sourceIids.length;
+  state.queue.splice(0,state.queue.length,{
+    sourceIid:sourceIids.join(':'),before:startValue,after,readyAt
   });
   if(state.running) return;
   state.running = true;
@@ -11743,7 +11792,7 @@ function getEffectiveFate(card, z) {
     const hasHonorGuard=G.board.some(zone=>zone.some(row=>row.some(source=>source&&source.owner===card.owner&&cardContributesAura(source,'25')&&!isSupporterEffectSuppressed(source))));
     if(hasHonorGuard){
       let pos=null;G.board[z].forEach((row,r)=>row.forEach((cell,c)=>{if(cell&&cell.iid===card.iid)pos={r:r,c:c};}));
-      if(pos&&getAdjacentCards(z,pos.r,pos.c).some(peer=>peer.card&&!isInvisible(peer.card)&&peer.card.owner===card.owner&&String(peer.card.aff||peer.card.affiliation||'')===String(card.aff||card.affiliation||'')))bonus+=1;
+      if(pos&&getAdjacentCards(z,pos.r,pos.c).some(peer=>peer.card&&!isInvisible(peer.card)&&peer.card.owner===card.owner&&String(peer.card.aff||peer.card.affiliation||'')===String(card.aff||card.affiliation||'')))bonus+=getSuperiorMarksMultiplier(z, card.owner);
     }
   }
   const adjacencyMultiplier = getSuperiorMarksMultiplier(z, card.owner);
@@ -12819,6 +12868,7 @@ function checkReactions(actionType, actionData) {
       : G.currentPlayer;
     var opp = 1 - cp;
     if(G._skipReactions){ resolve(true); return; }
+    if(String(actionData?.card?.id)==='128' || window.getCustardStatuses?.().some(s=>Number(s.playerIndex)===cp)){resolve(true);return;}
     if(G.aiEnabled && opp===G.aiPlayer && (actionData?.card?.faceDown || actionData?.hiddenSource)){resolve(true);return;}
     if(actionData && actionData.card && actionData.card._onlinePlacementReactionAllowPromptId){
       delete actionData.card._onlinePlacementReactionAllowPromptId;
@@ -12852,7 +12902,7 @@ function checkReactions(actionType, actionData) {
       forEachBoardCard(function(card2, z2, r2, c2) {
         if(card2.id==='56' && (card2.usesLeft === null || card2.usesLeft === undefined)) card2.usesLeft = 3;
         if(card2.id==='56' && card2.owner===opp && card2.usesLeft > 0 && !card2.immuneFlag){
-          reactions.push({type:'lydia', card:card2, z:z2, r:r2, c:c2});
+          reactions.push({type:'lydia', card:card2, seatId:G._fourPlayerState?(card2.owner===1?3:card2._fourPlayerSeat):undefined, z:z2, r:r2, c:c2});
         }
       });
     }
@@ -12865,23 +12915,32 @@ function checkReactions(actionType, actionData) {
         if(card2.id==='67' && (card2.usesLeft === null || card2.usesLeft === undefined)) card2.usesLeft = card2._seculesUsed ? 0 : 1;
         if(card2.id==='67' && card2.owner===opp && card2.usesLeft > 0 && !card2.immuneFlag
           && !(typeof isCardEffectSuppressed === 'function' && isCardEffectSuppressed(card2, z2, r2, c2))){
-          reactions.push({type:'secules', card:card2, z:z2, r:r2, c:c2});
+          reactions.push({type:'secules', card:card2, seatId:G._fourPlayerState?(card2.owner===1?3:card2._fourPlayerSeat):undefined, z:z2, r:r2, c:c2});
         }
       });
     }
 
     // Havano Citizen reacts to opposing Supporter effects that affect its player.
     if(isHavanoReactionSource(actionData)){
-      G.players[opp].hand.forEach(function(h) {
+      const reactionHolders=G._fourPlayerState ? G._fourPlayerState.seats.filter(p=>p.side===opp) : [G.players[opp]];
+      reactionHolders.forEach(function(holder){holder.hand.forEach(function(h) {
         if(h.id==='79'
           && !isSupporterEffectSuppressed(h)
           && !(typeof isSupporterHardCapReached === 'function' && isSupporterHardCapReached(opp))){
-          reactions.push({type:'havano', card: h});
+          reactions.push({type:'havano', card: h,seatId:holder.id});
         }
-      });
+      });});
     }
 
     if(reactions.length === 0){ resolve(true); return; }
+    if(G._fourPlayerState){
+      const state=G._fourPlayerState;
+      const eligible=[...new Set(reactions.flatMap(candidate=>Number.isInteger(candidate.seatId)?[candidate.seatId]:state.seats.filter(p=>p.side===opp).map(p=>p.id)))];
+      const actor=G.currentPlayer===1?3:(window.getFourPlayerActingSeat?.()??0);
+      const offer=window.FateFourPlayerState.reaction(state,actor,eligible);
+      reactions.forEach(candidate=>{candidate._fourPlayerReactionId=offer.id;});
+      window.dispatchEvent(new CustomEvent('fate-four-player-reaction',{detail:structuredClone(offer)}));
+    }
 
     var localOnlinePlayer = Number(G._onlinePlayerIndex);
     if(G._onlineRoomCode && Number.isInteger(localOnlinePlayer) && opp !== localOnlinePlayer){
@@ -12889,8 +12948,17 @@ function checkReactions(actionType, actionData) {
       return;
     }
 
+    if(G._fourPlayerState){
+      const aiCandidates=reactions.filter(candidate=>G._fourPlayerState.seats[candidate.seatId]?.controller==='ai');
+      const aiChoice=aiCandidates.length?(typeof aiChooseReaction==='function'?aiChooseReaction(aiCandidates,actionData):aiCandidates[0]):null;
+      if(aiChoice){Promise.resolve(executeReaction(aiChoice,actionData)).then(result=>resolve(result===true));return;}
+      const localSeat=G._fourPlayerLocalSeat??0;
+      const localCandidates=reactions.filter(candidate=>candidate.seatId===localSeat);
+      reactions.splice(0,reactions.length,...localCandidates);
+      if(!reactions.length){resolve(true);return;}
+    }
     // AI auto-reacts
-    var isAI = G.aiEnabled && opp === G.aiPlayer;
+    var isAI = G.aiEnabled && (opp === G.aiPlayer || (G._fourPlayerState && reactions.every(candidate=>Number.isInteger(candidate.seatId) && G._fourPlayerState.seats[candidate.seatId].controller==='ai')));
     if(isAI){
       var chosenReaction = typeof aiChooseReaction === 'function' ? aiChooseReaction(reactions, actionData) : reactions[0];
       if(!chosenReaction){ resolve(true); return; }

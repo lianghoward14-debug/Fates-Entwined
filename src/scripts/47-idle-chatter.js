@@ -121,7 +121,7 @@
     kazumi:{name:"Kazumi",portrait:"pfp/pfp27.png",ids:new Set(["27"]),file:"Kazumi",
       clips:[["From what I understand, the humans of the old age used to ride on giant birds,","The size of 100 people, in order to travel vast distances across the land."],["I-I don't remember much of my past.","It's not even that it's blurry - it's just a vast emptiness.","There is nothing there."],["Our entire world is Caribbea and Colombo...","But these books, they speak of so many places, so many different people and cultures.","Just how small is our corner of the world?"],["Anicka!","We have to go north, to Caribbea - I've heard rumors that in a vast city by the sea,","They have hundreds of libraries,","Containing an unfathomable amount of books from the Old Age!","Please, we have to go!"],["No, Anicka, your eyes are like the sea.","But it is not destruction.","It is not calamity.","It is not death.","It is beauty.","It is the beauty of the waves and wind, the blue horizon and the peaceful calm."]]
     },
-    alondra:{name:"Alondra Hopkins",portrait:"pfp/pfp14.png",portraitsById:{'bh09':'pfp/pfp109.png'},ids:new Set(["14","bh09"]),file:"Alondra",
+    alondra:{name:"Alondra Hopkins",portrait:"pfp/pfp14.png",ids:new Set(["14"]),file:"Alondra",
       clips:[["They're afraid of me. They always are.","Still, they've got nowhere to run."],["Whether they bring five, fifty, or five hundred men,","They have no hope of defeating me!"],["Ironic, isn't it?","It is the point of my spear that brought peace to Pacifica.","I ended the Fifth Warring. I brought low the Three Pirate Lords.","I ended the factional warfare that plagued our seas."],["In my youth, I was a very different person.","I wielded my spear because I saw no other path.","Now, I wield the spear because there is only one path for me:","The path of justice and redemption."],["Don't make me laugh.","Swords are hardly practical weapons.","Why would I use something slower and with less reach?","Perforating your opponent with several quick thrusts","Is the most efficient way of incapacitating someone."]]
     },
     zsofia:{name:"Zsofia Szocs",portrait:"pfp/pfp15.png",ids:new Set(["15"]),file:"Zsofia",
@@ -162,6 +162,125 @@
     anickaBraveHorizons:{name:'Anicka Konvicka (Voyager)',portrait:'pfp/pfp101.png',ids:new Set(['bh01']),file:'BhAnicka',clips:[["Through vicious storms, through the darkest nights, through passages never seen before by man, I will not stop until I reach the ends of the world."],["At first I thought the people of Pacifica were truly free, able to sail the waves and follow the wind to wherever they please.","But now I see that they suffer, just like the people of Colombo. Grievances are a fact of life."],["Sometimes I doubt whether or not I truly want to settle down. The more I sail, the more free I feel.","The crashing of waves, the wind in my sails, the tapestry of stars above—perhaps a life drifting with the sea isn't so bad."],["To me, the path is now clear. The stars are my guide, and my destiny is the one that I will steer for myself.","The Heart of the Sea—I will use it for the good of Pacifica."],["The thing is, I don't have a plan. All I know is that I will sail forward and never look back.","Maybe in one week, maybe in one month, maybe in one year, I will figure out where to go. But for now, I must discover my way forward—the only way forward."]]},
     anickaSelva:{name:'Anicka Konvicka (Selva Island)',portrait:'pfp/pfp104.png',ids:new Set(['bh04']),file:'SelvaAnicka',clips:[["All of the war, all of the death in Pacifica. He had the power to stop it, but he did not.","So now it is my turn. It is my turn to help those who are suffering. It is my turn to find my own way forward. The seas are mine to command."],["They... they deserved it. They killed people who helped me. They killed innocents, they killed children. So many dead... there are too many dead."],["Richard... Richard Fleur. He's evil. H-he's evil. H-he's the one who made me do this.","The Selva Islands... the S-selva Islands... it's all gone now. The waves, they came crashing down... the waves... crashing..."],["H-how could I just stand there and watch Richard Fleur wage war across Pacifica, killing hundreds every day?","The Heart of the Sea, the H-heart of the Sea... I c-could use it to end him! I should use it to end him forever..."],["The H-heart of the Sea... it was just a gift from my father. I-I had no idea what it could do... the destruction it could cause.","This entire t-time... the seas... the s-seas... the seas are neither calm, freedom, nor destruction. The seas are ambivalent. They are ambivalent to all the suffering in the world."]]},
     rozsiZsofia:{name:'Rozsi and Zsofia',portrait:'pfp/pfp99.png',speakerPortraits:{rozsi:'pfp/pfp99.png',zsofia:'pfp/pfp99.png'},speakerCrops:{rozsi:'right',zsofia:'left'},speakerNames:{rozsi:'Rozsi Szocs (Youth)',zsofia:'Zsofia Szocs (Youth)'},ids:new Set(['99']),file:'RozsiZsofia',clipNumbers:[3,4,5],clips:[[{"speaker":"rozsi","text":"You know, I just came to the realization that we will probably have to be together for the next decade at least..."},{"speaker":"zsofia","text":"Maybe you should convince Father to let you go to America instead."},{"speaker":"rozsi","text":"Maybe, but I don't know what's worse, being in a mass shooting or living with you."},{"speaker":"zsofia","text":"Eh, I'd rather live with you."}],[{"speaker":"zsofia","text":"Do you ever get bored of reading books and swinging around that ridiculous sword of yours?"},{"speaker":"rozsi","text":"Depends. Do you ever get sick of staring at your face all day in the mirror?"}],[{"speaker":"zsofia","text":"Let's make a deal. You give me your pancakes for today, and I will give you my pancakes for the next two days."},{"speaker":"rozsi","text":"This sounds too good to be true. You must know something, or did something..."},{"speaker":"zsofia","text":"I don't know. Would I be the sister you know if I didn't try to scam you?"},{"speaker":"rozsi","text":"Ah, I see. You saw that there was almost no more flour left in the bag, so there wouldn't be pancakes anyway for the next few days..."}]]},
+    taylor:{name:'Taylor',portrait:'pfp/pfp105.png',file:'Taylor',ids:new Set(['bh05']),clips:[
+      ['The key to espionage is to not stand out: hoodies, slacks, chewing gum, earphones, and a face that makes it look like you hate your life.', 'That is the key to being a world-class secret agent.'],
+      ['Give me enough time, and I can turn anyone off the streets of San Francisco into a runway supermodel.', 'They would be worthy of making morning routine reels on Instagram.'],
+      ["Trust me, spend four hours with me in my studio salon, and afterwards you'll have body dysmorphia for the rest of your life.", "I know exactly how to make everyone's features pop!"],
+      ['I once disguised myself as the sister of a North Korean dictator, purposefully making public appearances to plant seeds of doubt about the regime.', 'As for the sister, I had to make sure she passed away of natural causes.'],
+      ['My most memorable role was disguising myself as a hot, middle-aged, curvy brunette with thick glasses and a messy bun.', 'I was meeting a politician to advocate for the expansion of the dairy industry in Czechia.', "Let's just say milk sales have increased tenfold since then."]
+    ]},
+    achille:{name:'Achille Laurent',portrait:'pfp/pfp106.png',file:'Achille',ids:new Set(['bh06']),clips:[
+      ['Wait for our enemies to strike first. By doing so, they lower the number of possible outcomes.', 'It is only at this point that we begin planning for a decisive battle.'],
+      ['I do not like to think of the French battle line as a static formation.', 'It is more akin to a levitating hummingbird, able to shift suddenly and seamlessly as if suspended in air.'],
+      ['The Germans were fooled into thinking we would rely on the Maginot Line as the crux of our defense.', 'They planned their entire operation on breaching our lines and spearheading decisive breakthroughs through fortified positions.', 'It was the perfect diversion.'],
+      ['I like to think that the French doctrine is far more sophisticated than the Soviet one.', 'The Soviets blunt offensives with sheer numbers. We blunt offensives with the abstract power of uncertainty and doubt.'],
+      ['First and foremost, the French Army is trained not to break, not to rout even when the lines are breached.', 'As a matter of fact, this is the preferred outcome, because now we surround them on all sides.']
+    ]},
+    agentk:{name:'Agent-K',portrait:'pfp/pfp107.png',file:'AgentK',ids:new Set(['bh07']),clips:[
+      ['Numbers were far easier for me to understand than other people. They are definitive; they are unchanging.', 'As long as you know the principles, the formula, and the meaning, they all coalesce into known outcomes.'],
+      ["I'm not sure what to think of my childhood in Detroit. I miss Spasz; I miss Uncle Jenkins.", 'But I never had anyone else in my life that I felt I could trust.', 'In elementary school, all I remember was drawing in the sand by myself while everyone else played on the playground.'],
+      ['Uncle Jenkins used to joke that whenever he talked to me, it felt like he was talking to a computer assistant.', 'He told me I should try something new, something that suited my interests and who I am.', 'So I took what he said to heart and started learning how to code.'],
+      ['I heard that the Riemann hypothesis was solved some time ago. To be honest, I wanted to be the one who solved it.', "Navier–Stokes interested me for some time, and maybe the Hodge Conjecture, but I'll have to decide which one to pursue next."],
+      ["Terminals, firewalls, network protocols, security databases: no level of encryption or safeguards fazes me.", "When it comes to the practical applications of code, ALPINE likes to say that I'm the best in the world at it."]
+    ]},
+    majaUniversity:{name:'Maja Kaminska (University)',portrait:'pfp/pfp108.png',file:'MajaUniversity',ids:new Set(['bh08']),clips:[
+      ["There is no such thing as a drink that 'hits hard' without a little bit of Żołądkowa Gorzka.", "It's the vodka that makes you realize who you really are and the circumstances you have been embedded into."],
+      ['Growing up is realizing that the fun of graffitiing a building is not the idea of defying authority', 'or drawing on historical monuments.', 'It is the realization that you can do all of these things', 'while signing it with the name of your greatest op.'],
+      ["There are all these guys asking me out, and I keep telling them the same thing: No, sorry, I'm just a femcel chud.", 'I listen to alt-rock, and my dream is to work a job where I can fight fascists with a laser machine gun.'],
+      ["I'd rather go to the pit of death and despair than spend a day without wearing my ribbons or listening to indie music.", "My entire consciousness hinges on the idea that I'm so quirky and punky."],
+      ['Instead of thinking about what you are going to do today, think about what you could do.', "Think about all the administrative buildings that still haven't received a bomb threat.", 'Think about all the school computers you could install malware on.', 'Think about all the drinks you could spike at a frat party.']
+    ]},
+    alondraMercenary:{name:'Alondra Hopkins (Mercenary)',portrait:'pfp/pfp109.png',file:'AlondraMerc',ids:new Set(['bh09']),clips:[
+      ["Just... give up. Let's make this easier for both of us. It doesn't have to be messy."],
+      ["I don't know. I don't care. If they tell me where to go, then I go."],
+      ["I don't have a past. I don't have a future. The only thing I can do is live."],
+      ["Warfare and death: why don't I feel anything about it? Why don't I love it? Why don't I hate it?"],
+      ["I'm not a judge. I'm not a reaper. I'm just the ferrywoman, carrying out the duties I've been instructed to do."]
+    ]},
+    francisek:{name:'Francisek',portrait:'pfp/pfp110.png',file:'Francisek',ids:new Set(['bh10']),clips:[
+      ['They told me to follow my dreams. They told me I could be anything I wanted.', 'But who cares about dreams when you make 600,000 zloty a year driving a cab?'],
+      ["You know, I kind of don't agree with how Mr. Janowicz treats you guys.", 'You guys barely interact with any other children your age except yourselves.', 'Maybe that is why Zsofia and Rozsi are so socially unadjusted?'],
+      ['You think I got this job by the merit of my abilities? No way.', "I got this job because I'm a decently attractive fellow who looks good in photos when I open the door for Mr. Janowicz in front of the National Parliament."],
+      ["You know, one of these days, when you become the president or dictator of Poland or whatever, please don't expand the public transit system from Krakow to your house..."],
+      ["Don't tell Mr. Janowicz, but I secretly love the European Union.", "I don't like what he's doing with the country, but how can I complain?", 'I get paid more money than the entire economy of Malawi.']
+    ]},
+    felicytaUniversity:{name:'Felicyta Janowicz (University)',portrait:'pfp/pfp111.png',file:'FelicytaUni',ids:new Set(['bh11']),clips:[
+      ['While a technocracy prioritizes empirical efficiency and expert-led policy, critics argue it suffers from a severe democratic deficit by insulating decision-makers from voter accountability.'],
+      ['High levels of affective polarization mean voters increasingly view members of the opposing party not just as ideological rivals, but as existential threats to the nation.'],
+      ['Under conditions of international anarchy, states remain preoccupied with relative gains, creating an acute security dilemma whenever one actor modernizes its defensive capabilities.'],
+      ['Sustained natural resource rents frequently induce a rentier state dynamic, insulating the ruling elite from taxation-driven accountability mechanisms and entrenching competitive authoritarianism.'],
+      ['While rational choice institutionalism models actors as utility maximizers operating within fixed rules, historical institutionalism emphasizes how timing and sequencing shape preferences over time...']
+    ]},
+    louis:{name:'Louis LeJeune',portrait:'pfp/pfp112.png',file:'Louis',ids:new Set(['bh12']),clips:[
+      ['I never asked to become king of Flanders. I never asked to bear the weight of this entire country.', 'Circumstance thrust me into this position, and now people are surprised that I, a twenty-year-old king, struggle with ruling the country?'],
+      ['Zonnehoed: it is my favorite flower in the garden.', 'Perched upon a radiant mane of sunlight rests a cradled black crown, composed but striking.'],
+      ['I wander my gardens during times of stress, when I feel that I need to refresh my mind.', 'It just so happens that this occurs rather frequently.'],
+      ['I know the name of every flower in Flanders by heart. It is the only thing I studied since youth.', 'One of these days I hope to step down from the throne and become a botanist.'],
+      ['Every day, I pick out one Zonnehoed from the garden, and it becomes my companion for the day.', 'We spend an ephemeral day together, speaking of curiosities and sharing our deepest emotional struggles.']
+    ]},
+    hugh:{name:'Hugh Roberts',portrait:'pfp/pfp113.png',file:'Hugh',ids:new Set(['bh13']),clips:[
+      ['When you look at someone, what do you see? Their personality? Their interests? Their physical appearance?', 'Because for me, all I see are Franklins!'],
+      ["One day, the mafia broke into my home, guns blazing, and had me dead to rights. Even John Wick wouldn't have made it out alive.", "But do you know what I have that John Wick doesn't? Enough cheddar to feed all of Wisconsin for a month!"],
+      ["They say you can't buy happiness with money, and you know what? These guys have a point.", "But they don't see the full picture: you don't need to buy happiness if making money is your happiness!"],
+      ['And there was my little cousin, sick and dying of an incurable disease, bedridden in a dark hospital in Brooklyn.', 'After all these years, I still remember my last words to her: "Can I use your life insurance to buy the dip?"'],
+      ["All this talk about the greatest evil in the world fails to recognize one basic fact: you'll always know a banker is greedy and self-interested.", "Bankers aren't two-faced. Who you really have to be careful about are the politicians and religious leaders!"]
+    ]},
+    chloe:{name:'Chloe Kirk',portrait:'pfp/pfp114.png',file:'Chloe',ids:new Set(['bh14']),clips:[
+      ["Your compacts, your accords, your frameworks: it's all just meaningless ramble.", 'I have no respect for the lack of will displayed by the member nations here. How about we take a stand and protect the innocents of the world?'],
+      ['A vote to abstain is a vote against progress.', 'For decades now the United Nations has been the laughingstock of the world, and the longer we abstain, the less credibility we will have as an organization.'],
+      ["No, don't be mistaken. I don't want the United Nations to be a collaborative organization.", 'I want a United Nations that does everything in its power to do the right thing, even if the member states are too deluded to realize it.'],
+      ['Deploy the troops. Deploy the troops. Deploy the troops.', 'Send Maja Kaminska and the 5th Army to bring order back into Rhodesia immediately.', 'As the High Commissioner of the UN, I exercise my veto power to authorize this action.'],
+      ['I do not tolerate the status quo, because the status quo is currently allowing the continued oppression of millions around the world.', 'I will not rest until justice and equality are brought to all corners of the known world.']
+    ]},
+    hsiehLing:{name:'Hsieh-Ling',portrait:'pfp/pfp115.png',file:'Hsieh',ids:new Set(['bh15']),clips:[
+      ['A pork steak makes me feel full.', 'A glass of spring water makes me feel refreshed.', 'A pint of beer makes me feel hearty.', 'A dead commie ground into a hamburger patty and served to me with a side of French fries and a cola makes me feel alive.'],
+      ['Good job, men, on decisively capturing the objective!', 'But do not lose sight of what really matters:', 'killing as many commies as fucking possible!'],
+      ['I know some of you men may be hesitant about fighting against those you would call your countrymen.', "But it is like the old quote by Martin Luther King:", 'it is not about the color of your skin, but the content of your character.', 'It does not matter that they look like us.', 'We should still be blowing their brains out with machine-gun fire', 'because commies are vile vermin that deserve to be eradicated from the face of the earth.'],
+      ['Have you heard of the Battle of the Red Cliffs?', 'Cao Cao failed to launch a naval invasion across the Yangtze River, losing thousands of soldiers.', 'And yet here I stand, south of the Yangtze, accompanied by half a million Nationalist soldiers.', 'I suppose that makes me greater than Cao Cao.'],
+      ['My great-grandparents fled Red China almost a hundred years ago,', 'forced to abandon everything they knew and rebuild their lives from scratch in an unfamiliar land.', 'Now I am the heir to their legacy,', 'returning to reconquer the land that rightfully belongs to my ancestors.']
+    ]},
+    liHuaBattle:{name:'Li-Hua (Battle-Ready)',portrait:'pfp/pfp116.png',file:'LiHua',ids:new Set(['bh16']),clips:[
+      ['For two thousand years, I have perfected my bladework to the utmost level of mastery.', 'I know not the difference between my sword and my own soul, nor between the words I speak and the thrusts I perform.', 'I recall nothing of the life I once had before I picked up a sword.'],
+      ['As time passes through the centuries and millennia, everything seems to fade into the morning mist.', 'The reeds might shift. The pond might ripple. But the frog never jumps.'],
+      ['The dragon is slow to anger. He keeps to himself and lives peacefully, tending to the gardens of his mountainous abode.', 'But tremble before his ferocious wrath when he opens his gaping maw and roars.'],
+      ['Sweeping moonlight over a silver plain,', 'a falling star that shatters the sky:', 'the constellations of the night sky guide the arc of my blade.'],
+      ['To subdue the enemy without fighting is the supreme excellence.', 'And yet, in truly desperate times, when even Heaven has been thrown into chaos, all swords must be raised from plowshares...']
+    ]},
+    jakob:{name:'Jakob Eltzholtz',portrait:'pfp/pfp117.png',file:'Jakob',ids:new Set(['bh17']),clips:[
+      ['I mean, look at this mercenary group of ours...', 'Our sweaty backs pressed against each other,', 'our heavy breathing in the cool night air,', 'the way we grip tightly onto our weapons...', "Are we pretending that this isn't at least a little bit gay?"],
+      ['My father taught me how to read, how to write, how to run and how to ride a bike.', "But it was Siggy's that taught me what it means to be human."],
+      ['Honestly, what sounds better?', 'The apocalypse, where you have the full freedom to bash in the skulls of zombified boomers without consequence,', 'or the alternative, where you watch as they send four hundred million dollars to Israel for the fifth time this year?'],
+      ['As a zombie dies, you can see the last shred of humanity finally reach their eyes one last time.', 'Memories of their youth, their struggles, their happiness, their joys, their sadness, and their love flash through the withering light of their eyes.', 'The moment I see this light, I raise my warhammer and bash their skull into a thick red paste.'],
+      ['This is way better than playing a video game!', 'Instead of killing virtual characters on a screen,', 'I get to kill real-life people who had entire lives with families, dreams, and ambitions!', 'So hecking based!']
+    ]},
+    abed:{name:'Abed',portrait:'pfp/pfp119.png',file:'Abed',ids:new Set(['bh19']),clips:[
+      ["You've got it mixed up, dumbass. The Fall of America is the means. Maelyn's feet are the ends."],
+      ['These are the terms of my demands...', 'Daily foot pictures from Emika.', "Emika's old shoes will be brought to me twice a year...", 'I will be allowed to pin messages in the Discord channel...'],
+      ["No amount of begging from my bitch foid wife is going to stop me", 'from buying four hundred dollars of elemental sodium from Costco every Tuesday.'],
+      ['I injected a syringe of pure uranium into my bloodstream and my testicles started burning.'],
+      ['Three cups of cough syrup, 300 milligrams of Phenibut, a liter of gasoline, and two raw eggs in a blender.', 'Let sit for twenty minutes, then top it off with 10 milligrams of liquefied antimatter. Drink it, then check your T. Thank me later.']
+    ]},
+    makennaBirdCult:{name:'Makenna (Bird Cult)',portrait:'pfp/pfp120.png',file:'MakennaBC',ids:new Set(['bh20']),clips:[
+      ["I haven't felt a more stinging betrayal since Juan Carlos...", 'You, a proud citizen of Costa Rica, would dare litter a plastic water bottle on the streets?', 'Did you even think of the poor, majestic toucan', 'whose final breath may have been stolen by your reckless Dasani?', 'I sentence you to death by firing squad.'],
+      ['Bow before the portrait of Mimi.', 'Notice her flourishing feathers, the esteemed expression she wears upon her beak,', 'and the way her slender legs arrange themselves into a dignified pose.', 'Acknowledge your inferiority as a human being, pray for her forgiveness,', 'and leave a sufficient offering before you leave.', 'Failure to bow deeply enough will result in death by The Pulper.'],
+      ['On this beautiful day for bird-kind,', 'I announce the inauguration of the MINAE Death Squad.', 'Tireless defenders of bird-kind, executioners of the wicked:', 'the Death Squads have been given full legal immunity', 'to brutally gun down anyone deemed unfaithful to our cause.', "Starting now, anyone in this plaza who isn't cheering loudly enough will be promptly executed."],
+      ['My first decree has been finalized at all levels of governance.', 'From this day onward, all citizens of Costa Rica are no longer allowed to reproduce.', 'For too long has the stain of humankind poisoned the delicate ecosystem of these lands,', 'indirectly causing harm to thousands of generations of avians.', 'Voluntary euthanasia will also be encouraged for all ages,', 'and those who volunteer will receive a twenty-five-dollar Visa gift card for their family members.'],
+      ['I have gathered fifteen counter-revolutionaries before us today,', 'a collection of morally repugnant humans who somehow think humankind is superior', 'to the everlasting grace of avian-kind.', 'This blatant disregard of The Truth will not be tolerated.', 'We will skin them alive before the Temple of Mimi to express our deepest apologies.']
+    ]},
+    jaime:{name:'Jaime',portrait:'pfp/pfp122.png',file:'Jaime',ids:new Set(['bh22']),clips:[
+      ['A pale moon rises above the shore today.', 'Murky silver murmurs over the waves,', 'and starlight pours sparkling glass over the sand.'],
+      ['When we die, what happens? Is it the darkness, the chill of eternal nothingness?', 'Or does a loving mother reach out and hold you snugly within the clasp of her hands, cradling you amongst a tapestry of stars and moonlight?'],
+      ["How can I bear to go to bed when the beauty of the night sky reveals itself while I'm asleep?"],
+      ['Seldom do people from the outside visit the island.', 'Some say we live on the very edges of the world,', 'and that if you follow the wind for some leagues,', 'you will reach the Last Chasm, where the sea ends and oblivion awaits.'],
+      ['The people of my island say the Tower has stood there since the beginning of time, before the memories of even our earliest ancestors.', 'No one knows who built it, where it came from, or what it was for.', 'But during the darkest nights of the year, I can see the faintest light flicker from within.']
+    ]},
+    oktai:{name:'Oktai',portrait:'pfp/pfp121.png',file:'Oktai',ids:new Set(['bh21']),clips:[
+      ['The Taklamakan is unpredictable.', 'During the day, scalding heat beats down upon your face,', 'but by night, frigid winds expel the warmth from your breath.', 'Its shifting dunes swallow any road,', 'and an oasis on the horizon might be obscured by mountains of sand by the end of the day.'],
+      ['We locals call the Taklamakan the Sea of Death, or the Place of No Return.', 'But fret not: as long as you stay close to me, your chances of death drop to a mere ten percent per expedition!'],
+      ['The Taklamakan used to be at the crossroads of civilizations.', 'Ancient trade routes thrived despite the arid wasteland,', 'and even the Silk Road ran along its edges,', 'supporting prosperous kingdoms and trading outposts.'],
+      ['Jeremiah was keen to have eyes in all corners of the world, even in this barren pocket of land.', 'And if someone needs to go into hiding, Jeremiah knows whom to telegraph!'],
+      ["Ten years ago, my ex-wife threatened divorce if I didn't leave the Taklamakan for a job opportunity in Shanghai.", "From my perspective, I wasn't willing to give up my marriage for some childhood sweetheart!"]
+    ]},
     markmenz:{name:'Mark Menz',portrait:'pfp/pfp66.png',file:'MarkMenz',extension:'m4a',ids:new Set(['66']),clips:[
       ['What it do Flight Crew? FTC, Flight Team stand up! Today we got the Golden State Warriors. And their opponents? A bunch of nobodies.'],
       ["I always feel like somebody's watching meeeee... and I have no privacy who-oa-oa"],
@@ -241,7 +360,7 @@
       clips:[[{"speaker":"kvetka","text":"I say today, we climb to the top of the Carpathian Mountains!"},{"speaker":"felicyta","text":"Um, isn't there supposed to be a snowstorm later today?"},{"speaker":"kvetka","text":"No worries! When lightning strikes and splinters a tree in two, we will use it to slide back down the mountain to safety!"},{"speaker":"felicyta","text":"Okay, but if Dad asks whose idea it was, you're taking the blame!"}],[{"speaker":"felicyta","text":"Květka, what's your favorite day of the week?"},{"speaker":"kvetka","text":"Any day I spend with you, of course!"},{"speaker":"felicyta","text":"Aw, that's sweet! Mine is Thursday."}],[{"speaker":"kvetka","text":"I think one day you'll find someone who'll finally break you out of your shell..."},{"speaker":"felicyta","text":"Maybe... but I like my life here. I like the snow, the pancakes..."},{"speaker":"kvetka","text":"Well, I'm betting it's going to be a cute boy!"}],[{"speaker":"felicyta","text":"Květka... we have a very serious matter..."},{"speaker":"kvetka","text":"Oh no... did you forget to do your German homework?"},{"speaker":"felicyta","text":"Worse... Rozsi and Zsofia have gone an entire day without arguing..."}],[{"speaker":"kvetka","text":"Honestly, I love the forests... the snow... the gloomy winters... How about you?"},{"speaker":"felicyta","text":"I guess... I guess I don't know yet. I know it's been fifteen years, but I still haven't made up my mind."},{"speaker":"kvetka","text":"No rush. But one day, you'll have to leave it behind. Will you be ready when the time comes?"}]]
     },
     felicyta:{
-      name:'Felicyta Janowicz', portrait:'pfp/pfp1.png', portraitsById:{'85':'pfp/pfp85.png','bh11':'pfp/pfp111.png'}, ids:new Set(['01', '85', 'bh11']), file:'Felicyta',
+      name:'Felicyta Janowicz', portrait:'pfp/pfp1.png', portraitsById:{'85':'pfp/pfp85.png'}, ids:new Set(['01', '85']), file:'Felicyta',
       clips:[
         ["I've made my decision.", 'I will not deploy troops in the Polish heartland.', 'I will not force my soldiers to fight.', 'I will not subject my people to the horrors of war.'],
         ['A thousand years of history rests upon my shoulders.', 'But the only thing that matters are the people who live in this country right now.'],
@@ -368,6 +487,7 @@
       || document.body.classList.contains('cinematic-lock')
       || !!document.querySelector('.cc-overlay-v2, .effect-activation-cinematic, .morale-cycle-resolution-reveal, .consolidation-cinematic-overlay');
     const audio = typeof fateAudioReport === 'function' ? fateAudioReport() : {chatterVolume:1, masterVolume:1};
+    const privacyDisabled = !!window.FatePrivacyPolicy?.chatterDisabled?.();
     return {
       matchId:local?.state.matchId || (report?.active ? report.matchId : ''),
       multiplayer:!!(report?.active && report.matchId && !local),
@@ -375,12 +495,12 @@
       // Board activity gates new chatter, but only consolidation interrupts a line.
       interrupt:!!(g?.consolidating || (report?.active && report.consolidationActive)
         || document.querySelector('.cc-overlay-v2:not(.effect-activation-cinematic), .consolidation-cinematic-overlay')),
-      inactive:!screen?.classList.contains('active') || document.hidden || !!state?.outcome || !!g?._phase7Outcome,
+      inactive:privacyDisabled || !screen?.classList.contains('active') || document.hidden || !!state?.outcome || !!g?._phase7Outcome,
       ready:!!(screen?.classList.contains('active') && !screen.classList.contains('spectator-mode')
         && !screen.classList.contains('warfront-team-spectator') && g?._onlineRole !== 'spectator'
         && !document.hidden && (local ? state.activePlayer : g?.currentPlayer) === player
         && (state.phase || 'main') === 'main' && !state.outcome && !g?._phase7Outcome
-        && eligibleCharacters.length > 0 && !busy),
+        && eligibleCharacters.length > 0 && !busy && !privacyDisabled),
       eligibleCharacters,
       portraitCardIds,
       volume:Math.min(1, Math.max(0, (audio.chatterVolume ?? audio.voiceVolume ?? 1) * audio.masterVolume))
@@ -395,6 +515,7 @@
     document.body.appendChild(panel);
   }
   function start(choice, volume){
+    if(window.FatePrivacyPolicy?.chatterDisabled?.() || window.FatePrivacyPolicy?.chatterClipDisabled?.(choice?.key)) return;
     ensurePanel();
     const character = characters[choice.characterKey];
     const captionText = part => typeof part === 'string' ? part : String(part?.text || '');
@@ -476,7 +597,8 @@
     if(now - quietSince < 8000 || now < nextAt) return;
     const remaining = s.eligibleCharacters.flatMap(characterKey =>
       characters[characterKey].clips.flatMap((clip, index) => clip ? [{characterKey, index, key:characterKey + ':' + index}] : [])
-    ).filter(choice => !used.has(choice.key) && !failed.has(choice.key));
+    ).filter(choice => !used.has(choice.key) && !failed.has(choice.key)
+      && !window.FatePrivacyPolicy?.chatterClipDisabled?.(choice.key));
     if(remaining.length){
       const choice = remaining[Math.floor(Math.random() * remaining.length)];
       if(s.multiplayer){
@@ -488,12 +610,13 @@
   }
   window.addEventListener('fate-v3-beta-message', event => {
     const message = event.detail;
-    if(message?.kind !== 'idle-chatter') return;
+    if(message?.kind !== 'idle-chatter' || window.FatePrivacyPolicy?.chatterDisabled?.()) return;
     const s = snapshot(), character = characters[message.characterKey];
     if(!s.multiplayer || String(message.matchId) !== String(s.matchId) || !character
       || !Number.isInteger(message.index) || !character.clips[message.index]) return;
     if(s.matchId !== matchId){reset(); matchId = s.matchId;}
     const key = message.characterKey + ':' + message.index;
+    if(window.FatePrivacyPolicy?.chatterClipDisabled?.(key)) return;
     if(used.has(key)) return;
     used.add(key);
     nextAt = Date.now() + MULTIPLAYER_CHATTER_GAP_MS;

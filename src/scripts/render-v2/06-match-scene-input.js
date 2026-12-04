@@ -617,7 +617,7 @@
             if(typeof openCardDetail === 'function') openCardDetail(card, true, false);
             return;
           }
-          const canActFromHand = cp === G.currentPlayer;
+          const canActFromHand = cp === G.currentPlayer && !window.isFourPlayerHandReadOnly?.();
           let selectable = false;
           try {
             selectable = canActFromHand && ((typeof canPlayCard === 'function' && canPlayCard(card)) || (typeof isSupporterLimitReachedForCard === 'function' && isSupporterLimitReachedForCard(card)));

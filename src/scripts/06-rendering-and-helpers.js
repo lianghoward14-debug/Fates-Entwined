@@ -505,6 +505,7 @@ function isElectronCardImageRuntime() {
   }
 }
 function getRuntimeCardImageSrc(src, role) {
+  if(/^128\.png(?:[?#]|$)/.test(String(src||'')))return '128.png?v=6d09e4276551';
   const refreshedArtVersions={"86": "20261125-new-art", "103": "20261125-new-art", "bh21": "eafe10d4d5b1", "108": "3a31783c0a90", "109": "20261109-new-art", "110": "9a612fa44a10", "111": "74d40b6aa868", "112": "e4f6f817509c", "113": "6f1a7a14be76", "114": "311af41dcce1", "115": "b85cd436dea2", "116": "b779d5cc4592", "117": "4b8a523f8e83", "118": "3c4bd09948da", "120": "b549245e0626"};
   const refreshedArtId=String(src||'').split(/[.?]/)[0];
   if(refreshedArtVersions[refreshedArtId]) src=refreshedArtId+'.png?v='+refreshedArtVersions[refreshedArtId];
@@ -2969,7 +2970,7 @@ function queueLandscapeOutsideDrawBonus(player, drawnCard, effectActivationId) {
     }
   }
   if(!G._landscapeDrawQueue) G._landscapeDrawQueue = [];
-  G._landscapeDrawQueue.push({player:player, cardName:drawnCard && drawnCard.name || 'a card', effectActivationId:activationKey || null});
+  G._landscapeDrawQueue.push({fourPlayerSeat: G._fourPlayer && player === 0 ? window.getFourPlayerActingSeat?.() : null, player:player, cardName:drawnCard && drawnCard.name || 'a card', effectActivationId:activationKey || null});
   processLandscapeDrawQueue();
   return true;
 }
@@ -3035,7 +3036,7 @@ function processLandscapeDrawQueue() {
     if(G._landscapeDrawQueue && G._landscapeDrawQueue.length) setTimeout(processLandscapeDrawQueue, 120);
     return true;
   };
-  if(G.aiEnabled && item.player === G.aiPlayer) {
+  if(G.aiEnabled && (item.player === G.aiPlayer || (G._fourPlayer && item.player === 0 && item.fourPlayerSeat > 0))) {
     const target = entries.filter(e=>e.card.owner===item.player).sort(function(a,b){
       return (getEffectiveFate(b.card, b.z) || 0) - (getEffectiveFate(a.card, a.z) || 0);
     })[0] || entries[0];
@@ -3046,6 +3047,7 @@ function processLandscapeDrawQueue() {
     finish();
     return;
   }
+  if(G._fourPlayer && item.player === 0) window.claimFourPlayerLandscapePrompt?.(item.fourPlayerSeat ?? 0);
   showBoardTargetPicker({
     title:'West Coast Dreaming',
     prompt:'You drew outside the Draw Phase. Select any card on the field to gain 3 Fate, or cancel.',
@@ -3609,7 +3611,7 @@ window.setPolishFromDeck = function() {
   if(G._polishUsedThisTurn){toast('The Army of Exiles can only be used once per turn.');return;}
   if(typeof isSupporterHardCapReached === 'function' && isSupporterHardCapReached(G.currentPlayer)){
     if(typeof showSupporterHardCapBanner === 'function') showSupporterHardCapBanner(G.currentPlayer);
-    toast('Hard Supporter cap reached: 5/5 this turn.');
+    toast(G._fourPlayer && G.currentPlayer===0 ? 'Supporter set used: 1/1 this allied turn.' : 'Hard Supporter cap reached: 5/5 this turn.');
     return;
   }
   beginLocalSetFromDeckCard('28', {
@@ -4180,7 +4182,8 @@ if(typeof window !== 'undefined') { window.getBh21ViewerConcealmentState=getBh21
 function getCardVisualData(card, viewerP = getPerspectivePlayerIndex(), options = {}) {
   if(!card) return null;
   const boardPos = options.boardPos || getBoardCardPosition(card);
-  const hiddenOnBoard = !!(boardPos && isFaceDownCard(card) && (options.forceBoardHidden || card.owner !== viewerP));
+  const covertHidden = !!(boardPos && Number(card.owner) !== Number(viewerP) && window.FateSaboteurClouds?.veilKey(G,viewerP));
+  const hiddenOnBoard = covertHidden || !!(boardPos && isFaceDownCard(card) && (options.forceBoardHidden || card.owner !== viewerP));
   if(!hiddenOnBoard){
     // Authoritative/public card instances may omit presentation-only fields.
     // Always recover art from the live canonical definition before allowing the
@@ -4504,6 +4507,7 @@ function createBoardCardEl(card, z, r, c, reuseMap) {
     +(zoeFieldLocked?' fate-zoe-field-lock':'')
     +(jaimeHealingSquare?' fate-jaime-healing-square':'')
     +(highTActive?' fate-high-t-beat':'')
+    +(!isHidden&&window.isCustardSourceActive?.(card)?' fate-custard-bounce':'')
     +(isImmune?' fate-immune':'')
     +(isFlowerBlessed?' fate-flower-blessed':'')
     +(lowMoraleExpiry.active?' fate-low-morale-expiry':'');
@@ -4592,9 +4596,9 @@ function renderHand() {
     return;
   }
   const cp = getPerspectivePlayerIndex();
-  const canActFromHand = (cp === G.currentPlayer);
+  const canActFromHand = (cp === G.currentPlayer) && !window.isFourPlayerHandReadOnly?.();
   const canInspectHand = !G._isSpectator || G._onlineRole === 'spectator';
-  const hand = G.players[cp].hand.filter(function(card){ return !(card && card._drawPresentationPending) && !window.isSebastianFishHidden?.(card); });
+  const hand = ((G._fourPlayer && window.getFourPlayerVisiblePlayer?.(cp)) || G.players[cp]).hand.filter(function(card){ return !(card && card._drawPresentationPending) && !window.isSebastianFishHidden?.(card); });
   const hc = document.getElementById('hand-cards');
   if(!hc) return;
   if(window.FateMatchRendererAdapter && typeof window.FateMatchRendererAdapter.ownsHand === 'function' && window.FateMatchRendererAdapter.ownsHand()){
@@ -5073,7 +5077,7 @@ function updateTopBar() {
   const displayName = isOwnTurn ? 'Your' : 'Opponent';
   const turnText = "Turn "+G.turn+"/"+G.maxTurns+" - "+displayName+" Turn";
   const hudTurnText = 'Turn '+G.turn+'/'+G.maxTurns;
-  const hudPlayerText = isOwnTurn ? "It's Your Turn!" : "Opponent's Turn";
+  const hudPlayerText = isOwnTurn ? (G._fourPlayer && cp === 0 ? "Allied Turn" : "It's Your Turn!") : "Opponent's Turn";
   const shellSig = [
     cp, G.turn, G.maxTurns, G.phase || '',
     isAITurn ? 1 : 0, isOwnTurn ? 1 : 0,
@@ -5830,7 +5834,7 @@ function showMerchantDrawSkippedBanner(playerIndex){
     document.body.appendChild(banner);
   }
   banner.children[0].textContent=t('Havano Merchant')+' — '+t('Art of the Deal');
-  banner.children[1].textContent=t('Your Draw Phase draw was skipped by Art of the Deal.');
+  banner.children[1].textContent=t(G._fourPlayer && Number(playerIndex)===1?'Headmaster rule: draw 1 card instead of 2 this Draw Phase.':'Your Draw Phase draw was skipped by Art of the Deal.');
   clearTimeout(banner._hideTimer);banner.classList.add('on');
   banner._hideTimer=setTimeout(()=>banner.classList.remove('on'),4800);
 }
@@ -5838,10 +5842,10 @@ window.showMerchantDrawSkippedBanner=showMerchantDrawSkippedBanner;
 function getMerchantStatusBanners(g){
   if(!g || g.winner!=null || g._phase7Outcome)return [];
   return [0,1].flatMap(owner=>{
-    const canonical=(g._phase7Statuses||[]).filter(s=>s.type==='MERCHANT_DRAW_DENIAL' && Number(s.playerIndex)===owner);
+    const canonical=(g._phase7Statuses||[]).filter(s=>s.type==='MERCHANT_DRAW_DENIAL' && Number(s.playerIndex)===owner && (!g._fourPlayerOnline || owner===1 || s.seatId==null || s.seatId===g._fourPlayerOnline.seatId));
     const remaining=canonical.length?canonical.reduce((sum,s)=>sum+Math.max(0,Number(s.remainingDrawPhases)||0),0):g._phase7CurrentMultiplayer?0:Number(g.players?.[owner]?._merchantDrawPhases)||0;
     if(remaining<=0)return [];
-    return [{icon:getStatusEffectIcon('merchant_bargain'),label:'Art of the Deal',cardName:'Havano Merchant',cardAbility:'Art of the Deal',cardEffect:remaining===1?'Skip your next Draw Phase draw. Card effects can still draw cards.':'Skip your next '+remaining+' Draw Phase draws. Card effects can still draw cards.',owner,extraClass:'effect-pill-chaparral',statusInstanceKey:'merchant:'+owner+':'+remaining}];
+    return [{icon:getStatusEffectIcon('merchant_bargain'),label:'Art of the Deal',cardName:'Havano Merchant',cardAbility:'Art of the Deal',cardEffect:(g._fourPlayer || g._fourPlayerOnline) && owner===1?'Headmaster rule: draw 1 card instead of 2 for the next '+remaining+' Draw Phase'+(remaining===1?'':'s')+'. Card effects can still draw cards.':remaining===1?'Skip your next Draw Phase draw. Card effects can still draw cards.':'Skip your next '+remaining+' Draw Phase draws. Card effects can still draw cards.',owner,extraClass:'effect-pill-chaparral',statusInstanceKey:'merchant:'+owner+':'+remaining}];
   });
 }
 function getSaboteurStatusBanner(g){
@@ -6094,6 +6098,11 @@ function renderTopbarEffects() {
     });
   }
 
+  for(const status of (window.getCustardStatuses?.()||[])){
+    allEffects.push({icon:window.CUSTARD_CAT_ICON,label:'',cardName:'Custard (choyo)',cardAbility:'Pampered Kitty',
+      cardEffect:'Your opponent cannot negate your effects this turn.',owner:Number(status.playerIndex),
+      extraClass:'effect-pill-custard',turnsLeft:1,sourceIid:status.sourceIid,statusInstanceKey:'custard:'+status.playerIndex});
+  }
   if(G._phase7CurrentMultiplayer !== true && Array.isArray(G._bh19HighTStatuses)){
     G._bh19HighTStatuses.forEach(function(status, index){
       if(!status || Number(status.turn) !== Number(G.turn)) return;
@@ -7015,6 +7024,16 @@ function updatePlayerBanners() {
     };
   };
   const getBannerProfile = (playerIndex) => {
+    if(G._fourPlayer && playerIndex === 0 && window.getFourPlayerVisiblePlayer){
+      const seat = window.getFourPlayerVisiblePlayer(0);
+      return {
+        name:seat.name,
+        img:seat.img || getProfileImgSrc(),
+        crop:seat.img ? 'width:100%;height:100%;object-fit:cover;' : getProfileCropStyle(),
+        elo:null,wins:null,losses:null
+      };
+    }
+
     // In single-player the human identity always comes from the selected local
     // profile. Ignore stale seat snapshots left by online/Warfront sessions.
     const isLocalHuman = !!G.aiEnabled && Number(playerIndex) !== Number(G.aiPlayer);
@@ -7287,6 +7306,10 @@ function buildCardDetailTrackerHTML(card, viewerP, hideCard) {
     const affiliationNames={reality:'Reality',third_great_war:'Third Great War',expanded_worlds:'Expanded Worlds',eventide:'Eventide'};
     value=affiliationNames[declaredAffiliation] || 'Not declared yet';
     sub=declaredAffiliation ? 'Most recent declaration by this card' : 'Choose an affiliation when this effect resolves';
+  } else if(trackerId==='128'){
+    const extra=isLandscapeActive('igb18')&&!card.counters?.wodnyExtraUseSpent?1:0;
+    const remaining=Math.max(0,2+extra-Number(card.counters?.effectUses||0));
+    label='Pampered Kitty';value=remaining+' Uses Remaining';sub='Prevents opponent negation for this turn';
   } else if(trackerId==='107'){
     const remaining=Math.max(0,2-Number(card.counters?.effectUses ?? card._anneEffectUses ?? 0));
     const gained=Math.max(0,Number(card.counters?.anneFateGained ?? card._anneFateGained)||0);
@@ -7888,6 +7911,28 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
   })();
   if(boardDetail){
     const {card:bc,z,r,c}=boardDetail;
+    if(window.canMarkFourPlayerCard?.(bc)){
+      const mark=document.createElement('button');
+      mark.className='btn sm pri';
+      const refreshMark=()=>{mark.textContent=bc._fourPlayerProtected?'Unmark':'Mark';mark.setAttribute('aria-pressed',String(!!bc._fourPlayerProtected));mark.title='Marked cards cannot be used or targeted by allied AI. Unmark to allow it again.';};
+      refreshMark();
+      mark.onclick=()=>{
+        if(G.board?.[z]?.[r]?.[c]!==bc || !window.canMarkFourPlayerCard?.(bc))return;
+        if(G._fourPlayerOnline){
+          mark.disabled=true;
+          window.fatePhase7MarkAlliedCard(bc,!bc._fourPlayerProtected).then(()=>{closeModal();}).finally(()=>{mark.disabled=false;});
+          if(typeof playSfx==='function')playSfx('modalConfirm');
+          return;
+        }
+        bc._fourPlayerProtected=!bc._fourPlayerProtected;
+        if(typeof playSfx==='function')playSfx('modalConfirm');
+        refreshMark();
+      };
+      const markWrap=document.createElement('span');markWrap.className='fourplayer-mark-help';
+      const help=document.createElement('span');help.className='fourplayer-mark-tooltip';help.id='fourplayer-mark-tooltip';help.setAttribute('role','tooltip');
+      help.textContent='Mark this card to protect it from allied AI. They will not use it for consolidation, move it, discard it, or activate its effects. Click Unmark to let them use it again.';
+      mark.setAttribute('aria-describedby',help.id);markWrap.append(mark,help);acts.appendChild(markWrap);
+    }
     const boardActionPlayer = G._onlineRoomCode
       ? resolveOnlineActionPlayer('card detail board actions')
       : getPerspectivePlayerIndex();
@@ -7934,7 +7979,7 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
         // No button needed — coordinators are automatic
       } else if(bc.type==='Initiator' && bc.effectUsedInitial && !['38','40'].includes(typeof getCardRuntimeEffectId === 'function' ? getCardRuntimeEffectId(bc) : String(bc.id || ''))){
         // Initiator already fired — no button
-      } else if((bc.type==='Improvisor' && !['36','40','86','102','103','104','105','121','bh16','bh01'].includes(String(bc.id || ''))) || bc.id==='89'){
+      } else if((bc.type==='Improvisor' && !['36','40','86','102','103','104','105','121','128','bh16','bh01'].includes(String(bc.id || ''))) || bc.id==='89'){
         // Improvisors are conditional/reactive and should not show a manual activation button.
       } else {
         const act=document.createElement('button');
@@ -8306,7 +8351,9 @@ function showModal(title, bodyHtml, actions, opts) {
     const btn=document.createElement('button');
     btn.className='btn sm'+(a.danger?' danger':'')+(a.pri?' pri':'');
     btn.textContent=a.label;
+    btn.disabled=!!a.disabled;
     btn.onclick=function(e){
+      if(a.disabled)return false;
       if(btn.dataset.submitting === '1') return false;
       if(typeof playSfx === 'function' && !a.silent){
         const label = String(a.label || '').toLowerCase();
@@ -8583,6 +8630,13 @@ function getBoardTargetPickerRowLabel(rowIndex, viewerP) {
 }
 
 function showBoardTargetPicker(opts, onConfirm) {
+  opts=opts||{};
+  if(G?._fourPlayer){
+    opts={...opts,fourPlayerSeat:window.getFourPlayerPromptSeat?.(opts)};
+    const candidates=(opts.entries||[]).filter(entry=>entry&&(entry.card||opts.allowSquareTargets));
+    const routed=window.routeFourPlayerPicker?.(candidates,opts,onConfirm);
+    if(routed?.handled)return routed.result;
+  }
   if(opts && !opts._boleslawCopyPickerTracked && typeof window.trackBoleslawCopyPicker==='function'){
     const tracked=window.trackBoleslawCopyPicker(onConfirm,opts.onCancel);
     if(tracked){
@@ -8652,7 +8706,7 @@ function showBoardTargetPicker(opts, onConfirm) {
   const pickerSourceName = String(opts?.sourceCard?.name || '');
   const pickerSourceId = String(opts?.sourceCard?.id || '');
   const pickerClassText = String(opts?.pickerClass || '');
-  const allowPickerScroll = opts?.allowPickerScroll === true
+  const allowPickerScroll = !!G._fourPlayer || opts?.allowPickerScroll === true
     || /mark|anicka/i.test(pickerSourceName + ' ' + pickerClassText)
     || pickerSourceId === '02' || pickerSourceId === '66' || pickerSourceId === 'bh01';
   body.classList.toggle('allows-board-scroll', allowPickerScroll);
@@ -8717,6 +8771,10 @@ function showBoardTargetPicker(opts, onConfirm) {
     const baseDisplayRows = viewerP === 1 ? [2, 1, 0] : [0, 1, 2];
     const displayRows = baseDisplayRows.filter(function(row){ return row < totalRows; });
     for(let row = 3; row < totalRows; row++) displayRows.push(row);
+    if(G._fourPlayer || G._fourPlayerOnline){
+      const physicalRows=displayRows.reduce((n,r)=>n+Math.ceil(Math.max(G.board[z]?.[r]?.length||0,...zoneEntries.filter(e=>Number(e.r)===r).map(e=>Number(e.c)+1),r===1?3:5)/(r===1?3:5)),0);
+      panel.style.setProperty('--four-picker-rows',String(physicalRows));
+    }
     displayRows.forEach(function(r) {
       const rowEl = document.createElement('div');
       rowEl.className = 'board-target-row';
@@ -8740,7 +8798,8 @@ function showBoardTargetPicker(opts, onConfirm) {
         hasExtraCells = true;
         rowEl.classList.add('has-extra-cells');
       }
-      cells.style.setProperty('--picker-row-cap', String(rowCap));
+      cells.style.setProperty('--picker-row-cap', String((G._fourPlayer || G._fourPlayerOnline) ? (r===1?3:5) : rowCap));
+      if((G._fourPlayer || G._fourPlayerOnline) && r===1) rowEl.classList.add('four-contested');
       cells.style.gridTemplateColumns = 'repeat(' + rowCap + ', var(--board-target-cell-w, 118px))';
 
       for(let c = 0; c < rowCap; c++) {
@@ -9030,6 +9089,12 @@ function bindLocalCardPickerLifetime(opts){
 
 // Image-based card picker with pagination
 function pickCardsVisual(cards, opts, onConfirm) {
+  opts=opts||{};
+  if(G?._fourPlayer){
+    opts={...opts,fourPlayerSeat:window.getFourPlayerPromptSeat?.(opts)};
+    const routed=window.routeFourPlayerPicker?.(cards,opts,onConfirm);
+    if(routed?.handled)return routed.result;
+  }
   if(opts && !opts._boleslawCopyPickerTracked && typeof window.trackBoleslawCopyPicker==='function'){
     const tracked=window.trackBoleslawCopyPicker(onConfirm,opts.onCancel);
     if(tracked){
@@ -10205,6 +10270,7 @@ function forEachBoardCard(cb) {
 }
 
 function getAdjacentCards(z,r,c) {
+  if(G._fourPlayer)return window.FateFourPlayerState.neighbors(G.board,z,r,c).filter(e=>e.card);
   // Orthogonal adjacency only (up/down/left/right) — this is the default "adjacent"
   const adj=[];
   const maxRow = G.board[z]?G.board[z].length:3;
@@ -10217,6 +10283,7 @@ function getAdjacentCards(z,r,c) {
 }
 
 function getAdjacentAndDiagonalCards(z,r,c) {
+  if(G._fourPlayer)return window.FateFourPlayerState.neighbors(G.board,z,r,c,true).filter(e=>e.card);
   // All 8 surrounding cells — for cards that specify "adjacent or diagonal"
   const adj=[];
   const maxRow = G.board[z]?G.board[z].length:3;
@@ -10384,8 +10451,9 @@ function showSupporterHardCapBanner(player) {
   }
   const resolvedPlayer = Number.isInteger(Number(player)) ? Number(player) : Number(G?.currentPlayer || 0);
   const playerName = String(G?.players?.[resolvedPlayer]?.name || ('Player ' + (resolvedPlayer + 1)));
-  banner.innerHTML = '<strong>SUPPORTER CAP REACHED</strong><span>'
-    + escapeHtml(playerName) + ' has set 5/5 Supporters this turn.</span>';
+  banner.innerHTML = G._fourPlayer && resolvedPlayer===0
+    ? '<strong>SUPPORTER SET USED — 1/1</strong><span>'+escapeHtml(playerName)+' has used their Supporter set for this allied turn.</span>'
+    : '<strong>SUPPORTER CAP REACHED</strong><span>'+escapeHtml(playerName)+' has set 5/5 Supporters this turn.</span>';
   banner.classList.remove('on');
   void banner.offsetWidth;
   banner.classList.add('on');
@@ -10517,6 +10585,7 @@ function showBlazingInfernoDiscard(cardName, sourceIid, victimIndex) {
 window.showBlazingInfernoDiscard = showBlazingInfernoDiscard;
 
 function discardBoardCard(card, z, r, c, options = {}) {
+  if(window.isFourPlayerAIProtected?.(card)) return;
   if(G._aiAbort) return;
   if(!card) return;
   if(typeof isZoeFieldLeaveLockedAt==='function'&&isZoeFieldLeaveLockedAt(card,z,r,c)){toast(card.name+' cannot leave Zoe\'s locked square');return;}
@@ -10897,6 +10966,7 @@ function showMariaDiscardBadge(targetCard, count, z, r, c) {
 
 
 const CINEMATIC_VOICELINES = Object.freeze({
+  '128': 'I have no mouth but I must scream',
   '127': 'Systems. Online. Weapons. Opertional. Victory. Imminent',
   '126': 'Fire and Lightning, Cipher Storm!',
   '121': 'Let the raging flames consume you!',
@@ -11019,6 +11089,7 @@ function getCinematicVoiceline(card) {
 function showCinematicSubtitle(cardOrLine, durationMs, rarity, fadeLeadMs) {
   if(typeof cardOrLine !== 'string' && cardOrLine && (cardOrLine.faceDown || cardOrLine._suppressCinematicSubtitle || (typeof isAchillesAdaptiveToken === 'function' && isAchillesAdaptiveToken(cardOrLine)) || (typeof isFaceDownCard === 'function' && isFaceDownCard(cardOrLine)))) return null;
   const sourceLine = typeof cardOrLine === 'string' ? cardOrLine : getCinematicVoiceline(cardOrLine);
+  if(window.FatePrivacyPolicy?.cinematicSubtitleDisabled?.(sourceLine)) return null;
   const subtitleLanguage = window.FateI18n?.getLanguage() || 'en';
   const japaneseSubtitle = subtitleLanguage !== 'en';
   const subtitleCatalog = subtitleLanguage === 'zh-CN' ? window.FateChineseSubtitles : window.FateJapaneseSubtitles;
@@ -11937,17 +12008,29 @@ function updateActiveEffectsPanel() {
 // ===================================================================
 //  REVEALED HAND WINDOW — shows all revealed cards in opponent hand
 // ===================================================================
-function showRevealedHandWindow(playerIdx) {
-  const hand = G.players[playerIdx].hand;
+async function showRevealedHandWindow(playerIdx, targetSeatId=null) {
+  const game=G;
+  let player=G.players[playerIdx];
+  if(G._fourPlayerState){
+    if(targetSeatId===null){
+      const viewer=getPerspectivePlayerIndex();
+      const actor=viewer===1?3:(window.getFourPlayerActingSeat?.()??0);
+      targetSeatId=await window.FateFourPlayerState.chooseOpponent(G._fourPlayerState,actor,'view-hand');
+      if(G!==game)return;
+    }
+    player=G._fourPlayerState.seats[targetSeatId];
+    if(!player || player.side!==playerIdx)return;
+  }
+  const hand=player.hand;
   const revealed = G._revealedCards || {};
   const revealedCards = hand.filter(c => revealed[c.iid]);
 
   if(revealedCards.length === 0) {
-    toast('No revealed cards in ' + G.players[playerIdx].name + "'s hand");
+    toast('No revealed cards in ' + player.name + "'s hand");
     return;
   }
 
-  showCanvasCardGalleryModal(G.players[playerIdx].name + "'s Revealed Cards", revealedCards, {
+  showCanvasCardGalleryModal(player.name + "'s Revealed Cards", revealedCards, {
     viewerPlayerIndex: getPerspectivePlayerIndex(),
     imageRole: 'detail',
     hideCountText: true

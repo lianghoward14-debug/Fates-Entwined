@@ -44,7 +44,7 @@
 // player-timed. Automatic set/draw resolution may expose their legal command,
 // but must never submit it. These effects only run from their explicit board
 // action button.
-window.FATE_PLAYER_TIMED_MANUAL_EFFECT_CARD_IDS = Object.freeze(['20', '36', '38', '40', '86', '93', '103', '104', '105', '120', '121', 'bh01', 'bh16']);
+window.FATE_PLAYER_TIMED_MANUAL_EFFECT_CARD_IDS = Object.freeze(['20', '36', '38', '40', '86', '93', '103', '104', '105', '120', '121', '128', 'bh01', 'bh16']);
 window.fateEffectRequiresManualActivationId = function(cardOrId){
   if(cardOrId && typeof cardOrId === 'object'){
     const ids = [
@@ -114,8 +114,8 @@ const CARDS = [
     flavor:'"As one of Dylan Kirby\'s fourteen Children, he seems to have inherited his father\'s persuasiveness"',img:'13.png'},
   {id:'14',name:'Alondra Hopkins',ability:'Unseen Strikes',type:'Dauntless',aff:'eventide',
     fate:16,cost:4,rarity:'triangle',
-    effect:'While this card is on the field, your opponent cannot set any Supporter adjacent to this card. Any opponent Supporter card that was adjacent or diagonal to this card when it is set are discarded, and this card gains 1 Fate for each one.',
-    flavor:'"Unmatched speed and agility - her body count is in the thousands"',img:'14.png?v=20261126-16-fate'},
+    effect:'While this card is on the field, your opponent cannot set any Supporter adjacent to this card. Any opponent Supporter card that was adjacent or diagonal to this card when it is set are discarded, and this card gains 3 Fate for each one.',
+    flavor:'"Unmatched speed and agility - her body count is in the thousands"',img:'14.png?v=20261128-3-fate'},
   {id:'15',triggeredFateCoordinator:true,name:'Zsofia Szocs',ability:'Blue Danube Waltz',type:'Coordinator',aff:'third_great_war',
       fate:5,cost:2,rarity:'triangle',
       effect:'Each time you would set a Coordinator in this zone, all cards you control in this zone gain 1 Fate.',
@@ -557,6 +557,9 @@ const CARDS = [
   {id:'127',pfpId:153,cinematicPortrait:'pfp/card-127-portrait.png?v=20261122',name:'Titan Ex (choyo)',ability:'Recalibration',type:'Initiator',aff:'reality',set:'brave_horizons',
     fate:2,cost:4,rarity:'square',effect:"When set, restore your opponent's board to how it was at the beginning of their previous turn.",
     flavor:'"I. am. Unstoppable!"',img:'127.png?v=20261122'},
+  {id:'128',name:'Custard (choyo)',ability:'Pampered Kitty',type:'Improvisor',aff:'reality',set:'brave_horizons',
+    fate:3,cost:1,rarity:'triangle',effect:"At any time during your turn, activate this effect: for this turn, your opponent cannot negate your effects. This effect cannot be negated (2 uses).",
+    flavor:'"Meow"',img:'128.png?v=6d09e4276551'},
   {id:'130',triggeredFateCoordinator:true,pfpId:151,cinematicPortrait:'pfp/card-130-portrait.png?v=20261122-art-refresh',name:'Nytress (Sasabiki)',ability:'Elemental Mastery',type:'Coordinator',aff:'reality',set:'brave_horizons',
     fate:4,cost:4,rarity:'triangle',effect:"Declare two affiliations. When you set or consolidate a card in this card’s zone with either declared affiliation, all cards you control in this zone gain 1 Fate.",
     flavor:'"I will protect people"',img:'130.png?v=20261122-art-refresh'},

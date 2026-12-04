@@ -1,3 +1,4 @@
+import {supporterAllowance,bindSeat,seatsOnSide,synchronizeSeats,sourceSeat,playerForSeat} from './four-player-seats.mjs';
 import {recordDylanReductionUses,canTarget} from './modifiers.mjs';
 import {emeraldChildrenEligible,emeraldChildrenFreeSet} from './emerald-children.mjs';
 import {havanoDestinations} from './havano-destinations.mjs';
@@ -627,7 +628,8 @@ function processTurnStartMechanics(state, playerIndex, ctx){
     for(const status of state.statuses){
       if(status?.type !== 'SELVA_EXTRA_SUPPORTER'
         || Number(status.playerIndex) !== Number(playerIndex)
-        || status.activeNow === true) continue;
+        || status.activeNow === true
+        || (state.fourPlayer && status.seatId!=null && status.seatId!==state.fourPlayer.boundSeats[playerIndex])) continue;
       status.activeNow = true;
       status.remainingOwnerTurns = 1;
     }
@@ -636,6 +638,7 @@ function processTurnStartMechanics(state, playerIndex, ctx){
   for(const status of state.statuses.filter(item=>
     item?.type === 'DELAYED_HAND_DELIVERY'
     && Number(item.playerIndex) === playerIndex
+    && (!state.fourPlayer || item.seatId==null || item.seatId===state.fourPlayer.boundSeats[playerIndex])
   )){
     status.deliveryTurnsRemaining = Math.max(0, Number(status.deliveryTurnsRemaining || 0) - 1);
     if(status.deliveryTurnsRemaining > 0) continue;
@@ -701,7 +704,11 @@ function processTurnStartMechanics(state, playerIndex, ctx){
   }
 }
 
+function custardBlocksNegation(state,frame){
+  return String(frame.sourceCardId)==='128' || state.statuses.some(s=>s.type==='PAMPERED_KITTY' && Number(s.playerIndex)===Number(frame.controller) && Number(s.remainingOwnerTurns)>0);
+}
 function activationReactionOptions(state, frame){
+  if(custardBlocksNegation(state,frame))return [];
   const options = [];
   const opponent = frame.controller === 0 ? 1 : 0;
   for(const entry of boardEntries(state)){
@@ -723,7 +730,7 @@ function activationReactionOptions(state, frame){
   if(String(frame.sourceType || '') === 'Supporter'
     && (sourceRule?.havanoTargeting === 'OPPONENT' || (frame.kind === 'COPIED_CARD_EFFECT' && sourceRule?.havanoPassiveEntry === true))
     && Number(state.supportersSetForCapThisTurn?.[opponent] || 0) < MAX_SUPPORTERS_SET_PER_TURN){
-    for(const card of state.players[opponent].hand){
+    for(const card of (state.fourPlayer ? seatsOnSide(opponent,state).flatMap(seat=>playerForSeat(state,seat).hand) : state.players[opponent].hand)){
       if(cardRule(card.id, state)?.reactionKind === 'HAVANO' && havanoDestinations(state,opponent).length){
         options.push({reactionIid:card.iid, kind:'HAVANO', modes:['NEGATE']});
       }
@@ -733,6 +740,7 @@ function activationReactionOptions(state, frame){
 }
 
 function targetReactionOptions(state, frame, operation){
+  if(custardBlocksNegation(state,frame))return [];
   if(String(frame.sourceType || '') !== 'Supporter') return [];
   // These effects can also select a friendly card; their target does not trigger Havano.
   if(['05','120'].includes(String(frame.sourceCardId || ''))) return [];
@@ -744,7 +752,7 @@ function targetReactionOptions(state, frame, operation){
   if(targetController === null) return [];
   if(targetController === frame.controller) return [];
   if(Number(state.supportersSetForCapThisTurn?.[targetController] || 0) >= MAX_SUPPORTERS_SET_PER_TURN) return [];
-  return state.players[targetController].hand
+  return (state.fourPlayer ? seatsOnSide(targetController,state).flatMap(seat=>playerForSeat(state,seat).hand) : state.players[targetController].hand)
     .filter(card=>cardRule(card.id, state)?.reactionKind === 'HAVANO' && havanoDestinations(state,targetController).length)
     .map(card=>({reactionIid:card.iid, kind:'HAVANO', modes:['NEGATE']}))
     .sort((a, b)=>a.reactionIid.localeCompare(b.reactionIid));
@@ -756,7 +764,7 @@ function startPassiveTargetReaction(state, ctx, source, controller, commandId){
   if(isEffectSourceSuppressed(state, source)) return false;
   const reactingPlayer = controller === 0 ? 1 : 0;
   if(Number(state.supportersSetForCapThisTurn?.[reactingPlayer] || 0) >= MAX_SUPPORTERS_SET_PER_TURN) return false;
-  const options = state.players[reactingPlayer].hand
+  const options = (state.fourPlayer ? seatsOnSide(reactingPlayer,state).flatMap(seat=>playerForSeat(state,seat).hand) : state.players[reactingPlayer].hand)
     .filter(card=>cardRule(card.id, state)?.reactionKind === 'HAVANO')
     .map(card=>({reactionIid:card.iid, kind:'HAVANO', modes:['SUPPRESS']}))
     .sort((a, b)=>a.reactionIid.localeCompare(b.reactionIid));
@@ -1190,6 +1198,24 @@ function runEffectStack(state, ctx){
       state.effectStack.push({frameId:nextId(state,'frame'),kind:'CARD_EFFECT',...arrival,sourceCardId:'91',sourceType:'Supporter',timing:'HAND_ARRIVAL',instructionIndex:0,waitingFor:null,locals:{},program:cloneSerializable(cardRule('91',state).program)});
     }
     const frame = state.effectStack[state.effectStack.length - 1];
+    if(state.fourPlayer && Number.isInteger(frame.controller)){
+      frame.seatId ??= sourceSeat(state,frame.sourceIid,frame.controller);
+      bindSeat(state,frame.seatId);
+    }
+    if(state.fourPlayer && frame.controller===1 && ['61','108','113','125','126'].includes(String(frame.sourceCardId)) && !frame.fourSeatTargetInitialized){
+      frame.fourSeatTargetInitialized=true;
+      frame.program.unshift({kind:'CHOOSE_OPTION',local:'fourOpponentSeat',title:'Choose an opponent',
+        prompt:['108','113','125'].includes(String(frame.sourceCardId))?'Choose the player whose deck this effect will target.':'Choose the player whose hand this effect will target.',
+        options:state.fourPlayer.seats.slice(0,3).filter(seat=>seat.kind!=='empty').map(seat=>({value:String(seat.seatId),label:seat.player.name}))},
+        {kind:'BIND_FOUR_OPPONENT'});
+    }
+    if(state.fourPlayer && frame.program[frame.instructionIndex]?.kind==='BIND_FOUR_OPPONENT'){
+      const target=Number(frame.locals.fourOpponentSeat);
+      if(!seatsOnSide(0,state).includes(target))throw new Error('Choose a valid opponent seat');
+      frame.targetSeatId=target;bindSeat(state,target);frame.instructionIndex++;continue;
+    }
+    if(state.fourPlayer && Number.isInteger(frame.targetSeatId))bindSeat(state,frame.targetSeatId);
+
     if(frame.waitingFor) return;
     const instruction = frame.program[frame.instructionIndex];
     if(instruction?.kind === 'REQUIRE_MAX_TURN'){
@@ -1863,7 +1889,11 @@ function completeEndTurn(state, ctx, actorIndex){
   resolveMoraleSupporterExpiry(state, ctx, actorIndex);
   // Jorge now converts healing, without a turn-boundary aura.
   resolveMoralePressureCycle(ctx);
-  resolveMoraleLowHandDiscard(state, ctx, actorIndex);
+  if(state.fourPlayer){
+    const restore=state.fourPlayer.boundSeats[actorIndex];
+    for(const seatId of seatsOnSide(actorIndex,state)){bindSeat(state,seatId);resolveMoraleLowHandDiscard(state,ctx,actorIndex);}
+    bindSeat(state,restore);
+  }else resolveMoraleLowHandDiscard(state, ctx, actorIndex);
   resolveAnneActionEvents(ctx);
   state.geometry.squareStatuses=state.geometry.squareStatuses.filter(status=>{
     const expired=status?.type==='HIDDEN_BOMB_TRAP'
@@ -1924,12 +1954,24 @@ function completeEndTurn(state, ctx, actorIndex){
   emitRuleEvent(ctx, {type:RULE_EVENT_TYPES.TURN_STARTED, playerIndex:state.activePlayer, turn:state.turn});
   const landscapeDrawSkipped = shouldSkipLandscapeDraw(state, state.activePlayer);
   const moraleDrawSkipped = shouldSkipMoraleDraw(state, state.activePlayer);
-  const emeraldDrawSkipped = state.statuses.some(status=>status.type==='PERMANENT_DRAW_PHASE_LOCK' && Number(status.playerIndex)===state.activePlayer);
-  const merchantDenials=state.statuses.filter(status=>status.type==='MERCHANT_DRAW_DENIAL' && Number(status.playerIndex)===state.activePlayer && status.remainingDrawPhases>0);
+  const drawSeats=state.fourPlayer?seatsOnSide(state.activePlayer,state):[null];
+  const originalSeat=state.fourPlayer?.boundSeats[state.activePlayer];
+  for(const drawSeat of drawSeats){
+    if(drawSeat!==null){
+      bindSeat(state,drawSeat);
+      state.supportersSetThisTurn[state.activePlayer]=0;
+      state.supportersSetForCapThisTurn[state.activePlayer]=0;
+      if(drawSeat!==originalSeat){state.extraSupportersThisTurn[state.activePlayer]=0;processTurnStartMechanics(state,state.activePlayer,ctx);}
+    }
+  const landscapeDrawSkipped = shouldSkipLandscapeDraw(state, state.activePlayer);
+  const moraleDrawSkipped = shouldSkipMoraleDraw(state, state.activePlayer);
+  const emeraldDrawSkipped = state.statuses.some(status=>status.type==='PERMANENT_DRAW_PHASE_LOCK' && Number(status.playerIndex)===state.activePlayer && (!state.fourPlayer || status.seatId==null || status.seatId===state.fourPlayer.boundSeats[state.activePlayer]));
+  const merchantDenials=state.statuses.filter(status=>status.type==='MERCHANT_DRAW_DENIAL' && Number(status.playerIndex)===state.activePlayer && status.remainingDrawPhases>0 && (!state.fourPlayer || status.seatId==null || status.seatId===state.fourPlayer.boundSeats[state.activePlayer]));
   const merchantDrawSkipped=merchantDenials.length>0;
   if(merchantDrawSkipped)merchantDenials[0].remainingDrawPhases--;
   state.statuses=state.statuses.filter(status=>status.type!=='MERCHANT_DRAW_DENIAL'||status.remainingDrawPhases>0);
-  const drawSkipped = merchantDrawSkipped || emeraldDrawSkipped || landscapeDrawSkipped || moraleDrawSkipped;
+  const headmaster=!!state.fourPlayer && state.activePlayer===1;
+  const drawSkipped = (!headmaster && merchantDrawSkipped) || emeraldDrawSkipped || landscapeDrawSkipped || moraleDrawSkipped;
   if(drawSkipped){
     ctx.events.push({
       type:'DRAW_PHASE_SKIPPED',
@@ -1939,13 +1981,16 @@ function completeEndTurn(state, ctx, actorIndex){
       reason:merchantDrawSkipped ? 'MERCHANT_DRAW_DENIAL' : emeraldDrawSkipped ? 'PERMANENT_DRAW_PHASE_LOCK' : landscapeDrawSkipped ? 'LANDSCAPE_IGB13_ALTERNATING_SKIP' : 'MORALE_60_ALTERNATING_DRAW'
     });
   }else{
-    applyOperation(ctx, {type:'DRAW_CARD', playerIndex:state.activePlayer, count:1, activatedEffect:false});
+    applyOperation(ctx, {type:'DRAW_CARD', playerIndex:state.activePlayer, count:headmaster ? (merchantDrawSkipped?1:2) : 1, activatedEffect:false});
   }
   emitRuleEvent(ctx, {
     type:RULE_EVENT_TYPES.DRAW_PHASE_COMPLETED,
     playerIndex:state.activePlayer,
     turn:state.turn
   });
+
+  }
+  if(state.fourPlayer){synchronizeSeats(state);bindSeat(state,originalSeat);}
   openMoraleThresholdDiscardFrame(state, ctx);
 }
 
@@ -2250,7 +2295,7 @@ function startEffect(state, ctx, source, controller, timing, commandId, ruleId =
     });
     return;
   }
-  if(timing === 'WHEN_SET'){ source.counters ||= {}; source.counters.whenSetResolved = true; }
+  if(timing === 'WHEN_SET'){ source.counters ||= {}; source.counters.whenSetResolved = true; if(String(ruleId)==='128')consumeEffectUse(source,state,rule); }
   const frame = openEffectFrame(state, source, controller, timing, commandId, ruleId);
   if(frame && String(ruleId)==='116') frame.locals.zone=sourceEntry?.z ?? null;
   if(frame && timing !== 'ACTIVATE'){
@@ -2872,7 +2917,7 @@ function performCommand(state, ctx, command, actorIndex, options){
     }
     const normalSupporterAllowance = Math.min(
       MAX_SUPPORTERS_SET_PER_TURN,
-      state.baseSupportersPerTurn + Number(state.extraSupportersThisTurn[actorIndex] || 0)
+      supporterAllowance(state,actorIndex) + Number(state.extraSupportersThisTurn[actorIndex] || 0)
     );
     if(!isPierogi && !isFish && !isWhisperToken && !defenseInDepthReady && !entry.card.counters?.chauffeurFreeSet && !emeraldChildrenFreeSet(state,actorIndex,entry.card) && state.supportersSetThisTurn[actorIndex] >= normalSupporterAllowance){
       throw Object.assign(new Error('the Supporter set limit has been reached'), {code:'SUPPORTER_SET_LIMIT_REACHED'});
@@ -3305,6 +3350,10 @@ function performCommand(state, ctx, command, actorIndex, options){
         new Error('Supporter effects are blocked for this turn'),
         {code:'EFFECT_PERMISSION_BLOCKED', statusId:permissionBlock.statusId}
       );
+    }
+    if(activationRuleId==='128' && state.statuses.some(status=>status.type==='PAMPERED_KITTY'
+      && Number(status.playerIndex)===actorIndex && Number(status.remainingOwnerTurns)>0)){
+      throw Object.assign(new Error('Pampered Kitty is already active'), {code:'EFFECT_ALREADY_PENDING'});
     }
     if(rule.maxUses && effectUses(entry.card) >= wodnyUseLimit(state,entry.card,rule)){
       throw Object.assign(new Error('the effect use limit has been reached'), {code:'USE_LIMIT_REACHED'});

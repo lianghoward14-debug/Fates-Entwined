@@ -30045,3 +30045,143 @@ html body #boleslaw-activated-effect-banner strong {
   font: 700 17px 'Cinzel', serif;
   letter-spacing: .06em;
 }
+
+/* Headmaster pickers fit every physical row, including the second contested row. */
+html.fourplayer-mode body #modal .board-target-picker .board-target-zone {
+  --four-picker-h: min(145px, calc((100dvh - 350px) / var(--four-picker-rows, 4)));
+  width: min(100%, calc(var(--four-picker-h) * 25 / 7 + 48px)) !important;
+  max-width: 100% !important; min-width: 0 !important; max-height: none !important;
+  margin-inline: auto !important; overflow: hidden !important;
+}
+html.fourplayer-mode body #modal .board-target-picker .board-target-row {
+  display: grid !important; grid-template-columns: 28px minmax(0,1fr) !important;
+  width: 100% !important; height: auto !important; min-height: 0 !important; max-height: none !important;
+  overflow: hidden !important; padding: 0 !important;
+}
+html.fourplayer-mode body #modal .board-target-picker .board-target-row-label {
+  width: 28px !important; min-width: 0 !important; height: auto !important;
+}
+html.fourplayer-mode body #modal .board-target-picker .board-target-cells {
+  display: grid !important; grid-template-columns: repeat(5,minmax(0,1fr)) !important;
+  grid-auto-flow: row !important; grid-template-rows: none !important;
+  width: 100% !important; min-width: 0 !important; max-width: 100% !important;
+  height: auto !important; min-height: 0 !important; max-height: none !important;
+  overflow: hidden !important; gap: 2px !important;
+}
+html.fourplayer-mode body #modal .board-target-picker .board-target-cell {
+  width: 100% !important; min-width: 0 !important; max-width: 100% !important;
+  height: auto !important; min-height: 0 !important; max-height: var(--four-picker-h) !important;
+  aspect-ratio: 5 / 7 !important; padding: 0 !important; box-sizing: border-box !important;
+}
+html.fourplayer-mode body #modal .board-target-picker .board-target-card {
+  width: 100% !important; height: 100% !important; min-width: 0 !important; min-height: 0 !important;
+}
+html.fourplayer-mode body #modal .board-target-picker .board-target-zones {
+  max-height: none !important; overflow: hidden !important;
+}
+html.fourplayer-mode body #modal .board-target-picker .board-target-row.four-contested .board-target-cells {
+  grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+  width: 60% !important; margin-inline: auto !important;
+}
+.headmaster-match{color:#f5e8ca;text-align:center;padding:16px;background:linear-gradient(115deg,#082530,#090e18 55%,#2a0e1a);border:1px solid #c5a45e}
+.headmaster-match header small{letter-spacing:4px;color:#bba168}.headmaster-match h2{font:32px Cinzel,Georgia,serif;color:#f0d38a;margin:12px 0 28px}
+.headmaster-match-lineup{display:grid;grid-template-columns:minmax(0,3fr) 65px minmax(0,1.4fr);gap:18px;align-items:center}.headmaster-match-trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.headmaster-match h4{font:13px Cinzel,Georgia,serif;letter-spacing:3px;color:#31dce2}.headmaster-match-boss h4{color:#ff4777}.headmaster-match-person{min-width:0;padding:16px 8px;border:1px solid #298896;background:#05131aaa}.headmaster-match-boss .headmaster-match-person{border-color:#c43862}
+.headmaster-match-portrait{width:clamp(72px,8vw,132px);height:clamp(72px,8vw,132px);object-fit:cover;border-radius:50%;border:2px solid #d9b665;outline:2px solid #2bcbda;outline-offset:4px;margin:8px}.headmaster-match-boss .headmaster-match-portrait{outline-color:#ee4270}
+.headmaster-match h3{font:700 18px Georgia,serif;overflow-wrap:anywhere;margin:18px 0 12px}.headmaster-match-rank{display:flex;align-items:center;justify-content:center;gap:8px;font:11px Georgia,serif;color:#d8c38f}.headmaster-match-rank img{width:28px;height:28px;object-fit:contain}.headmaster-match-vs{font:36px Georgia,serif;color:#e5c77e}.headmaster-match p,.headmaster-match-boss>small{font:12px/1.8 Georgia,serif}.headmaster-match p{border-top:1px solid #9e834b77;padding-top:14px;margin-top:20px}
+@media(max-width:700px){.headmaster-match-lineup{grid-template-columns:1fr}.headmaster-match-vs{font-size:22px}.headmaster-match h3{font-size:14px}.headmaster-match-boss .headmaster-match-person{display:flex;align-items:center;justify-content:center;gap:18px}}
+/* Fixed seat tracks keep Add/Remove buttons aligned across empty and occupied seats. */
+#fourplayer-lobby .fourplayer-lobby-seats article{display:grid;grid-template-rows:24px 144px 38px 64px 66px 76px minmax(64px,auto);align-items:center;justify-items:center;gap:8px;padding:20px 14px}
+#fourplayer-lobby .fourplayer-lobby-seats article>h3{margin:0}
+#fourplayer-lobby .fourplayer-lobby-seats article>strong{height:64px;min-height:0;font-size:22px;margin:0;line-height:1.15}
+#fourplayer-lobby .fourplayer-role-action,#fourplayer-lobby .fourplayer-seat-actions{width:100%;align-self:center;display:flex;flex-direction:column;gap:5px}
+#fourplayer-lobby .fourplayer-role-action button{padding:8px 6px;margin:0;font-size:10px}
+#fourplayer-lobby .fourplayer-seat-actions button{margin:0;padding:11px 6px}
+#fourplayer-lobby .fourplayer-lobby-rank{width:100%;height:66px;min-height:0}
+#fourplayer-lobby .fourplayer-lobby-rank .rank-badge,.headmaster-match-rank .rank-badge{font-size:13px;min-height:46px;padding:7px 12px;box-sizing:border-box}
+#fourplayer-lobby .fourplayer-lobby-rank .rank-badge-icon,.headmaster-match-rank .rank-badge-icon{width:34px;height:34px}
+#fourplayer-lobby .fourplayer-lobby-rank .rank-badge-icon img,.headmaster-match-rank .rank-badge-icon img{width:34px;height:34px}
+#fourplayer-lobby .fourplayer-lobby-seats article>small{align-self:stretch;display:grid;place-items:center;margin:0!important;padding-top:12px}
+.headmaster-match-lineup{align-items:start}.headmaster-match-lineup>section{display:grid;grid-template-rows:38px 320px auto;align-items:start;gap:0}.headmaster-match-lineup h4{margin:8px 0 12px}.headmaster-match-trio{height:320px}.headmaster-match-person{height:320px;box-sizing:border-box;display:grid;grid-template-rows:148px 80px 54px;align-items:center;justify-items:center;padding:16px 8px;gap:0}.headmaster-match h3{height:80px;display:grid;place-items:center;margin:0;font-size:18px;line-height:1.2}.headmaster-match-rank{height:54px;align-self:center}.headmaster-match-vs{align-self:center}.headmaster-match-boss>small{grid-row:4}.headmaster-match-lineup p{margin-top:20px}.fourplayer-mark-help{position:relative;display:inline-block}.fourplayer-mark-tooltip{display:none;position:absolute;bottom:calc(100% + 12px);right:0;width:290px;padding:14px 16px;z-index:100;background:#081722;border:1px solid #c4a462;color:#ecdfbd;box-shadow:0 6px 22px #000a;font:13px/1.6 Georgia,serif;pointer-events:none;text-align:left;white-space:normal}.fourplayer-mark-help:hover .fourplayer-mark-tooltip,.fourplayer-mark-help:focus-within .fourplayer-mark-tooltip{display:block}
+/* Every seat action occupies the same track, including role changes. */
+#fourplayer-lobby .fourplayer-lobby-seats article{grid-template-rows:24px 144px 64px 66px 76px minmax(64px,auto)}
+#fourplayer-lobby .fourplayer-seat-actions{justify-content:flex-start;align-self:start;padding-top:12px;box-sizing:border-box}
+.headmaster-match-divider{height:1px;background:#b99a5666;width:100%;margin-top:20px;align-self:start}
+.headmaster-match-lineup>section{grid-template-rows:38px 340px 30px}
+.headmaster-match-trio{height:340px;min-width:0}
+.headmaster-match-person{height:340px;grid-template-rows:148px 100px 54px;min-width:0;max-width:100%;overflow:visible}
+.headmaster-match h3{height:100px;min-width:0;max-width:100%;width:100%;padding:4px 0;box-sizing:border-box;font-size:clamp(13px,1.15vw,18px);line-height:1.2;overflow-wrap:anywhere;word-break:normal;text-align:center}
+/* Preserve the breathing room below the matchup dividers. */
+.headmaster-match-lineup>section{grid-template-rows:38px 340px 88px}
+.headmaster-match-rank{width:100%;min-width:0;max-width:100%}
+.headmaster-match-rank .rank-badge{max-width:100%;min-width:0;padding:7px 6px;white-space:normal;gap:5px;font-size:11px}
+.headmaster-match-rank .rank-badge>*{min-width:0;overflow-wrap:anywhere}
+.headmaster-match-rank .rank-badge-icon{flex-shrink:0}
+.freeplay-path-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:12px 0}
+.freeplay-path-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-height:250px;padding:28px 22px;border:1px solid #a98c4c;border-radius:8px;background:linear-gradient(145deg,#102a38,#080c15);color:#efdfa9;text-align:center;cursor:pointer}
+.freeplay-path-card:hover,.freeplay-path-card:focus-visible{border-color:#f8df8e;background:linear-gradient(145deg,#173d4e,#101725);outline:2px solid #b99c5566;outline-offset:3px}
+.freeplay-path-card svg{width:72px;height:72px;fill:none;stroke:#70cce8;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.freeplay-path-card strong{font:700 23px Cinzel,Georgia,serif}.freeplay-path-card span{font:15px/1.6 Georgia,serif;color:#bac8cc;max-width:330px}
+@media(max-width:620px){.freeplay-path-grid{grid-template-columns:1fr}.headmaster-match-rank .rank-badge{font-size:9px}}
+.four-online{color:#ead9a7}.four-online header{text-align:center;padding:12px 0 24px;border-bottom:1px solid #b79a5755}.four-online header>strong{display:block;font:24px Cinzel,Georgia,serif}.four-online header>span{display:block;color:#55d4e2;margin-top:10px}.four-online p{font:14px/1.6 Georgia,serif;color:#b7c8cd}.four-online-seats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}.four-online-seats article{min-width:0;display:grid;grid-template-rows:24px 110px 70px 60px 20px 80px;justify-items:center;align-items:center;text-align:center;padding:18px 10px;border:1px solid #27bfcd;border-radius:8px;background:#09202bd9}.four-online-seats article.headmaster{border-color:#f23a70;background:#260e1cd9}.four-online-seats h3{font:12px Cinzel,Georgia;color:#51d5e0;margin:0}.four-online-seats img{width:88px;height:88px;border:2px solid #c2a158;border-radius:50%;object-fit:cover}.four-online-seats strong{font:20px Georgia;overflow-wrap:anywhere;max-width:100%}.online-seat-rank{width:100%;min-width:0}.online-seat-rank .rank-badge{max-width:100%;white-space:normal;font-size:11px;padding:6px;box-sizing:border-box}.online-seat-actions{width:100%;display:grid;gap:6px}.four-online button{padding:10px;border:1px solid #b49753;background:#091521;color:#ead9a7;font:12px Cinzel,Georgia;cursor:pointer}.four-online button:hover{background:#193747}.four-online button:disabled{opacity:.35;cursor:default}.four-online-code{display:flex;gap:10px;margin:20px 0}.four-online-code input{flex:1;min-width:0;background:#07121b;border:1px solid #9f864e;color:#f3dfac;padding:12px;font:18px Georgia;text-transform:uppercase}.four-online-list{display:grid;gap:10px}.four-online-list button{display:flex;justify-content:space-between;gap:16px;padding:18px}.four-online-note{text-align:center;border-top:1px solid #b4975355;padding-top:15px}
+@media(max-width:750px){.four-online-seats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.headmaster-match-rank .rank-badge-label{white-space:normal!important;overflow-wrap:anywhere;min-width:0;max-width:100%}.headmaster-match-rank .rank-badge-svg{max-width:100%}
+/* Shared ornate choice tiles: normal and Headmaster paths use the same frame. */
+.freeplay-path-grid{gap:22px;padding:16px 0}
+.freeplay-path-card{position:relative;isolation:isolate;overflow:hidden;min-height:300px;border-radius:3px;border:1px solid #c2a15b;background:radial-gradient(ellipse at 50% 20%,#194153a8,transparent 65%),linear-gradient(160deg,#0b202d,#070c16 80%);box-shadow:inset 0 0 40px #0008,0 8px 26px #0005;padding:30px 26px;gap:20px;transition:transform .2s,box-shadow .2s,border-color .2s}
+.freeplay-path-card::before{content:"";position:absolute;inset:7px;border:1px solid #bb985342;pointer-events:none;background:linear-gradient(135deg,#d9b66b 0 1px,transparent 1px) top left/18px 18px no-repeat}
+.freeplay-path-card::after{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(135deg,transparent 0 38px,#76c6db05 39px 40px);pointer-events:none}
+.freeplay-path-frame{position:absolute;inset:13px;pointer-events:none;background:linear-gradient(#d1b572,#d1b572) left top/26px 1px no-repeat,linear-gradient(#d1b572,#d1b572) left top/1px 26px no-repeat,linear-gradient(#d1b572,#d1b572) right top/26px 1px no-repeat,linear-gradient(#d1b572,#d1b572) right top/1px 26px no-repeat,linear-gradient(#d1b572,#d1b572) left bottom/26px 1px no-repeat,linear-gradient(#d1b572,#d1b572) left bottom/1px 26px no-repeat,linear-gradient(#d1b572,#d1b572) right bottom/26px 1px no-repeat,linear-gradient(#d1b572,#d1b572) right bottom/1px 26px no-repeat}
+.freeplay-path-medallion{width:106px;height:106px;border:1px solid #a99155;border-radius:50%;display:grid;place-items:center;outline:1px solid #419fb477;outline-offset:5px;background:radial-gradient(circle,#193e50,#06111c 72%);box-shadow:0 0 30px #24aacc20,inset 0 0 20px #000a}
+.freeplay-path-card .freeplay-path-medallion svg{width:64px;height:64px;stroke:#a4e5f3;filter:drop-shadow(0 0 7px #44cde55c)}
+.freeplay-path-card strong{max-width:100%;font-size:clamp(18px,1.7vw,25px);text-shadow:0 2px 6px #000;letter-spacing:.5px}
+.freeplay-path-card>span{font-size:14px;margin:0}
+.freeplay-path-ornament{width:110px;height:9px;position:relative;border-top:1px solid #b3934c66;margin-top:2px}
+.freeplay-path-ornament::after{content:"";position:absolute;width:7px;height:7px;background:#d1b475;left:calc(50% - 4px);top:-4px;transform:rotate(45deg);box-shadow:0 0 12px #dbb66355}
+.freeplay-path-card:hover,.freeplay-path-card:focus-visible{transform:translateY(-3px);box-shadow:inset 0 0 35px #28577133,0 10px 35px #0008;border-color:#f2d68d;background:radial-gradient(ellipse at 50% 15%,#235369bb,transparent 68%),linear-gradient(160deg,#102c3a,#080e19)}
+@media(prefers-reduced-motion:reduce){.freeplay-path-card{transition:none}.freeplay-path-card:hover{transform:none}}
+.bc.fate-custard-bounce{translate:0 var(--custard-lift,0px);will-change:translate}
+.effect-pill-custard svg{width:26px;height:26px;color:#f0b6c3;filter:drop-shadow(0 0 5px #e6a3b95c)}
+.effect-pill-custard .effect-pill-label,.effect-pill-custard .effect-pill-turns{display:none}
+@media(prefers-reduced-motion:reduce){.bc.fate-custard-bounce{translate:none;will-change:auto}}
+
+/* Smaller allied portraits retain the shared name and rank tracks. */
+.headmaster-match-trio .headmaster-match-portrait{width:clamp(64px,7vw,116px);height:clamp(64px,7vw,116px)}
+
+/* Framed title plaque shared by the Normal and Four Player choice dialogs. */
+#modal:has(.freeplay-path-grid) #modal-title{
+ position:relative;isolation:isolate;box-sizing:border-box;text-align:center;
+ font-size:clamp(22px,2.1vw,30px);line-height:1.35;letter-spacing:3px;color:#f4dfa6;
+ padding:27px 40px;margin:4px 0 22px;border:1px solid #c5a35d;border-radius:2px;
+ background:linear-gradient(90deg,#08131e,#163344 50%,#08131e);
+ box-shadow:inset 0 0 0 5px #071019,inset 0 0 0 6px #b7974e55,0 5px 18px #0005;
+ text-shadow:0 2px 5px #000,0 0 20px #e5bf6330;
+}
+#modal:has(.freeplay-path-grid) #modal-title::before{
+ content:"";position:absolute;inset:12px;z-index:-1;pointer-events:none;
+ border-left:3px double #c5a35d;border-right:3px double #c5a35d;
+ background:linear-gradient(90deg,transparent,#59c6df33,transparent) center bottom/65% 1px no-repeat;
+}
+#modal:has(.freeplay-path-grid) #modal-title::after{
+ content:"";position:absolute;left:calc(50% - 5px);bottom:-6px;width:10px;height:10px;
+ border:1px solid #e1be70;background:#12303c;transform:rotate(45deg);
+ box-shadow:0 0 0 4px #0a111b,0 0 15px #5bc9df40;pointer-events:none;
+}
+@media(max-width:620px){#modal:has(.freeplay-path-grid) #modal-title{padding:23px 24px;letter-spacing:1.5px}}
+.effect-pill-custard svg{width:18px!important;height:18px!important;max-width:18px;max-height:18px}
+
+/* Custard: compositor-only DOM fallback; canvas uses the existing dirty-region loop. */
+.effect-pill-custard svg{width:14px!important;height:14px!important;max-width:14px;max-height:14px;filter:none}
+.bc.fate-custard-bounce{animation:custard-light-hop .422535s ease-in-out infinite;will-change:transform}
+@keyframes custard-light-hop{0%,100%{translate:0 0}50%{translate:0 -12px}}
+@media(prefers-reduced-motion:reduce){.bc.fate-custard-bounce{animation:none;translate:none;will-change:auto}}
+
+/* Custard's own SVG overrides the generic status popover's 25px minimum. */
+html body #s-game svg.custard-status-cat,
+html body .status-overflow-dropdown svg.custard-status-cat{
+ width:22px!important;height:22px!important;min-width:22px!important;min-height:22px!important;
+ max-width:22px!important;max-height:22px!important;transform:none!important;filter:none!important;
+}
+
+.four-live-hand{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.four-live-hand img{width:110px;aspect-ratio:5/7;object-fit:contain}.four-live-hand-seats{display:flex;gap:16px;justify-content:center}.four-live-hand-seats button{flex:1;min-width:0;padding:20px;display:grid;justify-items:center;gap:12px;background:#0b202b;border:1px solid #bf9f57;color:#efdca2}.four-live-hand-seats img{width:80px;height:80px;border-radius:50%;object-fit:cover}#four-live-ended{display:block;text-align:center;font:10px Georgia;color:#efd18b}.four-live-ended{box-shadow:0 0 14px #efd18b!important;background:#5b4922!important}

@@ -142,6 +142,10 @@
       const src=authorityView?.state?.players?.[playerIndex]?.photoURL||'blank.png';
       return `url("${String(src).replace(/"/g,'\\"')}")`;
     }
+    if(gameState?._fourPlayer && playerIndex===0 && typeof window.getFourPlayerVisiblePlayer==='function'){
+      const seat=window.getFourPlayerVisiblePlayer(0);
+      if(seat?.img)return 'url('+JSON.stringify(seat.img)+')';
+    }
     const profile=gameState?.playerProfiles?.[playerIndex]||null;
     let src='';
     if(profile){
@@ -316,7 +320,7 @@
         const panel=hud?.querySelector(side),legacyLocal=Number(invoke('getPerspectivePlayerIndex'))||0,local=authorityScreen?Number(authorityScreen.view?.playerIndex):legacyLocal,seat=key==='you'?local:1-local,stateMorale=Number(moraleSystem?.morale?.[seat]),value=Number.isFinite(stateMorale)?stateMorale:Number(((panel?.querySelector('.mp-heading strong')?.textContent||String(max)).match(/\d+/)||[max])[0]);
        const label=root.querySelector(`[data-morale="${key}"]`),fill=root.querySelector(`[data-fill="${key}"]`),button=root.querySelector(`[data-status="${key}"]`),statusNode=hud?.querySelector(status);
         const displayedValue=bh21Concealed?Number(root._bh21MoraleUiSnapshot?.values?.[seat]??value):value;
-        setText(label,bh21Concealed?'???':String(value));if(fill)fill.style.width=Math.max(0,Math.min(100,displayedValue/max*100))+'%';
+        setText(label,bh21Concealed?'???':String(value));if(fill)fill.style.width=Math.max(0,Math.min(100,displayedValue/Math.max(1,Number(moraleSystem?.maxMoraleByPlayer?.[seat] || max))*100))+'%';
        const moralePanel=root.querySelector(`[data-morale-panel="${key}"]`);
         const liveMoraleContent=panel?.querySelector('.mp-morale-tip')?.innerHTML||'<p>Morale penalties are inactive.</p>';
         if(bh21Concealed&&root._bh21MoraleUiSnapshot&&!root._bh21MoraleUiSnapshot.contents[key])root._bh21MoraleUiSnapshot.contents[key]=concealedMoraleTooltip(liveMoraleContent);

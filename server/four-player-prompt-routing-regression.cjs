@@ -1,0 +1,5 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');const s=fs.readFileSync('src/scripts/55-four-player-boss.js','utf8');let selected;
+const c={active:()=>true,team:{view:1},G:{currentPlayer:0,_fourPlayerState:{seats:[{controller:'human'},{controller:'ai'},{controller:'ai'},{controller:'human'}]}},window:{withFourPlayerSeatSync:(id,fn)=>fn()}};vm.createContext(c);vm.runInContext(s.slice(s.indexOf('  window.getFourPlayerPromptSeat ='),s.indexOf('  const originalNewInstance =')),c);
+assert.equal(c.window.getFourPlayerPromptSeat({sourceCard:{_fourPlayerSeat:2}}),2);
+const opts={fourPlayerSeat:1,maxCount:1};c.team.view=0;const r=c.window.routeFourPlayerPicker([{iid:'first'},{iid:'second'}],opts,a=>selected=a);assert(r.handled);assert.equal(selected[0].iid,'first');assert.equal(c.window.routeFourPlayerPicker([],{fourPlayerSeat:0},()=>{throw Error('Human prompt auto answered')}),false);
+console.log('PASS: source ownership, deferred owner independent of actor, AI-only picker resolution, human prompts retained');

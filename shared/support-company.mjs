@@ -25,9 +25,9 @@ export function createSupportCompanyPool(cards, random = Math.random){
     return choices.slice(0,count);
   });
 }
-export function supportCompanyAvailability(uses, morale, moraleEnabled = true){
+export function supportCompanyAvailability(uses, morale, moraleEnabled = true, callLimit = 1){
   const count = Number(uses) || 0;
-  return {call:count === 0, desperate:count === 1 && moraleEnabled && Number(morale) > 0,
+  return {call:count < callLimit, desperate:count === callLimit && moraleEnabled && Number(morale) > 0,
     cost:supportCompanyCost(morale)};
 }
 

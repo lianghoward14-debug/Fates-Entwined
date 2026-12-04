@@ -49,7 +49,7 @@ export function zoneScoreBreakdown(state, zone, playerIndex){
     modifierTotal,
     subtotal,
     moralePenalty:{...moralePenalty, amount:penaltyAmount + Number(moralePenalty.flat || 0)},
-    score:Math.max(0, subtotal - penaltyAmount)
+    score:Math.floor(Math.max(0, subtotal - penaltyAmount) * (state.fourPlayer && player===1 ? 1.25 * (state.campaign?.buff?.zoneMultiplier || 1) : 1))
   };
 }
 

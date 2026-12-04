@@ -56,6 +56,7 @@
   }
 
   function getViewer(g){
+    if(g && g._fourPlayer) return g._fourPlayerLocalSeat===3?1:0;
     try {
       if(typeof window.getPerspectivePlayerIndex === 'function') return window.getPerspectivePlayerIndex();
     } catch(e) {}
@@ -347,7 +348,7 @@
   }
 
   function buildPlayerSnapshot(g, player, viewer){
-    const p = g.players && g.players[player] ? g.players[player] : {};
+    const p = (g._fourPlayer && window.getFourPlayerVisiblePlayer?.(player)) || (g.players && g.players[player] ? g.players[player] : {});
     const isViewer = player === viewer;
     const hand = Array.isArray(p.hand) ? p.hand.filter(function(card){ return !(card && card._drawPresentationPending) && !window.isSebastianFishHidden?.(card); }) : [];
     const handCards = hand.map(function(card){
@@ -377,6 +378,7 @@
     const supportsPlaced = Number(g.supportsPlacedThisTurn) || 0;
     const hardCap = typeof SUPPORTER_HARD_TURN_CAP === 'number' ? SUPPORTER_HARD_TURN_CAP : 5;
     const hardCapCount = Math.max(0, Number(g.supportersSetForCapThisTurn?.[viewer]) || 0);
+    const teamLimit=g._fourPlayer ? window.getFourPlayerSupporterLimit?.(viewer) : null;
     const hardCapReached = hardCapCount >= hardCap;
     const majaActive = !!g.majaEffectThisTurn;
     const defenseInDepthReady = !!((Array.isArray(g._bh24DefenseInDepth)

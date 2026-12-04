@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {createFourPlayerState,reduceFourPlayerCommand} from '../../shared/engine/four-player.mjs';
+let s=createFourPlayerState({matchId:'target-test',seed:'target',activePlayer:1,cardDefinitions:[{id:'113',name:'Oligarch',type:'Supporter',fate:1,cost:0},{id:'08',name:'Plain',type:'Supporter',fate:1,cost:0}],players:Array.from({length:4},(_,i)=>({id:'p'+i,deckIds:Array(30).fill(i===3?'113':'08')}))});
+let n=0;const send=(who,type,payload)=>{const r=reduceFourPlayerCommand(s,{matchId:s.matchId,commandId:'t'+(++n),expectedRevision:s.revision,type,payload},{playerId:'p'+who});assert(r.ok,JSON.stringify(r.rejection));s=r.state;return r;};
+send(3,'SET_CARD',{cardIid:s.players[1].hand[0].iid,destination:{z:0,r:0,c:0}});
+assert.equal(s.pendingPrompt.type,'MODAL_CHOICE');assert.equal(s.pendingPrompt.seatId,3);
+send(3,'ANSWER_PROMPT',{promptId:s.pendingPrompt.promptId,choice:'2'});
+assert.equal(s.pendingPrompt.type,'CARD_SELECTION');
+assert(s.pendingPrompt.eligibleIids.every(id=>id.includes(':seat2:')));
+console.log('PASS: Headmaster Oligarch selects ally 3 deck; picker contains only that deck');

@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const files={ocean:'ocean.flac',ocean2:'ocean2.flac',river:'river.mp3',birds:'birds.ogg',wind:'wind.wav',crickets:'crickets.mp3',machine:'machine.wav',engine:'engine.ogg',paper:'paper.mp3',boom:'boom.wav',gull1:'gull1.wav',gull2:'gull2.wav',gull3:'gull3.wav',conversation:'conversation.mp3',leaves:'leaves.mp3',tokyo:'tokyo.mp3'};
+  files.moffittRecording='../../Voice%20Folder/landscape24.mp3';
+  files.greatOakRecording='../../Voice%20Folder/landscape9.mp3?v=77cad534641d';
   const base=new URL('../../soundeffects/landscapes/',document.currentScript.src).href;
   for(const key of ['shipwood','canvas','marching','towerbell','nightcrickets','artillery','woodsteps','typing','pavement','dove','pinetrees','winterbird'])files[key]=key+'.mp3';
   const L=(key,volume,rate=1,pan=0,cutoff=18000)=>({key,volume,rate,pan,cutoff});
@@ -17,7 +19,7 @@
     ['Anchorage, 2052','Winter Alaskan shore · cold wind · muted waves',[L('ocean2',.4,.88,-.2,2400),L('wind',.32,1.08,.25,3100)],[occasional('ice',.12,35)]],
     ['Zion Canyon','Dry canyon winds · lonely mourning dove · distant hollow howls',[L('wind',.19,.86,0,2400)],[excerpt('dove',.8,12,8,7000),occasional('howl',.2,24,.75),occasional('stone',.12,31)]],
     ['Polish River','Recorded river ripples · birds along the bank',[L('river',.75),L('birds',.28,1,-.35)],[]],
-    ['Great Oak Highschool','Sunny foothills · breeze through trees · scattered birds',[L('leaves',.4,1,-.2),L('wind',.1,1,.3,2500)],[occasional('birds',.22,58)]],
+    ['Great Oak Highschool','Landscape 9 recording',[L('greatOakRecording',.7)],[]],
     ['Founding of Pacifica','Water along the hull · snapping canvas · recorded timber creaks · seagulls',[water(.3)],[canvas(.85),excerpt('shipwood',.8,12,7,9000),gull(.4,10)]],
     ['Qingdao, 2033','Offshore artillery · intermittent passing engines · coastal water',[water(.22)],[excerpt('artillery',1,26,21,4500),{...excerpt('engine',.65,22,5,2600),rateSpread:.3}]],
     ['Californian Sunsets','Gentle irregular surf · frequent varied seagulls',[water(.48)],[gull(.48,8)]],
@@ -32,7 +34,7 @@
     ['Wodny Potok','Winter village · church peals · footsteps at wooden doorways · sleigh bells',[L('wind',.07,.9,0,1700),L('conversation',.13,1,0,2300)],[occasional('sleigh',.65,12),excerpt('towerbell',.5,39,15,7500),occasional('snow',.55,12),excerpt('woodsteps',.55,14,5),occasional('door',.48,19)]],
     ['Californique Ruins','Ancient shoreline · distant gulls · wind through weathered ruins',[L('ocean2',.34,.82,0,2600),L('wind',.2,.72,0,1200)],[gull(.17,43,4000),occasional('creak',.13,53),occasional('stone',.08,67)]],
     ['Battle of Pella','Open mountain valley · wind along the ridges · distant birds',[L('wind',.4,.93,0,3000),L('leaves',.13,.95)],[occasional('howl',.12,49,.8),occasional('birds',.12,75,1,3800)]],
-    ['Moffitt Library','Quiet study room · keyboard typing · pages · low collaborative conversation',[L('conversation',.27,1,0,5200)],[excerpt('typing',.52,10,6),{...occasional('paper',.75,6),burst:3},occasional('chair',.3,19),excerpt('pavement',.16,24,3,2400)]],
+    ['Moffitt Library','Landscape 24 recording',[L('moffittRecording',.7)],[]],
     ['Chihuahuan Desert','Dry desert air · distant artillery bursts · marching and military vehicles',[L('wind',.12,.9)],[excerpt('artillery',.82,30,21,2400),excerpt('marching',.4,29,7,2200),excerpt('engine',.38,27,5,1800)]],
     ['Shores of La Helena','Fresh field-recorded night cricket chorus',[L('nightcrickets',.7,1,0,18000)],[]],
     ['Moscow, 2025','Winter plaza · peaceful crowd murmur · footsteps · distant tower bells',[L('wind',.07,.82,0,1800),L('conversation',.38,1,0,4500)],[occasional('snow',.5,10),excerpt('pavement',.42,13,5,5000),excerpt('towerbell',.38,39,14,6500),occasional('door',.3,23)]]
@@ -47,7 +49,7 @@
       if(!response.ok)throw new Error('Could not load '+files[key]);
       const raw=await ctx.decodeAudioData(await response.arrayBuffer());
       // Bounded excerpts, DC removal and conservative RMS normalization.
-      const length=Math.min(raw.length,Math.floor(raw.sampleRate*(['conversation','leaves','tokyo','river','pinetrees','nightcrickets','shipwood','towerbell','dove'].includes(key)?150:40)));
+      const length=['moffittRecording','greatOakRecording'].includes(key)?raw.length:Math.min(raw.length,Math.floor(raw.sampleRate*(['conversation','leaves','tokyo','river','pinetrees','nightcrickets','shipwood','towerbell','dove'].includes(key)?150:40)));
       const b=ctx.createBuffer(raw.numberOfChannels,length,raw.sampleRate);
       let squares=0,peak=0;
       for(let c=0;c<b.numberOfChannels;c++){

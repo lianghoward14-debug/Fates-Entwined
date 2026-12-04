@@ -1,5 +1,6 @@
 (function(){'use strict';if(window.FateSignatureActivationFx)return;
 const studies={
+'128':['128','Custard (choyo)','Pampered Kitty','A cat takes flight','custard','#f0c4d0',2000],
 '04':['04','Zoe','INTJ Stare','The Unblinking Gaze','approved','#c4a5f0',2000],
 '17':['17','Carolyn','Entropic Chaos','Atomic Uncertainty','approved','#bdd886',2000],
 '108':['108','Sofia','Childlike Whimsy','A World in Bloom','approved','#c7a8ed',2000],
@@ -115,7 +116,19 @@ function draw(){const d=study,k=d[4],col=cardPalettes[id]?.[0]||d[5],gold=cardPa
 if(false){ring(x,y,s*.7,s*.7,col,.65);txt('ACTIVATE EFFECT',x,y+5,18,gold);return;}
 if(window.FateApprovedActivationArt?.handles(id)){window.FateApprovedActivationArt.draw(ctx,id,t,W,H,options);return;}
 glow(x,y,s*1.9,col,a*.13);
-if(k==='ali_unbreakable'){
+if(k==='custard'){
+ const hop=Math.sin(Math.PI*((t*3)%1)),cy=y-Math.max(0,hop)*s*.46;
+ ctx.save();ctx.translate(x,cy);ctx.scale(1.35,1.35);ctx.rotate(Math.sin(t*6*PI)*.06);
+ line([[-s*.7,0],[-s*.72,-s*.75],[-s*.27,-s*.4],[s*.27,-s*.4],[s*.72,-s*.75],[s*.7,0]],gold,a,2.5);
+ path(v=>[Math.cos(v*PI)*s*.7,Math.sin(v*PI)*s*.62],1,gold,a,2.5);
+ line([[-s*.33,-s*.05],[-s*.22,-s*.05]],col,a,4);line([[s*.22,-s*.05],[s*.33,-s*.05]],col,a,4);
+ line([[-s*.08,s*.1],[0,s*.16],[s*.08,s*.1]],gold,a,2.5);
+ path(v=>[-s*.15+v*s*.15,s*.23+Math.sin(v*PI)*s*.08],1,col,a,2.5);
+ path(v=>[v*s*.15,s*.23+Math.sin(v*PI)*s*.08],1,col,a,2.5);
+ for(const side of [-1,1])for(let j=0;j<3;j++)line([[side*s*.48,s*(.15+j*.12)],[side*s*.94,s*(.08+j*.18)]],col,a,1.8);
+ ctx.restore();
+}else if(k==='ali_unbreakable'){
+
 ctx.save();ctx.translate(x,y);ctx.scale(1.3,1.3);
 const steel='#b7cdd5';
 function line(p,col=gold,alpha=a,w=1.5,close=false){ctx.beginPath();p.forEach((v,i)=>i?ctx.lineTo(...v):ctx.moveTo(...v));if(close)ctx.closePath();ctx.strokeStyle=col;ctx.globalAlpha=clamp(alpha*.34);ctx.lineWidth=w+4;ctx.shadowColor=col;ctx.shadowBlur=7;ctx.stroke();ctx.globalAlpha=clamp(alpha*1.2);ctx.lineWidth=w;ctx.shadowBlur=0;ctx.stroke();}
@@ -200,8 +213,9 @@ ctx.restore();
 }
 }
 
-function playSignatureSound(cardId){if(window.FateCaribbeaActivationSfx?.handles(cardId)){signatureSound=window.FateCaribbeaActivationSfx.play(cardId);return;}if(window.FateApprovedActivationSfx?.handles(cardId)){signatureSound=window.FateApprovedActivationSfx.play(cardId);return;}try{if(typeof getAudioCtx!=='function'||typeof getSfxBus!=='function')return;const ac=getAudioCtx(),out=ac.createGain(),master=(typeof _masterVol==='number'?_masterVol:1),sfx=(typeof _sfxVol==='number'?_sfxVol:.8),now=ac.currentTime;out.gain.setValueAtTime(Math.max(.0001,master*sfx*.22),now);out.connect(getSfxBus(ac).input);const tone=(type,f0,f1,at,dur,level=.7)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,now+at);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),now+at+dur);g.gain.setValueAtTime(.0001,now+at);g.gain.exponentialRampToValueAtTime(level,now+at+.025);g.gain.exponentialRampToValueAtTime(.0001,now+at+dur);o.connect(g);g.connect(out);o.start(now+at);o.stop(now+at+dur+.03)};const chime=(freq,at)=>{tone('sine',freq,freq*1.012,at,.42,.42);tone('triangle',freq*2,freq*2.02,at+.015,.3,.13)};
- if(cardId==='03'){tone('triangle',180,460,0,.55,.55);chime(690,.58);chime(920,.76)}
+function playSignatureSound(cardId){if(window.FateCaribbeaActivationSfx?.handles(cardId)){signatureSound=window.FateCaribbeaActivationSfx.play(cardId);return;}if(window.FateApprovedActivationSfx?.handles(cardId)){signatureSound=window.FateApprovedActivationSfx.play(cardId);return;}try{if(typeof getAudioCtx!=='function'||typeof getSfxBus!=='function')return;const ac=getAudioCtx(),out=ac.createGain(),master=(typeof _masterVol==='number'?_masterVol:1),sfx=(typeof _sfxVol==='number'?_sfxVol:.8),now=ac.currentTime;out.gain.setValueAtTime(Math.max(.0001,master*sfx*(String(cardId)==='128'?1.1:.22)),now);out.connect(getSfxBus(ac).input);const tone=(type,f0,f1,at,dur,level=.7)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,now+at);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),now+at+dur);g.gain.setValueAtTime(.0001,now+at);g.gain.exponentialRampToValueAtTime(level,now+at+.025);g.gain.exponentialRampToValueAtTime(.0001,now+at+dur);o.connect(g);g.connect(out);o.start(now+at);o.stop(now+at+dur+.03)};const chime=(freq,at)=>{tone('sine',freq,freq*1.012,at,.42,.42);tone('triangle',freq*2,freq*2.02,at+.015,.3,.13)};
+ if(cardId==='128'){for(let i=0;i<3;i++){const at=i*2/3;tone('sine',280,680,at,.24,.5);tone('triangle',180,95,at+.5,.13,.6)}}
+ else if(cardId==='03'){tone('triangle',180,460,0,.55,.55);chime(690,.58);chime(920,.76)}
  else if(cardId==='06'){tone('sine',210,330,0,.72,.48);tone('triangle',520,760,.18,.62,.3);chime(988,.82)}
  else if(cardId==='22'){tone('sine',190,380,0,.72,.42);tone('triangle',540,760,.18,.58,.28);tone('sine',820,1080,.62,.46,.22)}
  else if(cardId==='27'){chime(392,.04);chime(523,.28);tone('sine',260,780,.62,.75,.42)}

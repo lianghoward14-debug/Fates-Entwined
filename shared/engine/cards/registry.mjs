@@ -1,5 +1,8 @@
 import {TEMPORARILY_RETIRED_CARD_IDS as retiredCardIds} from '../../card-availability.mjs';
 const REGISTRY = Object.freeze({
+  '128':{timings:['ACTIVATE'],manualOnly:true,maxUses:2,operations:['CREATE_MATCH_STATUS'],prompts:[],program:[
+    {kind:'OPERATION',operation:{type:'CREATE_MATCH_STATUS',status:{type:'PAMPERED_KITTY',playerIndex:'$controller',sourceIid:'$sourceIid',remainingOwnerTurns:1,reason:'PAMPERED_KITTY'}}}
+  ]},
   '127':{timings:['WHEN_SET'],operations:[],prompts:[],havanoTargeting:'OPPONENT',program:[{kind:'RECALIBRATE_OPPONENT_BOARD'}]},
   '126':{timings:['WHEN_SET'],operations:['DISCARD_CARD','RANDOM_DISCARD_HAND'],prompts:['CARD_SELECTION'],havanoTargeting:'OPPONENT',program:[
     {kind:'SELECT_CARDS',local:'deckIids',exactUpToAvailable:2,cancellable:false,cancelBehavior:'CONTINUE',filter:{locations:['deck'],playerIndex:'controller',targetable:'DISCARD_CARD'},title:'Flaming Lightning Storm',prompt:'Choose two cards from your deck to discard.'},
@@ -299,7 +302,7 @@ const REGISTRY = Object.freeze({
         operation:{
           type:'DISCARD_AND_GAIN_FATE',
           targetIids:'$targetIids',
-          fatePerCard:1,
+          fatePerCard:3,
           reason:'UNSEEN_STRIKES'
         }
       }

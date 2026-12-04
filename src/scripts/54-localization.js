@@ -31,6 +31,59 @@
   const attributeNames = ['title', 'aria-label', 'placeholder', 'alt'];
   let language = 'en';
   try { language = ['ja', 'zh-CN'].includes(localStorage.getItem(storageKey)) ? localStorage.getItem(storageKey) : 'en'; } catch (_) {}
+  const isWebsiteClient = () => !window.FateElectronZoom && !window.FateDesktopUpdater;
+  function websiteJapanesePrivacyActive() {
+    return language === 'ja' && isWebsiteClient();
+  }
+  const blockedCinematicSubtitles = new Set([
+    'I got fired from my job over Chinese lesbians',
+    'Agree to these terms, or you might find an exploding pineapple on your doorstep one day',
+    'you look exactly like the last 97 men I decapitated!',
+    'Anyone wanna fill me in on who this Hitler guy was',
+    "I know it sucks watching me dismemeber, decapitate, and disembowel your mother like that, but for Christ's sake, she was a zombie!",
+    "There's no point trying to run. I'll just put a bullet through your skull.",
+    "The next time Zsofia even thinks about touching my waffles, im stabbing her!",
+    'Do you think I can blackmail the principal by leaving my bra inside his office?',
+    "No, I'm not driving you to the gay strip club again",
+    'Soldiers, The only red i want to see in Beijing, is the blood of a dead commie!',
+    'Eating your own shit is High T, it has zinc and magnesium .',
+    'I will burn this planet down before I spend another minute among these foids',
+    'Unmatched speed and agility - her body count is in the thousands',
+    'Berkeley hoodie? Check. Boba addiction? Check. Anime fan? Check. Bonus section: virgin and leetcode? Check.',
+    "That giant cleaver is cool and all but what's the point if I just blow your brains out from over here?"
+  ]);
+  const blockedChatterClips = new Set([
+    'lydia:0','lydia:1','lydia:2','lydia:4',
+    'phil:3','phil:4',
+    'mark:0','mark:1','mark:2','mark:4',
+    'jake:0','jake:1','jake:2','jake:3','jake:4',
+    'jimmy:0','jimmy:1','jimmy:2','jimmy:3','jimmy:4',
+    'santiago:3','maja:0','maja:4','rozsiZsofia:0',
+    'taylor:2','taylor:3','taylor:4',
+    'majaUniversity:0','majaUniversity:2','majaUniversity:3','majaUniversity:4',
+    'hugh:3','boleslaw:3','boleslaw:4'
+  ]);
+  function applyWebsiteJapanesePrivacy() {
+    const active = websiteJapanesePrivacyActive();
+    document.documentElement.classList.toggle('fate-web-ja-privacy', active);
+    const worldChat = document.getElementById('world-chat-widget');
+    if (worldChat) {
+      worldChat.hidden = active;
+      worldChat.style.display = active ? 'none' : '';
+      worldChat.setAttribute('aria-hidden', String(active));
+    }
+    ['ig-chat-tab-world', 'ingame-chat-view-world'].forEach(id => {
+      const node = document.getElementById(id);
+      if (node) node.hidden = active;
+    });
+    document.querySelectorAll('#sp-wc-input, .side-panel-world-chat, [data-chat-view="world"]').forEach(node => {
+      node.hidden = active;
+    });
+    if (active) {
+      window.FateIdleChatter?.reset?.();
+      window.switchInGameChatTab?.('lobby');
+    }
+  }
   function translatedCore(core, depth) {
     const direct = catalog.get(key(core));
     if (direct) return direct;
@@ -136,6 +189,7 @@
         if (record.type === 'childList') record.addedNodes.forEach(node => roots.add(node)); else roots.add(record.target);
       });
       roots.forEach(root => { if (root.isConnected && !Array.from(roots).some(other => other !== root && other.contains?.(root))) visit(root); });
+      if (websiteJapanesePrivacyActive()) applyWebsiteJapanesePrivacy();
     } finally { observe(); }
   });
   function observe() {
@@ -219,6 +273,7 @@
     observe();
     window.FateCardTextureCache?.clear?.();
     window.FateMatchRendererAdapter?.resetBoardViewport?.('language-change');
+    applyWebsiteJapanesePrivacy();
     window.dispatchEvent(new CustomEvent('fate-language-change', { detail:{ language } }));
     window.dispatchEvent(new Event('resize'));
   }
@@ -228,6 +283,14 @@
     report:() => ({language, messages:catalog.size, templates:templates.length, missing:Array.from(missing)}),
     setLanguage(next) { if (!['en', 'ja', 'zh-CN'].includes(next)) return; language = next; try { localStorage.setItem(storageKey, language); } catch (_) {} apply(); },
     toggle() { this.setLanguage(language === 'ja' ? 'en' : 'ja'); }
+  });
+  window.FatePrivacyPolicy = Object.freeze({
+    websiteJapanesePrivacyActive,
+    worldChatDisabled:websiteJapanesePrivacyActive,
+    chatterDisabled:() => false,
+    chatterClipDisabled:key => websiteJapanesePrivacyActive() && blockedChatterClips.has(String(key || '')),
+    cinematicSubtitleDisabled:line => websiteJapanesePrivacyActive() && blockedCinematicSubtitles.has(String(line || '').trim()),
+    apply:applyWebsiteJapanesePrivacy
   });
   document.getElementById('title-language-btn')?.addEventListener('click', () => window.FateI18n.toggle());
   document.getElementById('title-chinese-btn')?.addEventListener('click', () => window.FateI18n.setLanguage(language === 'zh-CN' ? 'en' : 'zh-CN'));

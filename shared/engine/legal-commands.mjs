@@ -1,3 +1,4 @@
+import {supporterAllowance} from './four-player-seats.mjs';
 import {emeraldChildrenEligible,emeraldChildrenFreeSet} from './emerald-children.mjs';
 import {havanoDestinations} from './havano-destinations.mjs';
 import {supportCompanyCommands} from './support-company.mjs';
@@ -341,7 +342,7 @@ export function legalCommandTemplates(state, playerIndex){
     if(Number(state.supportersSetForCapThisTurn?.[player] || 0) >= MAX_SUPPORTERS_SET_PER_TURN) break;
     if(!defenseInDepthReady && !card.counters?.chauffeurFreeSet && !emeraldChildrenFreeSet(state,player,card)
       && state.supportersSetThisTurn[player]
-        >= Math.min(MAX_SUPPORTERS_SET_PER_TURN, state.baseSupportersPerTurn + Number(state.extraSupportersThisTurn[player] || 0))) continue;
+        >= Math.min(MAX_SUPPORTERS_SET_PER_TURN, supporterAllowance(state,player) + Number(state.extraSupportersThisTurn[player] || 0))) continue;
     if(String(card.id || '') === '70' && card.statuses?.includes('GUERILLA_INFILTRATING')) continue;
     for(const destination of setDestinations){
       if(zoneActionBlock(state, player, destination.z)) continue;
@@ -503,6 +504,8 @@ export function legalCommandTemplates(state, playerIndex){
       && (runtimeRuleId(entry.card)!=='121' || Number(entry.card.counters?.infernoCounters||0)>=1)){
       const wodnyExtra=Number(rule.maxUses || 0)>1 && state.landscapeId==='igb18' ? 1 : 0;
       if(!rule.maxUses || Number(entry.card.counters?.effectUses || 0) < Number(rule.maxUses)+wodnyExtra){
+        if(runtimeRuleId(entry.card)==='128' && state.statuses.some(status=>status.type==='PAMPERED_KITTY'
+          && Number(status.playerIndex)===player && Number(status.remainingOwnerTurns)>0)) continue;
         if(rule.oncePerTurn && Number(entry.card.counters?.lastEffectTurn) === state.turn) continue;
         if(rule.blockedWhileStatus && entry.card.statuses?.includes(rule.blockedWhileStatus)) continue;
         if(!supporterActivationAvailable(state, entry.card, player)) continue;

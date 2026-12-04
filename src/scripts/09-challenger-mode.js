@@ -2073,15 +2073,14 @@ function buildFreePlayMenuHtml() {
       </button>
       <div class="freeplay-settings-inline-note">Room settings note: the first player to enter a Free Play room sets the landscape and timer for both players.</div>
       <div class="freeplay-mode-grid">
-        <button class="freeplay-mode-card chosen" type="button" onclick="closeModal();setTimeout(()=>showAIDifficultyPicker(),140);">
+        <section class="freeplay-mode-card chosen">
           ${renderFreePlayArt('chosen')}
           <span class="freeplay-mode-copy">
             <span class="freeplay-mode-label">Chosen AI</span>
             <b>Select Your Rival</b>
             <em>Choose an AI opponent.</em>
           </span>
-          <span class="freeplay-mode-cta">Choose AI</span>
-        </button>
+          <div class="freeplay-mode-actions"><button type="button" class="freeplay-mode-cta" onclick="openFreePlayPath('ai',false)">Normal</button><button type="button" class="freeplay-mode-cta" onclick="openFreePlayPath('ai',true)">Four Player</button></div></section>
         <section class="freeplay-mode-card random">
           ${renderFreePlayArt('random')}
           <span class="freeplay-mode-copy">
@@ -2097,7 +2096,7 @@ function buildFreePlayMenuHtml() {
             <b>Human Queue</b>
             <em>Match with another player using a title-screen deck builder preset.</em>
           </span>
-          <div class="freeplay-mode-actions"><button type="button" class="freeplay-mode-cta" onclick="closeModal();setTimeout(()=>startFreePlayMatchmaking(),140);">Find Player</button><button type="button" class="freeplay-mode-cta" onclick="closeModal();setTimeout(()=>startRandomDeckFreePlayHuman(),140);">Randomized Decks</button></div></section>
+          <div class="freeplay-mode-actions"><button type="button" class="freeplay-mode-cta" onclick="openFreePlayPath('human',false)">Normal</button><button type="button" class="freeplay-mode-cta" onclick="openFreePlayPath('human',true)">Four Player</button></div></section>
       </div>
     </div>`;
   return _freePlayMenuHtmlCache;
@@ -2141,6 +2140,7 @@ function openFreePlayMenu(options) {
   _freePlayMenuOpeningAt = now;
   CURRENT_MODE = 'free';
   G._pickDeckAfterAi = false;
+  G._freePlayDeckReady = false;
   G._selectedAI = null;
   closeAllOverlays();
   seedBuiltInPresets();
@@ -6531,12 +6531,14 @@ function installFateCornerDock(){
     document.body.appendChild(dock);
   }
   const chat = document.getElementById('world-chat-widget');
+  const worldChatDisabled = !!window.FatePrivacyPolicy?.worldChatDisabled?.();
   const inGameChat = document.getElementById('ingame-chat-widget');
   const account = document.getElementById('fate-online-account');
   const titleActive = !!document.getElementById('s-title')?.classList.contains('active') && !inGameActive;
   const showDock = titleActive || inGameActive;
   if(chat) {
-    chat.style.display = (showDock && !inGameActive) ? '' : 'none';
+    chat.style.display = (!worldChatDisabled && showDock && !inGameActive) ? '' : 'none';
+    chat.hidden = worldChatDisabled;
     if(inGameActive && chat.parentElement !== document.body) document.body.appendChild(chat);
     if(!inGameActive && chat.parentElement !== dock) dock.appendChild(chat);
   }
@@ -6587,6 +6589,10 @@ function bindCornerChatDelegates(){
 function initWorldChat() {
   // Online rebuild: keep the existing world chat UI, but do not seed fake local messages.
   bindCornerChatDelegates();
+  if(window.FatePrivacyPolicy?.worldChatDisabled?.()){
+    document.getElementById('world-chat-widget')?.remove();
+    return;
+  }
   if(document.getElementById('world-chat-widget')){
     scheduleFateCornerDock();
     return;
@@ -6642,6 +6648,7 @@ function initWorldChat() {
 }
 
 function toggleWorldChat() {
+  if(window.FatePrivacyPolicy?.worldChatDisabled?.()) return;
   _worldChatOpen = !_worldChatOpen;
   if(_worldChatOpen && _inGameChatOpen && typeof toggleInGameChat === 'function') toggleInGameChat();
   const widget = document.getElementById('world-chat-widget');
@@ -6678,6 +6685,7 @@ function toggleWorldChatEmoji() {
 }
 
 function renderWorldChatMessages(options = {}) {
+  if(window.FatePrivacyPolicy?.worldChatDisabled?.()) return;
   const el = document.getElementById('world-chat-messages');
   const forceBottom = !!options.forceBottom || !!window.FATE_WORLD_CHAT_FORCE_BOTTOM_ON_NEXT_RENDER;
   if(el) {
@@ -6714,6 +6722,7 @@ function getWorldChatMessagesHtml() {
 }
 
 function sendWorldChat() {
+  if(window.FatePrivacyPolicy?.worldChatDisabled?.()) return;
   const commandInput = document.getElementById('sp-wc-input')?.value.trim()
     ? document.getElementById('sp-wc-input') : document.getElementById('wc-input');
   if(commandInput && window.handleFateChatCommand?.(commandInput.value)){commandInput.value='';return;}
@@ -6975,6 +6984,7 @@ function initInGameChat() {
 }
 
 function switchInGameChatTab(tab) {
+  if(tab === 'world' && window.FatePrivacyPolicy?.worldChatDisabled?.()) tab = 'lobby';
   _inGameChatTab = tab === 'world' ? 'world' : 'lobby';
   const lobbyView = document.getElementById('ingame-chat-view-lobby');
   const worldView = document.getElementById('ingame-chat-view-world');
@@ -7017,6 +7027,7 @@ function renderInGameWorldMessages(options = {}) {
 }
 
 function sendInGameWorldChat() {
+  if(window.FatePrivacyPolicy?.worldChatDisabled?.()) return;
   const mirrorInput = document.getElementById('igwc-input');
   const mainInput = document.getElementById('wc-input');
   if(!mirrorInput) return;
@@ -7027,6 +7038,18 @@ function sendInGameWorldChat() {
   sendWorldChat();
   renderInGameWorldMessages({forceBottom:true});
 }
+
+window.addEventListener('fate-language-change', function(){
+  if(window.FatePrivacyPolicy?.worldChatDisabled?.()){
+    _worldChatOpen = false;
+    const widget = document.getElementById('world-chat-widget');
+    if(widget){ widget.hidden = true; widget.style.display = 'none'; }
+    switchInGameChatTab('lobby');
+  }else{
+    initWorldChat();
+  }
+  scheduleFateCornerDock();
+});
 
 function toggleInGameChat() {
   _inGameChatOpen = !_inGameChatOpen;

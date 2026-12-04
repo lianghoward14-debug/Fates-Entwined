@@ -194,7 +194,7 @@ export function effectiveFate(state, entryOrCard, ignoredDylanIid = null){
   {
     const honorGuardActive=boardEntries(state).some(source=>controllerOf(source.card)===targetController&&runtimeRuleId(source.card)==='25'&&activeAuraSource(state,source));
     const sameAffAdjacent=boardEntries(state).some(peer=>peer.z===entry.z&&!isEffectImmutable(peer.card)&&controllerOf(peer.card)===targetController&&String(peer.card.iid)!==String(card.iid)&&String(peer.card.affiliation||'')===String(card.affiliation||'')&&Math.abs(peer.r-entry.r)+Math.abs(peer.c-entry.c)===1);
-    if(honorGuardActive&&sameAffAdjacent)modifier+=1;
+    if(honorGuardActive&&sameAffAdjacent)modifier+=adjacencyMultiplier;
   }
   for(const source of boardEntries(state)){
     const fieldWide = source.card.counters?.whisperLandscapeToken === true;

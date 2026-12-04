@@ -44,6 +44,7 @@ const server = http.createServer((req, res) => {
     if(pathname === '/tutorial') pathname = '/index.html';
     if(pathname === '/testnewmode/') { send(res, 302, {location:'/testnewmode'}, ''); return; }
     if(pathname === '/testnewmode') pathname = '/index.html';
+    if(/^\/fourplayer\/?$/.test(pathname)) pathname = '/index.html';
     if(pathname === '/') pathname = '/index.html';
     const filePath = path.resolve(root, pathname.replace(/^\/+/, ''));
     if(!filePath.startsWith(root + path.sep) && filePath !== root) {

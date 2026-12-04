@@ -54,7 +54,7 @@ export function createMoralePressureState(startingPlayer = 0){
 
 export function moralePercent(state, playerIndex){
   if(!moralePressureEnabled(state) || !state?.moralePressure) return 100;
-  const max = Math.max(1, Number(state.moralePressure.maxMorale || STARTING_MORALE));
+  const max = Math.max(1, Number(state.moralePressure.maxMoraleBySide?.[Number(playerIndex)] || state.moralePressure.maxMorale || STARTING_MORALE));
   const morale = Math.max(0, Number(state.moralePressure.morale?.[Number(playerIndex)] || 0));
   return morale / max * 100;
 }

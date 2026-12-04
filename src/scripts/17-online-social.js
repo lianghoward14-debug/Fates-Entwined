@@ -1536,6 +1536,14 @@
   }
 
   function watchWorldChat(){
+    if(window.FatePrivacyPolicy?.worldChatDisabled?.()){
+      try{ if(unsubWorldChat) unsubWorldChat(); }catch(e){}
+      unsubWorldChat = null;
+      if(flyWorldChatPollTimer) clearInterval(flyWorldChatPollTimer);
+      flyWorldChatPollTimer = 0;
+      window.FATE_ONLINE_WORLD_CHAT = [];
+      return;
+    }
     const u = window.FATE_ONLINE?.user;
     if(u && flySocialEnabled()){
       try{ if(unsubWorldChat) unsubWorldChat(); }catch(e){}
@@ -1626,6 +1634,7 @@
   }
 
   async function sendWorldChatOnline(){
+    if(window.FatePrivacyPolicy?.worldChatDisabled?.()) return;
     const sideInput = document.getElementById('sp-wc-input');
     const inp = document.getElementById('wc-input');
     const commandInput = sideInput?.value.trim() ? sideInput : inp;
@@ -1703,6 +1712,10 @@
       if(window.toast) toast('World chat failed to send');
     }
   }
+
+  window.addEventListener('fate-language-change', function(){
+    watchWorldChat();
+  });
 
   function closeDmSub(){
     stopFlyDmPolling();

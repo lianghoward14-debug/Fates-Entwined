@@ -89,7 +89,8 @@
     const rowLabelW = Number.isFinite(opts.rowLabelW) ? opts.rowLabelW : 0;
     const rowLabelGap = Number.isFinite(opts.rowLabelGap) ? opts.rowLabelGap : 0;
     const zoneCount = Math.max(1, Number(opts.zoneCount) || 3);
-    const baseColumns = zoneLayout444 ? 4 : 3;
+    const teamBoard = window.FATE_FOUR_PLAYER_MODE === true;
+    const baseColumns = teamBoard ? 5 : zoneLayout444 ? 4 : 3;
     // 4/4/4 has four columns in every row, not the six-column contested row
     // that required the original aggressive shrink. Keep the cards close to
     // classic 3/3/3 scale and spend the zone's previously empty margins.
@@ -110,8 +111,8 @@
     const availableZoneW = Math.max(260, ((Number(vp.w) || windowW) - boardPadX * 2 - boardGap * Math.max(0, zoneCount - 1)) / zoneCount);
     const zoneSafetyGutter = commandUi ? 4 : (wideZoneLayout444 ? 0 : 12);
     const maxCwByZone = Math.max(70, (availableZoneW - zonePadX * 2 - rowLabelW - rowLabelGap - cellGap * (baseColumns - 1) - zoneSafetyGutter) / baseColumns);
-    const baseCw = clamp(Math.min(targetCw, maxCwByZone), 96, wideCardLimit);
-    const cw = Number.isFinite(opts.cardW) ? opts.cardW : Math.max(70, Math.round(baseCw * expandedScale));
+    const baseCw = teamBoard ? Math.min(targetCw, (availableZoneW - zonePadX * 2 - rowLabelW - rowLabelGap - cellGap * 4 - zoneSafetyGutter) / 5) : clamp(Math.min(targetCw, maxCwByZone), 96, wideCardLimit);
+    const cw = Number.isFinite(opts.cardW) ? opts.cardW : Math.max(teamBoard ? 1 : 70, Math.floor(baseCw * (teamBoard ? 1 : expandedScale)));
     const ch = Number.isFinite(opts.cardH) ? opts.cardH : Math.round(cw * 1.4);
     const rowH = Number.isFinite(opts.rowH) ? opts.rowH : (ch + rem * 0.34 * zoneScale);
     const zoneFitW = Number.isFinite(opts.zoneFitW)
@@ -137,7 +138,7 @@
       zonePadBottom:Number.isFinite(opts.zonePadBottom) ? opts.zonePadBottom : (commandUi ? (refinedV20 ? 14 : 6) : rem * (zoneLayout444 ? 0.48 : 1.02) * zoneScale),
       cardOffsetY:Number.isFinite(opts.cardOffsetY) ? opts.cardOffsetY : 0,
       headerTrackH:Number.isFinite(opts.headerTrackH) ? opts.headerTrackH : (commandUi ? (refinedV20 ? 31 : 40) : 36 * zoneScale),
-      zoneVerticalAlign:Number.isFinite(opts.zoneVerticalAlign) ? opts.zoneVerticalAlign : (commandUi ? 0 : MATCH_ZONE_VERTICAL_ALIGN),
+      zoneVerticalAlign:Number.isFinite(opts.zoneVerticalAlign) ? opts.zoneVerticalAlign : (teamBoard ? 0.5 : (commandUi ? 0 : MATCH_ZONE_VERTICAL_ALIGN)),
       zoneFitW
     };
   }
@@ -208,7 +209,7 @@
       16
     ) * Math.PI / 180;
     const handBottom = winH - clamp(winH * .006, 6, 12);
-    const handCardScale = 0.95;
+    const handCardScale = window.FATE_FOUR_PLAYER_MODE === true ? 0.85 : 0.95;
     const minHandCardW = 94 * handCardScale;
     const maxCardWByHeight = Math.max(minHandCardW, (winH * .292 / 1.4) * handCardScale);
     const preferredCardW = clamp(winW * 0.076, 102, 152) * handCardScale;
@@ -380,7 +381,10 @@
     });
     const expanded = [];
     ordered.forEach(function(row){
-      if(!zoneLayout444 && row && row.r === 1 && Array.isArray(row.cells) && row.cells.length > 3){
+      if(window.FATE_FOUR_PLAYER_MODE === true && row?.r === 1 && row.cells?.length > 3){
+        expanded.push({...row,cells:row.cells.slice(0,3),visualSubrow:0});
+        expanded.push({...row,cells:row.cells.slice(3,6),visualSubrow:1});
+      } else if(window.FATE_FOUR_PLAYER_MODE !== true && !zoneLayout444 && row && row.r === 1 && Array.isArray(row.cells) && row.cells.length > 3){
         expanded.push({...row, cells:row.cells.slice(0, 3), visualSubrow:0});
         expanded.push({...row, cells:row.cells.slice(3, 6), visualSubrow:1});
       } else expanded.push(row);
@@ -462,7 +466,10 @@
         ? (cssMetrics.zonePadTop + headerH + rowsAreaH + cssMetrics.zonePadBottom)
         : innerH;
       const zoneX = firstZoneX + zoneIndex * (zoneW + zoneGap);
-      const zoneY = cssMetrics ? (innerY + Math.max(0, (innerH - zoneH) * cssMetrics.zoneVerticalAlign)) : innerY;
+      // Lift the four-player field slightly clear of the bottom hand and controls.
+      // Apply this to layout geometry so rendered cards and hit targets stay aligned.
+      const teamBoardLift = window.FATE_FOUR_PLAYER_MODE === true ? 12 : 0;
+      const zoneY = (cssMetrics ? (innerY + Math.max(0, (innerH - zoneH) * cssMetrics.zoneVerticalAlign)) : innerY) - teamBoardLift;
       const rowsAreaY = zoneY + (cssMetrics ? cssMetrics.zonePadTop : 0) + headerH;
 
       const rows = rowsOrdered.map(function(row, rowIndex){

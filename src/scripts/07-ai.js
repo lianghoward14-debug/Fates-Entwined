@@ -245,6 +245,7 @@ function aiTurnTimeExpired() {
 }
 
 async function runAITurn() {
+  if(G._endgameResolved || (G._fourPlayer && G.currentPlayer===0))return;
   if(G._rulesAiMatch || window.FateAuthorityV3SinglePlayer?.currentScreen?.()) return;
   if(G.currentPlayer !== G.aiPlayer) return;
   if(G._aiRunning) return;
@@ -255,6 +256,7 @@ async function runAITurn() {
   const aiTurnToken = (G._aiTurnToken || 0) + 1;
   G._aiTurnToken = aiTurnToken;
   const aiTurnNumber = G.turn;
+  const matchEpoch=window.FATE_MATCH_EPOCH;
   G._aiRunning = true;
   G._aiLastProgressAt = Date.now();
   // Abort state belongs to the previous controller lifecycle. A newly
@@ -279,11 +281,11 @@ async function runAITurn() {
       while(actionsThisTurn < maxActions){
       if(aiTurnTimeExpired()) break;
       if(G._aiAborted || G._aiAbort) { G._aiRunning = false; return; }
-      if(G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken) { G._aiRunning = false; return; }
+      if(G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken || window.FATE_MATCH_EPOCH!==matchEpoch) { if(window.FATE_MATCH_EPOCH===matchEpoch)G._aiRunning = false; return; }
       actionsThisTurn++;
       G._aiLastProgressAt = Date.now();
       if(G._aiAborted || G._aiAbort) { G._aiRunning = false; return; }
-      if(G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken) { G._aiRunning = false; return; }
+      if(G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken || window.FATE_MATCH_EPOCH!==matchEpoch) { if(window.FATE_MATCH_EPOCH===matchEpoch)G._aiRunning = false; return; }
       const hand = G.players[G.aiPlayer].hand;
       if(typeof window.tryAiSupportCompany==='function' && await window.tryAiSupportCompany(G.aiPlayer))continue;
       const canSetPolishFromDeck = G.players[G.aiPlayer].deck.some(c=>c.id==='28') && !G._polishUsedThisTurn;
@@ -332,7 +334,7 @@ async function runAITurn() {
 
       // Phase 0 legacy recorder: observe only when ?fateV3Recorder=1 loaded
       // the separate bridge. It never changes gameplay authority or routing.
-      if(G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken) { G._aiRunning = false; return; }
+      if(G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken || window.FATE_MATCH_EPOCH!==matchEpoch) { if(window.FATE_MATCH_EPOCH===matchEpoch)G._aiRunning = false; return; }
       const recorderBridge = window.FateAuthorityV3LegacyRecorderBridge;
       const recorderToken = recorderBridge ? recorderBridge.beginAIAction(bestMove) : null;
       try {
@@ -345,7 +347,7 @@ async function runAITurn() {
       }
       }
 
-      if(G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken) { G._aiRunning = false; return; }
+      if(G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken || window.FATE_MATCH_EPOCH!==matchEpoch) { if(window.FATE_MATCH_EPOCH===matchEpoch)G._aiRunning = false; return; }
       const effectsRecorderBridge = window.FateAuthorityV3LegacyRecorderBridge;
       const effectsRecorderToken = effectsRecorderBridge
         ? effectsRecorderBridge.beginNamedAction('LEGACY_AI_ACTIVATE_EFFECTS')
@@ -358,7 +360,7 @@ async function runAITurn() {
       }
       await aiSleep(AI_VISUAL_PAUSE_ENDTURN);
       await aiWaitForInteractionAnimations(180);
-      if(G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken) { G._aiRunning = false; return; }
+      if(G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken || window.FATE_MATCH_EPOCH!==matchEpoch) { if(window.FATE_MATCH_EPOCH===matchEpoch)G._aiRunning = false; return; }
       log('p2','AI ends turn.');
       G._aiRunning = false;
       const endTurnRecorderBridge = window.FateAuthorityV3LegacyRecorderBridge;
@@ -371,9 +373,10 @@ async function runAITurn() {
         if(endTurnRecorderBridge) endTurnRecorderBridge.finishAction(endTurnRecorderToken);
       }
   } catch(e) {
+    if(window.FATE_MATCH_EPOCH!==matchEpoch)return;
     // An expired/replaced AI task must never wake during the following human
     // turn and call the shared endTurn() a second time.
-    if(G._aiAbort || G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken) {
+    if(G._aiAbort || G.currentPlayer !== G.aiPlayer || G.turn !== aiTurnNumber || G._aiTurnToken !== aiTurnToken || window.FATE_MATCH_EPOCH!==matchEpoch) {
       G._aiRunning = false;
       return;
     }
@@ -391,20 +394,24 @@ async function runAITurn() {
 function scheduleAITurnWithRecovery(delayMs=900) {
   if(typeof G==='undefined'||!G||!G.aiEnabled)return false;
   const expectedTurn=Number(G.turn);
+  const expectedEpoch=window.FATE_MATCH_EPOCH;
   if(G._aiKickoffTimer)clearTimeout(G._aiKickoffTimer);
   G._aiKickoffTimer=setTimeout(function(){
+    if(window.FATE_MATCH_EPOCH!==expectedEpoch)return;
     G._aiKickoffTimer=null;
     if(G.aiEnabled&&G.currentPlayer===G.aiPlayer&&Number(G.turn)===expectedTurn&&!G._aiRunning)runAITurn();
   },Math.max(0,Number(delayMs)||0));
   if(G._aiRecoveryTimer)clearInterval(G._aiRecoveryTimer);
   G._aiRecoveryTimer=setInterval(function(){
-    if(!G.aiEnabled||G.currentPlayer!==G.aiPlayer){clearInterval(G._aiRecoveryTimer);G._aiRecoveryTimer=null;return;}
+    if(window.FATE_MATCH_EPOCH!==expectedEpoch)return;
+    if(G._fourPlayer && G.currentPlayer===0)return;
+    if(G._endgameResolved||!G.aiEnabled||G.currentPlayer!==G.aiPlayer){clearInterval(G._aiRecoveryTimer);G._aiRecoveryTimer=null;return;}
     if(!G._aiRunning){runAITurn();return;}
     if(Date.now()-Math.max(0,Number(G._aiLastProgressAt)||0)<20000)return;
     G._aiTurnToken=(G._aiTurnToken||0)+1;
     G._aiAbort=true;G._aiAborted=true;G._aiRunning=false;
     setTimeout(function(){
-      if(!G.aiEnabled||G.currentPlayer!==G.aiPlayer)return;
+      if(window.FATE_MATCH_EPOCH!==expectedEpoch || !G.aiEnabled||G.currentPlayer!==G.aiPlayer)return;
       G._aiAbort=false;G._aiAborted=false;runAITurn();
     },0);
   },2000);
@@ -413,6 +420,7 @@ function scheduleAITurnWithRecovery(delayMs=900) {
 window.scheduleAITurnWithRecovery=scheduleAITurnWithRecovery;
 
 function aiSleep(ms){
+  const epoch=window.FATE_MATCH_EPOCH;
   const corpusParams = new URLSearchParams(window.location.search || '');
   if(corpusParams.get('fateV3LegacyCorpus') === '1'
     && corpusParams.get('fateV3Recorder') === '1'
@@ -421,7 +429,7 @@ function aiSleep(ms){
   }
   return new Promise((resolve, reject) => {
     const finish = () => {
-      if(G._aiAbort) reject(new Error('AI aborted'));
+      if(G._aiAbort || epoch!==window.FATE_MATCH_EPOCH) reject(new Error('AI aborted'));
       else resolve();
     };
     setTimeout(finish, ms);
@@ -831,7 +839,7 @@ function aiGenerateAllMoves() {
         for(const r of rowOrder){
           if(sup.contestedOnly && r!==1) continue;
           if(!G.board[z][r]) continue;
-          for(let c=0;c<3;c++){
+          for(let c=0;c<(G._fourPlayer ? G.board[z][r].length : 3);c++){
             if(G.board[z][r][c]!==null) continue;
             if(isBlocked(z,r,c)) continue;
             if(sup.id!=='76' && sup.id!=='20' && isBlockedByAlondra(z,r,c,cp)) continue;
@@ -3710,6 +3718,11 @@ function selectAIOpponent(opp, options={}) {
   if(diffOverlay) diffOverlay.classList.remove('on');
   if(skipFollowup) return;
 
+  if(CURRENT_MODE==='free' && G._freePlayDeckReady){
+    G._freePlayDeckReady=false;
+    startGame(true);
+    return;
+  }
   // Always show deck picker in challenger mode
   if(CURRENT_MODE === 'challenger'){
     setTimeout(()=>renderChallengerDeckPickModal(0), 180);
@@ -3924,6 +3937,7 @@ async function aiDoPlace(choice) {
     : null;
   const defenseInDepthSet = !!(defenseInDepthStatus && Number(defenseInDepthStatus.remaining || 0) > 0);
   const inst = newInstance(card);
+  if(card.canEnterFaceDown === true) inst.faceDown = true;
   inst.owner = cp;
   inst.currentFate = getPlacedCardFate(card);
   if(placementCountsAsConsolidated){
@@ -4054,11 +4068,11 @@ async function aiDoConsolidate(choice) {
   const target = requestedTarget || scored[0]?.t || {z:choice.z, r:choice.r, c:choice.c};
   if(!choice.tributes.length && (typeof canConsolidateWithoutTributeAt !== 'function' || !canConsolidateWithoutTributeAt(choice.card, target))) return;
   const chaparralSource = getUnusedChaparralAmbusherInZone(target.z, cp);
-  const useFaceDown = !!chaparralSource && (
+  const useFaceDown = choice.card.canEnterFaceDown === true || (!!chaparralSource && (
     choice.card.type === 'Dauntless' ||
     WHEN_SET_IDS.has(choice.card.id) ||
     (choice.card.fate||0) >= 3
-  );
+  ));
 
   const bonusFate = typeof getGreatOakConsolidationBonus === 'function'
     ? getGreatOakConsolidationBonus(choice.tributes)
@@ -4323,13 +4337,14 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       markInitialEffectResolved(inst);
       break;
     case '126': { // Spend the least useful deck cards before the random hand disruption.
+      const targetSeat=G._fourPlayer ? await window.chooseFourPlayerOpponent(cp,'cipher') : G.players[opp];
       const deck=G.players[cp].deck;
       const chosen=deck.slice().sort((a,b)=>{
         const value=card=>(Number(card?.fate)||0)*2+(Number(card?.cost)||0)*3+(card?.type==='Supporter'?2:7);
         return value(a)-value(b);
       }).slice(0,2);
       for(const card of chosen){const index=deck.findIndex(item=>item.iid===card.iid);if(index>=0)fatePushDiscard(cp,deck.splice(index,1)[0]);}
-      const hand=G.players[opp].hand;
+      const hand=targetSeat.hand;
       for(let i=0;i<2&&hand.length;i++){
         const index=deterministicOnlineRandomIndex(hand.length,'flamingLightningStorm:'+String(inst.iid)+':'+i,opp);
         fatePushDiscard(opp,hand.splice(index,1)[0]);
@@ -4338,6 +4353,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       break;
     }
     case '125': { // Guesses use visible evidence, never the hidden original deck.
+      const deckTarget=G._fourPlayer ? await window.chooseFourPlayerOpponent(cp,'detective') : G.players[opp];
       const observed=aiCollectObservedOpponentCards().filter(card=>card?.id);
       const counts=new Map(),affinities=new Map();
       for(const card of observed){const id=String(card.id),aff=String(card.affiliation||card.aff||'');counts.set(id,(counts.get(id)||0)+1);affinities.set(aff,(affinities.get(aff)||0)+1);}
@@ -4346,7 +4362,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
           const rank=card=>(counts.get(String(card.id))||0)*100+(affinities.get(String(card.affiliation||card.aff||''))||0)*3+(card.type==='Supporter'?2:0);
           return rank(b)-rank(a);
         }).slice(0,15);
-      const original=G.players[opp]?.originalDeckIds||(cp===0?G.p2Deck:G.p1Deck)||[];
+      const original=deckTarget?.originalDeckIds||(cp===0?G.p2Deck:G.p1Deck)||[];
       const originalIds=new Set(original.map(entry=>String(entry?.id||entry)));
       const matches=guesses.filter(card=>originalIds.has(String(card.id))).length;
       if(matches)modifyFate(inst,matches*3,'permanent',cp);
@@ -4983,7 +4999,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       if(found) {
         G.players[cp].deck = G.players[cp].deck.filter(function(deckCard){ return deckCard.iid !== found.iid; });
         found._fateHandArrivalKind = 'search';
-        if(typeof ensureMailDeliveryState === 'function') ensureMailDeliveryState().push({player:cp, card:found, turnsLeft:4, sourceIid:inst.iid});
+        if(typeof ensureMailDeliveryState === 'function') ensureMailDeliveryState().push({player:cp, seatId:G._fourPlayer?(cp===1?3:window.getFourPlayerActingSeat()):null, card:found, turnsLeft:4, sourceIid:inst.iid});
         if(typeof resolveBoleslawAfterSearchSelection==='function') await resolveBoleslawAfterSearchSelection(cp,[found],{sourceCardId:'94'});
       }
       break;
@@ -5048,7 +5064,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       });
       if(gained) {
         const before = Math.max(0, Number(inst.currentFate ?? inst.fate) || 0);
-        inst.currentFate = before + gained;
+        inst.currentFate = before + gained * 3 * getSuperiorMarksMultiplier(z, inst.owner);
         if(typeof applyChineseMacArthurFateRider === 'function') applyChineseMacArthurFateRider(inst, before, inst.currentFate);
         log('p2','AI: Alondra discarded '+gained+' adjacent supporter(s)');
       }
@@ -5278,7 +5294,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     case '54': { // Wolf Creek: reposition the formation without opening a human picker
       const candidates = [];
       (G.board[z] || []).forEach((row, rr)=>row && row.forEach((fieldCard, cc)=>{
-        if(!fieldCard || fieldCard.owner !== cp || fieldCard.iid === inst.iid || fieldCard.cantBeMoved) return;
+        if(!fieldCard || window.isFourPlayerAIProtected?.(fieldCard) || fieldCard.owner !== cp || fieldCard.iid === inst.iid || fieldCard.cantBeMoved) return;
         candidates.push({card:fieldCard, z, r:rr, c:cc});
       }));
       if(!candidates.length) break;
@@ -5373,7 +5389,8 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       } break;
     }
     case '61': { // Maria Song: choose a revealed Character family and reduce every copy
-      const candidates = G.players[opp].hand.filter(function(target){
+      const targetSeat=G._fourPlayer ? await window.chooseFourPlayerOpponent(cp,'maria') : G.players[opp];
+      const candidates = targetSeat.hand.filter(function(target){
         return typeof isMariaSongHandCandidate === 'function'
           ? isMariaSongHandCandidate(target, opp, cp)
           : target && target.type !== 'Supporter' && !target.immuneFlag;
@@ -5381,7 +5398,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       const familyValue = function(target){
         let value = 0;
         ['hand','deck'].forEach(function(location){
-          G.players[opp][location].forEach(function(copy){
+          targetSeat[location].forEach(function(copy){
             if(copy && copy.id === target.id && !copy.immuneFlag) value += Math.min(7, Math.max(0, Number(copy.currentFate ?? copy.fate) || 0));
           });
         });
@@ -5393,7 +5410,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       candidates.sort(function(a,b){ return familyValue(b) - familyValue(a); });
       const best = candidates[0];
       if(best && typeof applyMariaSongPreciseShot === 'function') {
-        const result = applyMariaSongPreciseShot(inst, best, cp);
+        const result = applyMariaSongPreciseShot(inst, best, cp, targetSeat);
         log('p2','AI: Maria Song reduced ' + result.affected + ' copies of ' + best.name + ' by 7 Fate');
       }
       break;
@@ -5486,11 +5503,13 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     }
     case '71': // Fort Calvin Watcher: set reveal flag
       if(!G._fortCalvinActive) G._fortCalvinActive=[];
-      G._fortCalvinActive.push({owner:cp,remaining:3,characterSent:false,sourceIid:inst.iid||null,lastRevealedName:null,lastRevealedWasCharacter:false,sentCharacterName:null}); break;
+      (G._fourPlayer ? window.getFourPlayerOpponentSeats(cp) : [{id:null}]).forEach(seat=>G._fortCalvinActive.push({targetSeatId:seat.id,owner:cp,remaining:3,characterSent:false,sourceIid:inst.iid||null,lastRevealedName:null,lastRevealedWasCharacter:false,sentCharacterName:null})); break;
     case '72': { // Robo: steal random eligible card from opp hand
-      const oh=G.players[opp].hand;
+      for(const recipient of (G._fourPlayer ? window.getFourPlayerOpponentSeats(cp) : [G.players[opp]])){
+      const oh=recipient.hand;
       const eligible=oh.filter(function(target){ return !(typeof isTargetImmuneToEffectOwner === 'function' && isTargetImmuneToEffectOwner(target, cp)); });
       if(eligible.length){const i=Math.floor(Math.random()*eligible.length);const s=eligible[i];oh.splice(oh.indexOf(s),1);s._stolenByRobo=true;s._roboOrigOwner=opp;if(typeof addCardToHand==='function') addCardToHand(cp,s,{announce:false});else G.players[cp].hand.push(s);log('p2',`AI: Robo stole ${s.name}`);}
+      }
       break;
     }
     case '73': { // ALPINE Expeditionary: discard non-Dauntless/Coordinator chars
@@ -5728,6 +5747,7 @@ async function aiRunSupporterBoardAbility(card, z, r, c) {
 }
 
 async function aiRunEffect(card, z, r, c, options = {}) {
+  if(window.isFourPlayerAIProtected?.(card))return;
   if(G.currentPlayer !== G.aiPlayer || !canUseManualCharacterEffect(card)
     || G.board?.[z]?.[r]?.[c] !== card
     || (typeof isCardEffectSuppressed === 'function' && isCardEffectSuppressed(card))) return;
@@ -5739,7 +5759,9 @@ async function aiRunEffect(card, z, r, c, options = {}) {
     : String(card.id || '');
   const reusableCopiedEffect = String(card.id || '') === 'bh05' && (effectId === '38' || effectId === '40');
   // Skip if this character's effect was already used
-  if(effectId === '21' && card.effectUsedInitial) return;
+  if(['21','102','104','105'].includes(effectId) && card.effectUsedInitial) return;
+  if(effectId === '102' && card._blackRoseUsed) return;
+  if(effectId==='128')return triggerCharacterEffect(card,z,r,c,{aiActivation:true});
   if(card.effectUsedInitial && card.type!=='Dauntless' && card.type!=='Improvisor' && !reusableCopiedEffect) return;
   // Admission must happen before the first await. AI scheduling can revisit the
   // same pending effect while reactions or presentation are still resolving.
@@ -5945,6 +5967,7 @@ async function aiRunEffect(card, z, r, c, options = {}) {
       const spent = supporters[0];
       discardBoardCard(spent.card, spent.z, spent.r, spent.c);
       modifyFate(card, 4, 'permanent', cp);
+      if(typeof flashCardEffect==='function')flashCardEffect(card,'jake_burger',{label:card.ability||'I am Fat'});
       card.effectUsedThisTurn = true;
       log('p2','AI: Jake discarded '+spent.card.name+' from Zone '+(spent.z+1)+' and gained 4 Fate');
       break;

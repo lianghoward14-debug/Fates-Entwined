@@ -62,15 +62,17 @@ function getPlayableAIDeck(aiSource, difficultyOverride=null) {
 }
 
 const AI_RANK_FATE_MULTIPLIERS = {
-  'Lieutenant at Arms': 1.25,
-  'Sergeant of the Guard': 1.5,
-  'Commander-General': 1.75,
-  'Captain General': 1.75,
-  'Captain-General': 1.75,
-  'First Marshall': 2,
-  'First Marshal': 2,
-  'High Marshall': 2,
-  'High Marshal': 2
+  'Footman': 1,
+  'Captain-Officer': 1.1,
+  'Lieutenant at Arms': 1.2,
+  'Sergeant of the Guard': 1.3,
+  'Commander-General': 1.4,
+  'Captain General': 1.4,
+  'Captain-General': 1.4,
+  'First Marshall': 1.5,
+  'First Marshal': 1.5,
+  'High Marshall': 1.5,
+  'High Marshal': 1.5
 };
 
 function getAIFateMultiplier(ai) {
@@ -149,6 +151,7 @@ function resolveCurrentAIOpponentState(ai) {
 }
 
 function getPlayerZoneFateMultiplier(player) {
+  if(typeof G!=='undefined' && G?._fourPlayer) return player===1?1.25:1;
   if(typeof G === 'undefined' || !G || !G.aiEnabled || player !== G.aiPlayer) return 1;
   return Number(G._aiFateMultiplier || getAIFateMultiplier(G._selectedAI) || 1);
 }
@@ -689,6 +692,7 @@ function scheduleInitialMatchRender(options) {
 
 // Pre-game matchup screen - shows both players' decks and profiles
 function showPreGameMatchup(vsAI, onContinue) {
+  if(G._fourPlayer && typeof window.showFourPlayerMatchup==='function')return window.showFourPlayerMatchup(onContinue);
   const diffNames = {easy:'Rookie', medium:'Apprentice', hard:'Veteran', extreme:'Master'};
   const diffElo = {easy:800, medium:1000, hard:1200, extreme:1400};
   const p1Pic = getProfileImgSrc();
@@ -1571,7 +1575,7 @@ function resolveFortCalvinDrawInterception(player, card, options) {
     return !(watcher && watcher.sourceIid && typeof window.isStoredEffectSourceSuppressed === 'function' && window.isStoredEffectSourceSuppressed(watcher.sourceIid));
   });
   const watcher = G._fortCalvinActive.find(function(entry){
-    return entry && Number(entry.remaining) > 0 && Number(entry.owner) !== Number(player);
+    return entry && Number(entry.remaining) > 0 && Number(entry.owner) !== Number(player) && (!G._fourPlayer || entry.targetSeatId===(player===1?3:window.getFourPlayerActingSeat()));
   });
   if(!watcher) return {revealed:false, redirected:false};
 
@@ -1621,7 +1625,7 @@ function resolveFortCalvinDrawInterception(player, card, options) {
 
 async function drawCard(player, count=1, options = {}) {
   const myP = getPerspectivePlayerIndex();
-  const sequentialHandReveal = !!options.sequentialHandReveal
+  const sequentialHandReveal = !options.suppressPresentation && !!options.sequentialHandReveal
     && Number(player) === Number(myP)
     && !!document.getElementById('s-game')?.classList.contains('active');
   const revealDrawnCard = async function(card){
@@ -1681,7 +1685,7 @@ async function drawCard(player, count=1, options = {}) {
         skipHandLimit:true,
         deferAliTransfer:false
       });
-      if(document.getElementById('s-game')?.classList.contains('active')) {
+      if(!options.suppressPresentation && document.getElementById('s-game')?.classList.contains('active')) {
         let v2DrawQueued = false;
         if(player === myP && window.FateV2CardMotionFx && typeof window.FateV2CardMotionFx.drawFromPile === 'function') {
           v2DrawQueued = window.FateV2CardMotionFx.drawFromPile(count > 1 ? 0 : i, player, {
@@ -1737,7 +1741,7 @@ async function drawCard(player, count=1, options = {}) {
       else G.erbsActive = false;
     }
     // Animate only local draws; opponent draws update hand state without a face-down flight.
-    if(document.getElementById('s-game')?.classList.contains('active')){
+    if(!options.suppressPresentation && document.getElementById('s-game')?.classList.contains('active')){
       let v2DrawQueued = false;
       if(player === myP && window.FateV2CardMotionFx && typeof window.FateV2CardMotionFx.drawFromPile === 'function'){
         v2DrawQueued = window.FateV2CardMotionFx.drawFromPile(count > 1 ? 0 : i, player, {
@@ -1761,8 +1765,10 @@ async function drawCard(player, count=1, options = {}) {
     queueLandscapeOutsideDrawBonus(player, outsideDrawLandscapeCard, landscapeEffectKey);
   }
   if(!options.openingHand && typeof enforceHandLimit === 'function'){
+    const drawGame = G;
+    const fourPlayerSeat = G._fourPlayer && player === 0 ? window.getFourPlayerActingSeat?.() : null;
     setTimeout(function(){
-      if(typeof G !== 'undefined' && G && G.players && G.players[player]) enforceHandLimit(player);
+      if(typeof G !== 'undefined' && G === drawGame && G.players && G.players[player]) enforceHandLimit(player,{fourPlayerSeat});
     }, options.drawPhase ? 180 : 0);
   }
 }
@@ -1794,7 +1800,7 @@ function transferAliIndomitableToOpponentHand(sourcePlayer, card, options = {}) 
   card._bh03HandLimitRecipient = recipient;
   card.immuneFlag = true;
   card.cantBeReduced = true;
-  const added = addCardToHand(recipient, card, {
+  const added = G._fourPlayer ? window.distributeFourPlayerHandCard(sourcePlayer,card,'ali-transfer') : addCardToHand(recipient, card, {
     openingHand:!!options.openingHand,
     arrivalKind:'ali-transfer',
     announce:false
@@ -2261,7 +2267,8 @@ function transferGuerillaToOpponent(player, card) {
       setTimeout(()=>fly.remove(), 920);
     }
   }
-  G.players[opp].hand.push(moving);
+  if(G._fourPlayer) window.distributeFourPlayerHandCard(player,moving,'wine-country');
+  else G.players[opp].hand.push(moving);
   if(typeof showWineCountryGuerillaSentBanner === 'function') showWineCountryGuerillaSentBanner();
   else toast('Wine Country Guerilla was sent to opponent\'s hand.');
   log(player===0?'p1':'p2', 'Wine Country Guerilla given to opponent');

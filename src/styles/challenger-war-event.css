@@ -493,7 +493,8 @@ body:has(#s-game.warfront-team-spectator) :is(#spectator-badge,#spectator-perspe
 #s-challenger .war2-commander-copy>em{font-size:11px}
 #s-challenger .war2-briefing>footer{min-height:0;height:76px;box-sizing:border-box;padding:10px 14px;grid-template-columns:auto minmax(220px,1fr) auto auto;gap:14px}
 #s-challenger .war2-briefing>footer>div>b{margin-top:5px;font-size:12px}.war2-brief-modifiers b i{font-size:16px}
-#s-challenger .war2-enter-map{height:48px}
+#s-challenger .war2-enter-map{height:48px;display:flex;align-items:center;justify-content:center;gap:12px;text-align:center;padding-inline:23px}
+#s-challenger .war2-enter-map i{position:static;transform:none;margin:0;line-height:1;flex-shrink:0}
 
 /* Tactical header uses a clean six-column command bar. */
 #s-challenger .page-map .war2-topbar{grid-template-columns:110px 170px minmax(190px,1fr) 180px minmax(190px,1fr) 330px;height:78px;border-radius:2px}
