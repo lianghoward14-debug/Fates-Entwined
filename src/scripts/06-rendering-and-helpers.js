@@ -1561,7 +1561,7 @@ function getHandRenderSignature() {
     cp, G.currentPlayer, G.phase, canActFromHand ? 1 : 0, canInspectHand ? 1 : 0, G.selectedHandCard ?? '',
     G.supportsPlacedThisTurn, G.maxSupportsPerTurn, G.extraSupportsThisTurn,
     JSON.stringify(G.supportersSetForCapThisTurn || []),
-    JSON.stringify(G._bh24DefenseInDepth || []), JSON.stringify(G._phase7Statuses || []),
+    JSON.stringify(G._bh24DefenseInDepth || []), JSON.stringify(G._phase7Statuses || []) + ":seat:" + (window.getFourPlayerStatusSeat?.()??''),
     G.majaEffectThisTurn ? 1 : 0, force, tutorialSig,
     hand.map(card=>[
       card.iid, card.id, card.owner, card.type, card.rarity, card.aff,
@@ -5842,7 +5842,7 @@ window.showMerchantDrawSkippedBanner=showMerchantDrawSkippedBanner;
 function getMerchantStatusBanners(g){
   if(!g || g.winner!=null || g._phase7Outcome)return [];
   return [0,1].flatMap(owner=>{
-    const canonical=(g._phase7Statuses||[]).filter(s=>s.type==='MERCHANT_DRAW_DENIAL' && Number(s.playerIndex)===owner && (!g._fourPlayerOnline || owner===1 || s.seatId==null || s.seatId===g._fourPlayerOnline.seatId));
+    const canonical=(g._phase7Statuses||[]).filter(s=>s.type==='MERCHANT_DRAW_DENIAL' && Number(s.playerIndex)===owner && (!g._fourPlayerOnline || owner===1 || s.seatId==null || s.seatId===(window.getFourPlayerStatusSeat?.()??g._fourPlayerOnline.seatId)));
     const remaining=canonical.length?canonical.reduce((sum,s)=>sum+Math.max(0,Number(s.remainingDrawPhases)||0),0):g._phase7CurrentMultiplayer?0:Number(g.players?.[owner]?._merchantDrawPhases)||0;
     if(remaining<=0)return [];
     return [{icon:getStatusEffectIcon('merchant_bargain'),label:'Art of the Deal',cardName:'Havano Merchant',cardAbility:'Art of the Deal',cardEffect:(g._fourPlayer || g._fourPlayerOnline) && owner===1?'Headmaster rule: draw 1 card instead of 2 for the next '+remaining+' Draw Phase'+(remaining===1?'':'s')+'. Card effects can still draw cards.':remaining===1?'Skip your next Draw Phase draw. Card effects can still draw cards.':'Skip your next '+remaining+' Draw Phase draws. Card effects can still draw cards.',owner,extraClass:'effect-pill-chaparral',statusInstanceKey:'merchant:'+owner+':'+remaining}];
@@ -5879,6 +5879,7 @@ function renderTopbarEffects() {
   if(typeof normalizeRiveraEffects === 'function') normalizeRiveraEffects();
   const allEffects = [];
   allEffects.push(...getMerchantStatusBanners(G));
+  if(G._fourPlayer && G.players[0]?._emeraldDrawPhaseLocked)allEffects.push({icon:getStatusEffectIcon('emerald-draw-lock'),label:'Draw Phase Locked',cardName:'The Children with Emerald Eyes',cardAbility:'Draw Phase Locked',cardEffect:'This ally cannot draw during their Draw Phase. Other card effects can still draw cards.',owner:0,extraClass:'effect-pill-chaparral'});
   const saboteurBanner=getSaboteurStatusBanner(G);
   if(saboteurBanner)allEffects.push(saboteurBanner);
 
@@ -5890,7 +5891,8 @@ function renderTopbarEffects() {
   // Phase 7 owns these statuses on the authority.  Render them directly from
   // the canonical snapshot instead of requiring the retired multiplayer path
   // to rebuild a parallel collection of client-only flags.
-  const phase7Statuses = Array.isArray(G && G._phase7Statuses) ? G._phase7Statuses : [];
+  const selectedStatusSeat=window.getFourPlayerStatusSeat?.();
+  const phase7Statuses = (Array.isArray(G && G._phase7Statuses) ? G._phase7Statuses : []).filter(status=>!G._fourPlayerOnline||status.seatId==null||status.seatId===3||status.seatId===selectedStatusSeat);
   if(!G._phase7CurrentMultiplayer && typeof getUnusedChaparralAmbusherInZone==='function'){
     for(const owner of [0,1]){
       if(phase7Statuses.some(status=>status.type==='FACE_DOWN_CONSOLIDATION_PERMISSION' && Number(status.playerIndex)===owner && Number(status.remaining)>0))continue;
@@ -5938,7 +5940,8 @@ function renderTopbarEffects() {
         cardName:card ? card.name : fallbackName,
         cardAbility:card ? card.ability : fallbackAbility,
         cardEffect:cardEffect,
-        owner:sourceOwner,
+        owner:G._fourPlayerOnline && Number.isInteger(status.seatId)?(status.seatId===3?1:0):sourceOwner,
+        seatId:status.seatId,
         extraClass:extraClass || '',
         turnsLeft:remaining || undefined,
         sourceIid:status.sourceIid,
@@ -6363,14 +6366,15 @@ function renderTopbarEffects() {
 
   // Christopher Erbs — waiting for next draw
   const erbsReadyOwners = [false, false];
-  if(Array.isArray(G.erbsActive)) {
+  if(!G._fourPlayerOnline && Array.isArray(G.erbsActive)) {
     erbsReadyOwners[0] = !!G.erbsActive[0];
     erbsReadyOwners[1] = !!G.erbsActive[1];
-  } else if(G.erbsActive) {
+  } else if(!G._fourPlayerOnline && G.erbsActive) {
     erbsReadyOwners[myP] = true;
   }
   forEachBoardCard(function(card){
     if(!card || String(card.id || '') !== '40' || isFaceDownCard(card)) return;
+    if((G._fourPlayer||G._fourPlayerOnline)&&Number(card.controller??card.owner)===0&&Number.isInteger(card._fourPlayerSeat??card.seatId)&&(card._fourPlayerSeat??card.seatId)!==window.getFourPlayerStatusSeat?.())return;
     if(Array.isArray(card.statuses) && card.statuses.includes('NEXT_DRAW_GAINS_6')){
       const controller = Number(card.controller ?? card.owner);
       if(controller === 0 || controller === 1) erbsReadyOwners[controller] = true;

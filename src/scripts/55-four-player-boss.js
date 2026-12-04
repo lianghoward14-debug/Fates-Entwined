@@ -165,6 +165,7 @@
       window.FATE_RUNTIME_FORCE_DOM_BOARD=false;
       originalInit(...args);return;
     }
+    {const humanBoss=lobby.seats[3].occupant?.playerId===lobby.hostId;const key=humanBoss?'p1Deck':'p2Deck';const deck=lobby.randomized!==false&&!humanBoss?buildFreePlayRandomDeck():G[key];if(Array.isArray(deck)&&deck.length===40)G[key]=[...deck,...deck];}
     originalInit(...args);
     G._fourPlayer = true;
     const launchPanel=document.getElementById('fourplayer-panel');
@@ -428,6 +429,8 @@
   selectHandCard = protectHumanHandAction(selectHandCard);
   placeSelected = protectHumanHandAction(placeSelected);
   initiateConsolidate = protectHumanHandAction(initiateConsolidate);
+  const originalTopbarEffects=renderTopbarEffects;
+  renderTopbarEffects=function(...args){const focus=active()&&team.localSeat===3?window.getHeadmasterOpponentProfile?.():null;return focus?window.withFourPlayerSeatSync(focus.id,()=>originalTopbarEffects(...args)):originalTopbarEffects(...args);};
   const originalRenderHand = renderHand;
   renderHand = function(...args){return originalRenderHand(...args);};
   const originalRenderGame = renderGame;

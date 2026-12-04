@@ -1,20 +1,34 @@
 /* Presentation only: all match actions stay on the authoritative connection. */
 (()=>{
  const state=()=>typeof G!=='undefined'&&G._phase7CurrentMultiplayer?G._fourPlayerOnline:null;
- let displaySeat=null,focusState=null,focusSeat=null;
+ let displaySeat=null,focusState=null,focusSeat=null,focusManual=false,focusEnded=false;
  window.getHeadmasterOpponentProfile=()=>{
   const game=typeof G!=='undefined'?G:null;if(!game)return null;
   const four=game._fourPlayerOnline||game._fourPlayerState;
   const viewer=game._fourPlayerOnline?.seatId??game._fourPlayerLocalSeat;if(!four||viewer!==3)return null;
   const identity=game._fourPlayerOnline?(game._onlineRoomCode||game):four;
-  if(focusState!==identity){focusState=identity;focusSeat=null;}
+  if(focusState!==identity){focusState=identity;focusSeat=null;focusManual=false;focusEnded=false;}
   const allies=four.seats.filter(s=>(s.side===0)&&s.kind!=='empty');
   const unfinished=allies.filter(s=>!four.ended[s.seatId??s.id]);
-  const pool=unfinished.length?unfinished:allies;
+  const selected=allies.find(s=>(s.seatId??s.id)===focusSeat);
+  const ended=selected?!!four.ended[focusSeat]:false;
+  if(selected&&!focusEnded&&ended)focusManual=false;
+  const pool=focusManual?allies:unfinished.length?unfinished:allies;
   if(!pool.some(s=>(s.seatId??s.id)===focusSeat)){const chosen=pool[Math.floor(Math.random()*pool.length)];focusSeat=chosen?.seatId??chosen?.id;}
-  const seat=pool.find(s=>(s.seatId??s.id)===focusSeat);return seat?{...seat,img:seat.photoURL||seat.img}:null;
+  const seat=pool.find(s=>(s.seatId??s.id)===focusSeat);focusEnded=!!four.ended[focusSeat];return seat?{...seat,img:seat.photoURL||seat.img}:null;
  };
 
+ window.cycleHeadmasterOpponent=()=>{
+  const current=window.getHeadmasterOpponentProfile();if(!current)return false;
+  const four=G._fourPlayerOnline||G._fourPlayerState,allies=four.seats.filter(s=>s.side===0&&s.kind!=='empty');
+  const index=allies.findIndex(s=>(s.seatId??s.id)===focusSeat),next=allies[(index+1)%allies.length];
+  focusSeat=next.seatId??next.id;focusManual=true;focusEnded=!!four.ended[focusSeat];
+  if(typeof playSfx==='function')playSfx('tabSwitch');window.invalidateFateRenderCaches?.();renderGame();renderTopbarEffects();return true;
+ };
+ window.getFourPlayerStatusSeat=()=>{const p=window.getHeadmasterOpponentProfile?.();return p?(p.seatId??p.id):G._fourPlayerOnline?.seatId??G._fourPlayerLocalSeat;};
+ document.addEventListener('click',event=>{if(event.target.closest('#opp-pic,[data-art="opp-pic"]')&&window.cycleHeadmasterOpponent()){event.preventDefault();event.stopImmediatePropagation();}},true);
+ document.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key)&&event.target.closest('#opp-pic,[data-art="opp-pic"]')&&window.cycleHeadmasterOpponent()){event.preventDefault();event.stopImmediatePropagation();}},true);
+ setInterval(()=>{if(!window.getHeadmasterOpponentProfile())return;document.querySelectorAll('#opp-pic,[data-art="opp-pic"]').forEach(el=>{el.style.pointerEvents='auto';el.style.cursor='pointer';el.title='View the next ally and their status effects';el.tabIndex=0;el.setAttribute('role','button');});},300);
  window.getLiveFourPlayerVisiblePlayer=player=>{
   const four=state();if(!four)return null;
   const side=four.seatId===3?1:0;if(player!==side)return null;

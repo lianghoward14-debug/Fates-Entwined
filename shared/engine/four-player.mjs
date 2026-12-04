@@ -7,6 +7,7 @@ import {FOUR_PLAYER_MODE,SEAT_COUNTER_FIELDS,bindSeat,seatSide,seatForPlayer,pla
 
 export function createFourPlayerState(input){
   if(input.players?.length!==4 || new Set(input.players.map(p=>p.id)).size!==4)throw new Error('Four distinct players are required');
+  if(input.doubleHeadmasterDeck){const boss=input.players[3];input={...input,players:[...input.players.slice(0,3),{...boss,deckIds:[...boss.deckIds,...boss.deckIds]}]};}
   const settings={...input.gameSettings,healthPressureSeals:true,zoneControlRework:true,expandedContestedRow:true,zoneLayout444:false};
   const base=createInitialState({...input,gameSettings:settings,players:[input.players[0],input.players[3]],openingHandSizes:[input.handSize??6,9],requireTurnChoice:input.requireTurnChoice===true});
   const players=[base.players[0],null,null,base.players[1]];

@@ -771,7 +771,7 @@ const fourPlayerLobbies=new FourPlayerLobbies({
       photoURL:seat.photoURL,rankElo:seat.rankElo,
       deckIds:room.randomized?campaignDeck():(seat.kind==='ai'?warfrontAiDeck({id:matchId+':'+index,elo:seat.rankElo}):seat.deckIds)}));
     const settings=resolvePhase7GameSettings({},matchId);
-    const result=manager.createMatch({matchId,seed:matchId,mode:'headmasters-challenge',players,requireTurnChoice:true,hostId:room.hostId,
+    const result=manager.createMatch({matchId,seed:matchId,mode:'headmasters-challenge',players,requireTurnChoice:true,hostId:room.hostId,doubleHeadmasterDeck:true,
       landscapeId:settings.resolvedLandscapeId,gameSettings:settings,turnTimerSeconds:settings.turnTimerSeconds});
     for(const player of players)if(player.kind!=='ai'){
       const credential=betaCredentialFor(result,player.id);

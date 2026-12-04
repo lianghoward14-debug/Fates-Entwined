@@ -2050,62 +2050,19 @@ function renderFreePlayArt(key) {
 }
 
 function buildFreePlayMenuHtml() {
-  const settings = readFreePlayGameSettings();
-  _freePlayMenuHtmlCache = `<div class="freeplay-mode-shell">
-      <section class="freeplay-mode-hero">
-        <div>
-          <div class="freeplay-mode-kicker">Practice Table</div>
-          <h2>Choose a Free Play Match</h2>
-          <p>Pick a controlled AI duel, roll a random opponent, or queue into a human match with your title-screen presets.</p>
-        </div>
-      </section>
-      <button class="freeplay-settings-open" type="button" onclick="closeModal();setTimeout(()=>openFreePlaySettings(),100);">
-        <span class="freeplay-settings-open-seal freeplay-settings-open-seal-left" aria-hidden="true"><i></i></span>
-        <span class="freeplay-settings-open-copy">
-          <small>Room Configuration</small>
-          <b>Game Settings</b>
-          <em>
-            <span class="freeplay-settings-rule"><small>Landscape</small><strong>${escapeHtml(freePlaySettingsLandscapeSummary(settings))}</strong></span>
-            <span class="freeplay-settings-rule"><small>Turn Timer</small><strong>${escapeHtml(freePlaySettingsTimerSummary(settings))}</strong></span>
-          </em>
-        </span>
-        <span class="freeplay-settings-open-seal freeplay-settings-open-seal-right" aria-hidden="true"><i></i></span>
-      </button>
-      <div class="freeplay-settings-inline-note">Room settings note: the first player to enter a Free Play room sets the landscape and timer for both players.</div>
-      <div class="freeplay-mode-grid">
-        <section class="freeplay-mode-card chosen">
-          ${renderFreePlayArt('chosen')}
-          <span class="freeplay-mode-copy">
-            <span class="freeplay-mode-label">Chosen AI</span>
-            <b>Select Your Rival</b>
-            <em>Choose an AI opponent.</em>
-          </span>
-          <div class="freeplay-mode-actions"><button type="button" class="freeplay-mode-cta" onclick="openFreePlayPath('ai',false)">Normal</button><button type="button" class="freeplay-mode-cta" onclick="openFreePlayPath('ai',true)">Four Player</button></div></section>
-        <section class="freeplay-mode-card random">
-          ${renderFreePlayArt('random')}
-          <span class="freeplay-mode-copy">
-            <span class="freeplay-mode-label">Random AI</span>
-            <b>Quick Skirmish</b>
-            <em>Get an instant opponent roll and jump into a practice match with less setup.</em>
-          </span>
-          <div class="freeplay-mode-actions"><button type="button" class="freeplay-mode-cta" onclick="closeModal();setTimeout(()=>startRandomAiFreePlay(),140);">Roll Opponent</button><button type="button" class="freeplay-mode-cta" onclick="closeModal();setTimeout(()=>startRandomDeckFreePlayAI(),140);">Randomized Decks</button></div></section>
-        <section class="freeplay-mode-card human">
-          ${renderFreePlayArt('human')}
-          <span class="freeplay-mode-copy">
-            <span class="freeplay-mode-label">Free Play Vs Human</span>
-            <b>Human Queue</b>
-            <em>Match with another player using a title-screen deck builder preset.</em>
-          </span>
-          <div class="freeplay-mode-actions"><button type="button" class="freeplay-mode-cta" onclick="openFreePlayPath('human',false)">Normal</button><button type="button" class="freeplay-mode-cta" onclick="openFreePlayPath('human',true)">Four Player</button></div></section>
-      </div>
-    </div>`;
-  return _freePlayMenuHtmlCache;
+  const settings=readFreePlayGameSettings();
+  const entries=[
+    {name:'Normal Mode',image:'ingamebackgrouds/igb1.png',kind:'normal',description:'Face a rival across three zones, from the shores of Pacifica to lands beyond. Bring a deck of your own or play with a randomized one, and decide where to commit your cards.',single:"openFreePlayPath('ai',false)",multi:"openFreePlayPath('human',false)"},
+    {name:'Headmaster’s Challenge',image:'pfp/pfp6.png',kind:'headmaster',description:'Take Jorge Alvarez’s seat as Headmaster of the West Caribbea Trading Company, or join the three allies challenging his command. The Company has the resources. Your team will need to work together.',single:"openFreePlayPath('ai',true)",multi:"openFreePlayPath('human',true)"},
+    {name:'Jeremiah’s Expedition',image:'pfp/pfp57.png',kind:'expedition',description:'Travel the world with Jeremiah Jones on operations for ALPINE. Meet influential figures, take on a series of Headmasters, and improve your deck between encounters as the expedition continues.',single:'closeModal();openCampaign()',multi:'closeModal();openCampaign()'}
+  ];
+  return '<div class="freeplay-mode-shell freeplay-mode-selection"><section class="freeplay-mode-hero"><div><div class="freeplay-mode-kicker">FREE PLAY</div><h2>Choose Your Mode</h2></div></section><button class="freeplay-settings-open" type="button" onclick="closeModal();setTimeout(()=>openFreePlaySettings(),100);"><span class="freeplay-settings-open-seal freeplay-settings-open-seal-left" aria-hidden="true"><i></i></span><span class="freeplay-settings-open-copy"><small>Room Configuration</small><b>Game Settings</b><em><span class="freeplay-settings-rule"><small>Landscape</small><strong>'+escapeHtml(freePlaySettingsLandscapeSummary(settings))+'</strong></span><span class="freeplay-settings-rule"><small>Turn Timer</small><strong>'+escapeHtml(freePlaySettingsTimerSummary(settings))+'</strong></span></em></span><span class="freeplay-settings-open-seal freeplay-settings-open-seal-right" aria-hidden="true"><i></i></span></button><div class="freeplay-settings-inline-note">Room settings note: the first player to enter a Free Play room sets the landscape and timer for both players.</div><div class="freeplay-mode-grid">'+entries.map(e=>'<section class="freeplay-mode-card '+e.kind+'"><span class="freeplay-mode-art"><img src="'+e.image+'" alt="" draggable="false"></span><span class="freeplay-mode-copy"><span class="freeplay-mode-label">'+e.name+'</span><em>'+e.description+'</em></span><div class="freeplay-mode-actions"><button type="button" class="freeplay-mode-cta" onclick="'+e.single+'">Singleplayer</button><button type="button" class="freeplay-mode-cta" onclick="'+e.multi+'">Multiplayer</button></div></section>').join('')+'</div></div>';
 }
 
 function warmFreePlayMenuAssets() {
   if(_freePlayWarmupPromise) return _freePlayWarmupPromise;
   buildFreePlayMenuHtml();
-  const sources = ['blank.png', ...FREE_PLAY_MENU_IMAGES.map(img => getFreePlayImageSrc(img.src))];
+  const sources = ['ingamebackgrouds/igb1.png','pfp/pfp6.png','pfp/pfp57.png'];
   _freePlayWarmupPromise = Promise.all(sources.map(src => new Promise(resolve => {
     const img = new Image();
     let done = false;

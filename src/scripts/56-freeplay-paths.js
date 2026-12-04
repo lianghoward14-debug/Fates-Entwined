@@ -11,7 +11,7 @@
   window.openFreePlayPath=function(opponent,fourPlayer){
     cue();CURRENT_MODE='free';G._freePlayDeckReady=false;G._freePlayRandomized=false;closeAllOverlays();
     if(fourPlayer && opponent==='human')return window.openFourPlayerOnlineBrowser({randomized:true});
-    const title=fourPlayer?'Four Player Mode':'Normal Match';
+    const title=fourPlayer?'Four Player Mode':'Normal Mode';
     const entries=fourPlayer?
       [['crownRandom',"Headmaster’s Challenge Randomized",'Each player receives a randomized deck.',true],['crown',"Headmaster’s Challenge",'Choose your deck, then take a seat in the lobby.',false]]:
       [['random','Randomized','Play with a randomized deck.',true],['deck','Choose Your Deck','Select one of your saved decks.',false]];

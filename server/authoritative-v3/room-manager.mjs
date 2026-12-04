@@ -223,6 +223,7 @@ export class AuthorityV3RoomManager {
       activePlayer:input.activePlayer,
       requireTurnChoice:input.requireTurnChoice === true,
       hostId:input.hostId,
+      doubleHeadmasterDeck:fourPlayer && input.doubleHeadmasterDeck===true,
       coinWinner:input.coinWinner,
       landscapeId,
       gameSettings:input.gameSettings,

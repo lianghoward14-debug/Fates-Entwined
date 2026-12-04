@@ -340,7 +340,7 @@
        if(button){
           const rail=statusRailSummary(key,bh21Concealed),summaryCount=Number((statusNode?.querySelector(':scope > b')?.textContent||'0').match(/\d+/)?.[0]||0),count=bh21Concealed?rail.count:Math.max(summaryCount,rail.count),content=rail.count?rail.content:(bh21Concealed?'<p>The Taklamakan hinders your ability to view active statuses.</p>':(statusNode?.querySelector('.mp-status-popover')?.innerHTML||'<p>No active status effects.</p>'));
            setText(button.querySelector('[data-status-count]'),bh21Concealed?'?':String(count));setAttribute(button,'data-content',content);
-          setAttribute(button,'aria-label',(key==='you'?'Your':'Opponent')+' status effects');
+          setAttribute(button,'aria-label',(key==='opp'&&window.getHeadmasterOpponentProfile?.()?window.getHeadmasterOpponentProfile().name:key==='you'?'Your':'Opponent')+' status effects');
          updateStatusItems(button,statusNode,count);
        }
     });
