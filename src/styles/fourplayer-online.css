@@ -1,0 +1,56 @@
+/* Online discovery surrounds the same seat panel used by the local lobby. */
+.four-lobby-browser{color:#ead9a7}
+.four-lobby-browser>header{display:flex;gap:24px;align-items:center;padding:24px;background:linear-gradient(110deg,#0e2b38,#0b111b 65%,#271321);border:1px solid #b79a5766;box-shadow:inset 0 0 30px #0005}
+.four-browser-emblem{width:84px;flex:none;color:#edcb78}
+.four-lobby-browser svg{width:100%;fill:none;stroke:currentColor;stroke-width:1.6}
+.four-lobby-browser header span{font:10px Cinzel,Georgia;letter-spacing:3px;color:#6cdce5}
+.four-lobby-browser h2{font:small-caps 30px Georgia;margin:9px 0;color:#f3dda0}
+.four-lobby-browser p{font:14px Georgia;color:#aebec7;margin:8px 0}
+.four-lobby-browser button{font:12px Cinzel,Georgia;color:#eed594;border:1px solid #b59a58;background:#091622;padding:12px 18px;cursor:pointer;transition:background .15s}
+.four-lobby-browser button:hover{background:#183444;border-color:#eed594}
+.four-lobby-browser button:focus-visible{outline:2px solid #55d8e4;outline-offset:3px}
+.four-browser-toolbar{display:flex;align-items:center;justify-content:space-between;margin:24px 0 14px;gap:12px}
+.four-browser-toolbar h3{font:small-caps 18px Georgia;margin:0}.four-browser-toolbar h3 span{color:#65d6df;margin-left:10px}
+#four-host-lobby{background:linear-gradient(#d8bb73,#b49350);color:#09131b;font-weight:bold}
+.four-browser-rooms{display:grid;gap:10px;max-height:35vh;overflow:auto;padding:2px}
+.four-browser-room{display:grid;grid-template-columns:46px 1fr auto auto;align-items:center;gap:20px;text-align:left;width:100%;background:linear-gradient(110deg,#102532,#0a1019)!important}
+.four-room-crown{color:#be9b55}.four-browser-room strong{display:block;font:700 19px Georgia;overflow-wrap:anywhere}
+.four-browser-room small{display:block;color:#96b3c1;font:11px Georgia;letter-spacing:1px;margin-top:6px}
+.four-room-capacity{text-align:center;white-space:nowrap}.four-room-capacity i{display:inline-block;width:9px;height:9px;border:1px solid #427583;margin:0 3px}.four-room-capacity i.filled{background:#42cbd7;border-color:#42cbd7}
+.four-browser-empty{padding:24px;text-align:center;border:1px solid #b79a5733;background:#06121b88}.four-browser-empty svg{width:64px;color:#a88e50}.four-browser-empty h3{font:20px Georgia;margin:8px}
+.four-lobby-browser .four-online-code{align-items:center;border-top:1px solid #b79a5755;padding-top:20px;margin-bottom:0;flex-wrap:wrap}
+.four-online-code label{font:13px Georgia;color:#b9c8ce}.four-online-code input{font-size:15px}
+.four-online-room-code{display:flex;justify-content:space-between;margin:-8px 0 22px;font:12px Cinzel,Georgia;letter-spacing:1px;color:#99b3bf}.four-online-room-code b{color:#f0d48e;letter-spacing:3px;margin-left:8px}
+#fourplayer-lobby[data-online] .four-seat-ready{font:10px Cinzel,Georgia;letter-spacing:1px;color:#9babb8}
+#fourplayer-lobby[data-online] .four-seat-ready.ready{color:#63e0c4}
+#fourplayer-lobby[data-online] .fourplayer-seat-actions{min-height:118px}
+.four-connect-status{text-align:center;color:#e5c979;font:13px Cinzel,Georgia}
+@media(max-width:650px){.four-browser-room{grid-template-columns:32px 1fr auto;gap:10px}.four-browser-room>b{display:none}.four-lobby-browser>header{padding:16px;gap:12px}.four-browser-emblem{width:54px}.four-lobby-browser h2{font-size:23px}.four-online-code label{width:100%}}
+#fourplayer-lobby[data-online] .fourplayer-lobby-seats article{grid-template-rows:24px 144px 64px 66px 118px minmax(64px,auto)}
+.four-browser-room.selected{border-color:#62e4ec!important;box-shadow:inset 3px 0 #62e4ec;background:linear-gradient(110deg,#173e4c,#101d2a)!important}
+.fourplayer-online-mode [data-end]{position:relative;overflow:visible!important}
+.fourplayer-online-mode #four-live-ended{position:absolute;top:100%;left:50%;transform:translateX(-50%);width:100px;margin-top:4px;pointer-events:none;font:10px Georgia;line-height:12px;white-space:nowrap}
+.fourplayer-online-mode #four-live-ended[hidden]{display:none}
+
+/* Keep the complete four-seat composition visible at every viewport size. */
+html:has(#fourplayer-lobby),body:has(#fourplayer-lobby){overflow:hidden!important;overscroll-behavior:none!important}
+html body #fourplayer-lobby{overflow:hidden!important;overscroll-behavior:none;touch-action:manipulation;padding:0!important;display:block!important}
+html body #fourplayer-lobby .fourplayer-lobby-box{position:absolute;left:50%;top:50%;width:1200px!important;max-width:none!important;max-height:none!important;height:auto;overflow:visible!important;padding:36px!important;transform-origin:center}
+html body #fourplayer-lobby .fourplayer-lobby-seats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html body #fourplayer-lobby .fourplayer-lobby-teamline{display:grid!important}
+html body #fourplayer-lobby .fourplayer-lobby-box footer{flex-wrap:nowrap!important}
+html body #fourplayer-lobby .fourplayer-lobby-box footer button{width:auto!important}
+html body #fourplayer-lobby .fourplayer-lobby-header h2{font-size:40px!important}
+html body #fourplayer-lobby .fourplayer-lobby-bottom{align-items:center!important}
+
+html.fourplayer-online-mode body #four-live-ended{position:fixed!important;transform:none!important;margin:0!important;padding:0!important;font:700 10px/12px system-ui!important;text-align:center;color:#efd18b;white-space:nowrap;pointer-events:none;z-index:12001}
+.four-browser-modes{display:flex;gap:10px;margin-top:18px}.four-browser-modes button[aria-pressed="true"]{border-color:#65d6df;background:#183444}
+
+html body #modal .headmaster-match-rank .rank-badge{display:flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;width:auto!important;min-height:46px!important;padding:7px 6px!important;box-sizing:border-box!important}
+html body #modal .headmaster-match-rank .rank-badge-label{font:600 13px/1.25 Georgia,serif!important;letter-spacing:0!important;white-space:normal!important;text-align:left!important;transform:none!important;flex:0 1 auto!important}
+html body #modal .headmaster-match-rank .rank-badge-icon,html body #modal .headmaster-match-rank .rank-badge-icon img{width:34px!important;height:34px!important;min-width:34px!important;flex:0 0 34px!important}
+html body #modal .headmaster-match-rank .rank-badge-svg{display:none!important}
+
+html body #modal .headmaster-match-rank .rank-badge-label *{font-size:inherit!important;line-height:inherit!important;letter-spacing:inherit!important}
+
+html body #modal .headmaster-match-rank .headmaster-rank-copy{display:flex!important;flex-direction:column!important;justify-content:center!important;text-align:left!important;font:600 14px/1.15 Georgia,serif!important;letter-spacing:0!important;white-space:nowrap!important;min-width:0!important}html body #modal .headmaster-rank-copy>span{font:inherit!important;line-height:inherit!important;letter-spacing:inherit!important;display:block!important}

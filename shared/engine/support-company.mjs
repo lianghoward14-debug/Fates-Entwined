@@ -12,7 +12,7 @@ export function supportCompanyCommands(state, player){
   if(state.phase !== 'main' || state.outcome || state.pendingPrompt || state.pendingHandLimit
     || state.activePlayer !== player) return [];
   const available = supportCompanyAvailability(state.supportCompanyUses?.[player],
-    state.moralePressure?.morale?.[player], state.gameSettings?.healthPressureSeals === true,state.fourPlayer&&player===1?5:1);
+    state.moralePressure?.morale?.[player], state.gameSettings?.healthPressureSeals === true,state.fourPlayer&&player===1?6:1);
   const ability = available.call ? 'call' : available.desperate ? 'desperate' : null;
   if(!ability) return [];
   return SUPPORT_COMPANY_CATEGORIES.flatMap(category=>

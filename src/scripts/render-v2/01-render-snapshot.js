@@ -348,7 +348,7 @@
   }
 
   function buildPlayerSnapshot(g, player, viewer){
-    const p = (g._fourPlayer && window.getFourPlayerVisiblePlayer?.(player)) || (g.players && g.players[player] ? g.players[player] : {});
+    const p = ((g._fourPlayerOnline?window.getLiveFourPlayerVisiblePlayer?.(player):g._fourPlayer && window.getFourPlayerVisiblePlayer?.(player))) || (g.players && g.players[player] ? g.players[player] : {});
     const isViewer = player === viewer;
     const hand = Array.isArray(p.hand) ? p.hand.filter(function(card){ return !(card && card._drawPresentationPending) && !window.isSebastianFishHidden?.(card); }) : [];
     const handCards = hand.map(function(card){

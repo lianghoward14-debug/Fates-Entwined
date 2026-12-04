@@ -2,7 +2,7 @@
 (()=>{
   let run=null,timer=null,busy=false,inBattle=false,epoch=0;
   const esc=value=>escapeHtml(String(value??''));
-  const cue=()=>{if(typeof playSfx==='function')playSfx('uiClick');};
+  const cue=()=>{if(window.ExpeditionDesk)window.ExpeditionDesk.sound('press');else if(typeof playSfx==='function')playSfx('uiClick');};
   const api=(path='',options={})=>{
     if(!window.fateAuthorityV3Beta?.campaignRequest)throw Error('The campaign connection is still loading.');
     return window.fateAuthorityV3Beta.campaignRequest(path,options);
@@ -73,17 +73,20 @@
     try{await window.fateAuthorityV3Beta.connect(run.credential);closeModal();await window.fateAuthorityV3Beta.mountGameScreen();}
     catch(error){inBattle=false;render();throw error;}
   }
-  async function browser(){
-    stop();const response=await api();
-    modal('Campaigns','<header class="campaign-header"><div><small>A PARTY. A WORLD. A SHARED SCORE.</small><h2>Choose Your Expedition</h2></div><span class="campaign-crown">♛</span></header><div class="campaign-join"><input id="campaign-code" maxlength="10" placeholder="Party code" aria-label="Party code"><button id="campaign-join">Join Party</button><button id="campaign-new">New Campaign</button></div><div class="campaign-saves">'+(response.campaigns.length?response.campaigns.map(c=>'<button data-campaign="'+c.id+'"><strong>'+esc(c.name)+'</strong><span>Stage '+Math.min(c.stage+1,8)+' · '+c.score+' points · '+esc(c.phase)+'</span><small>'+esc(c.id)+'</small></button>').join(''):'<p>No saved expeditions yet.</p>')+'</div>',[button('Close',()=>{stop();closeModal();})]);
-    document.getElementById('campaign-new').onclick=()=>{cue();modal('New Campaign','<header class="campaign-header"><div><small>YOUR PARTY’S NEXT CHAPTER</small><h2>Name Your Expedition</h2></div></header><input id="campaign-name" maxlength="60" value="New Expedition" aria-label="Campaign name">',[button('Back',browser),button('Create Lobby',async()=>{run=await api('',{method:'POST',body:{...profile(),name:document.getElementById('campaign-name').value}});render();})]);};
-    document.getElementById('campaign-join').onclick=()=>{cue();perform(async()=>{const id=document.getElementById('campaign-code').value.trim().toUpperCase();if(!/^[A-F0-9]{10}$/.test(id))throw Error('Enter the ten-character party code.');run=await api(id+'/join',{method:'POST',body:profile()});render();});};
-    document.querySelectorAll('[data-campaign]').forEach(b=>b.onclick=()=>{cue();perform(async()=>{run=await api(b.dataset.campaign);render();});});
-  }
-  window.openCampaign=()=>perform(async()=>{cue();await browser();});
-  window.addEventListener('fate:screen-changed',event=>{
+  window.openCampaign=()=>{
+    stop();closeModal();
+    window.ExpeditionDesk.open({
+      list:()=>api(),
+      host:name=>api('',{method:'POST',body:{...profile(),name}}),
+      join:async id=>{if(!/^[A-F0-9]{10}$/.test(id))throw Error('Enter the ten-character party code.');return api(id+'/join',{method:'POST',body:profile()});},
+      load:id=>api(id),
+      resume:next=>{run=next;render();},
+      exit:()=>{stop();window.ExpeditionDesk.hide();showScreen('s-title');}
+    });
+  };
+  window.addEventListener('fate-screen-changed',event=>{
     if(inBattle&&run&&event.detail?.from==='s-game'&&event.detail?.to!=='s-game'){
-      inBattle=false;perform(async()=>{run=await api(run.id);render();});
+      inBattle=false;setTimeout(()=>{window.openCampaign();perform(async()=>{run=await api(run.id);render();});},0);
     }
   });
 })();

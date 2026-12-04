@@ -222,6 +222,7 @@ export class AuthorityV3RoomManager {
       rulesetVersion:RULESET_VERSION,
       activePlayer:input.activePlayer,
       requireTurnChoice:input.requireTurnChoice === true,
+      hostId:input.hostId,
       coinWinner:input.coinWinner,
       landscapeId,
       gameSettings:input.gameSettings,

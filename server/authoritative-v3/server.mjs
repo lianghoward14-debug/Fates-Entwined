@@ -1,3 +1,5 @@
+import randomDeckRules from '../../shared/randomized-deck.js';
+import {SUPPORT_COMPANY_CATEGORIES} from '../../shared/support-company.mjs';
 import {campaignBossDeck} from './campaign-boss-decks.mjs';
 import {createFourPlayerAiDriver,readyFourPlayerAiSeats} from './four-player-ai.mjs';
 import {Campaigns} from './campaigns.mjs';
@@ -132,7 +134,7 @@ function scheduleTakeover(actor){
       if(result?.broadcasts.length)broadcastPrivate(id,result.broadcasts);
     }catch(error){console.error('Warfront AI takeover failed',error);}
     finally{takeoverJobs.delete(id);scheduleAuthorityTimers(actor);}
-  },600);
+  },actor.state.fourPlayer && actor.state.phase==='coin'?9000:600);
 }
 // Sidecar clock accounting stays outside deterministic engine state/hashes.
 const turnClockUsage = new Map();
@@ -767,9 +769,9 @@ const fourPlayerLobbies=new FourPlayerLobbies({
     const matchId='HEADMASTER_'+Date.now().toString(36)+'_'+crypto.randomBytes(5).toString('hex');
     const players=room.seats.map((seat,index)=>({id:seat.playerId,kind:seat.kind,name:seat.name,
       photoURL:seat.photoURL,rankElo:seat.rankElo,
-      deckIds:seat.kind==='ai'?warfrontAiDeck({id:matchId+':'+index,elo:600}):seat.deckIds}));
+      deckIds:room.randomized?campaignDeck():(seat.kind==='ai'?warfrontAiDeck({id:matchId+':'+index,elo:seat.rankElo}):seat.deckIds)}));
     const settings=resolvePhase7GameSettings({},matchId);
-    const result=manager.createMatch({matchId,seed:matchId,mode:'headmasters-challenge',players,
+    const result=manager.createMatch({matchId,seed:matchId,mode:'headmasters-challenge',players,requireTurnChoice:true,hostId:room.hostId,
       landscapeId:settings.resolvedLandscapeId,gameSettings:settings,turnTimerSeconds:settings.turnTimerSeconds});
     for(const player of players)if(player.kind!=='ai'){
       const credential=betaCredentialFor(result,player.id);
@@ -783,10 +785,11 @@ const campaignCatalog=createRequire(import.meta.url)('../fate-card-catalog.js').
 const campaignEligible=new Set(multiplayerEligibleCardIds());
 const campaignCards=campaignCatalog.filter(card=>campaignEligible.has(String(card.id)) && !card.retired && !card.temporarilyDisabled);
 function campaignDeck(){
-  const supporters=campaignCards.filter(card=>card.type==='Supporter');
-  const characters=campaignCards.filter(card=>card.type!=='Supporter' && card.type!=='Counter');
-  return Array.from({length:40},(_,i)=>{const pool=i<22?supporters:characters;return String(pool[crypto.randomInt(pool.length)].id);});
+  const deck=randomDeckRules.buildRandomizedDeck(campaignCards,SUPPORT_COMPANY_CATEGORIES,()=>crypto.randomInt(0x1000000)/0x1000000);
+  if(!deck)throw new Error('A randomized deck is unavailable for the current card catalog.');
+  return deck;
 }
+
 const campaigns=new Campaigns({db:store.db,cardPool:campaignCards.map(c=>String(c.id)),makeDeck:campaignDeck,
   readBattle:id=>manager.actor(id)?.state,
   startBattle(run){
@@ -816,7 +819,7 @@ const server = http.createServer(async (req, res)=>{
       const parts=url.pathname.slice('/v3/beta/campaigns'.length).split('/').filter(Boolean);
       try{
         let result;
-        if(req.method==='GET'&&!parts.length)result={campaigns:campaigns.list(identity.uid)};
+        if(req.method==='GET'&&!parts.length)result={campaigns:campaigns.list(identity.uid),leaderboard:campaigns.leaderboard()};
         else if(req.method==='GET'&&parts.length===1)result=campaigns.get(identity.uid,parts[0]);
         else if(req.method==='POST'){
           const body=await readBody(req,65536);

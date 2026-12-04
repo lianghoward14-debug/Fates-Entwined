@@ -1,3 +1,4 @@
+import {headmasterRecruitmentBudget} from '../../shared/ai/headmaster-recruitment.mjs';
 import {pickRoyalSeal} from './support-company-royal-seal.mjs?v=20261011-presentation-order';
 import {callToArmsReserveValue,recruitmentDeckFit,assessRecruitment} from '../../shared/ai/recruitment-timing.mjs';
 window.FateAIRecruitmentTiming={callToArmsReserveValue,recruitmentDeckFit,assessRecruitment};
@@ -130,7 +131,7 @@ function context(player){
     : game.currentPlayer === player && game.phase === 'main' && !game._endgameResolved && !game._reactionPending
       && !game.pendingEffect && !game._consolidating && !game._handLimitDiscard && !game._whenSetEffectsResolving;
   const commands = authority?.commands || view?.legalCommands;
-  const available = supportCompanyAvailability(uses[player], morale, enabled, game._fourPlayer && player === 1 ? 5 : 1);
+  const available = supportCompanyAvailability(uses[player], morale, enabled, game._fourPlayer && player === 1 ? 6 : 1);
   const browseAvailable = {...available};
   if(commands){
     available.call = commands.some(c=>c.type==='SUPPORT_COMPANY' && c.payload.ability==='call');
@@ -145,7 +146,7 @@ window.buildSupportCompanyPanel = function(player){
     const disabled=!c.own || !c.browseAvailable[ability] || busy;
     const desperate=ability==='desperate';
     const icon=desperate?'<path d="M23 39h18l-3 8H26zM28 47v10h8V47M32 7c3 10 14 13 14 23a14 14 0 0 1-28 0c0-7 5-12 8-16-1 9 3 10 5 11 4-5 3-12 1-18zM31 28c-5 5-6 9 1 11 7-2 6-6 2-10M13 10l-5-5m43 5 5-5M9 25H3m52 0h6"/>':'<path d="M12 29h11L47 17v30L23 35H12zM12 26v12M47 14v36M22 35l5 15h8l-6-12M53 24l6-4m-6 12h8m-8 8 6 4"/>';
-    const description=desperate?'Once per game, after using Call to Arms, choose a category and take one of three non-Star cards by paying half your Morale.':'Choose a category, then take one of three random non-Star cards. Free once per game.';
+    const description=desperate?'Once per game, after using Call to Arms, choose a category and take one of three non-Star cards by paying half your Morale.':((c.game._fourPlayer||c.game._fourPlayerOnline)&&Number(player)===1?'Choose a category, then take one of three random non-Star cards. As Headmaster, you have six free uses per game.':'Choose a category, then take one of three random non-Star cards. Free once per game.');
     return `<button type="button" class="sc-order ${desperate?'sc-desperate':'sc-call'}" ${disabled?'disabled':''} onclick="openSupportCompany('${ability}',${Number(player)})"><span class="sc-mini" aria-hidden="true"><svg viewBox="0 0 64 64">${icon}</svg></span><span class="sc-order-content"><strong>${SUPPORT_COMPANY_NAMES[ability]}</strong><span class="sc-description">${description}</span></span></button>`;
   };
   return `<section class="sc-panel" aria-label="Support Company"><div class="sc-heading"><h2>Support Company</h2></div><div class="sc-orders">${button('call')}${button('desperate')}</div></section>`;

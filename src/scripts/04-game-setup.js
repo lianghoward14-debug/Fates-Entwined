@@ -13,12 +13,17 @@ function resolveAIDeckRef(refId) {
 
 let _aiDeckResolving = false;
 function randomizeAIOpponentDeck(ai) {
+  if(typeof G!=='undefined' && G._freePlayRandomized && typeof CURRENT_MODE!=='undefined' && CURRENT_MODE==='free'){
+    const deck=buildFreePlayRandomDeck();if(!deck)throw new Error('A randomized deck is unavailable right now.');
+    return {...ai,deckRef:null,deck,_randomizedDeck:true};
+  }
   const pool = typeof getAIDeckPoolForOpponent === 'function' ? getAIDeckPoolForOpponent(ai) : [];
   if(!pool.length) return ai;
   const picked = pool[Math.floor(Math.random() * pool.length)];
   return {...ai, deckRef:picked.id, deck:[...picked.ids], _deckStrategy:picked.baseStrategy || picked.id};
 }
 function getPlayableAIDeck(aiSource, difficultyOverride=null) {
+  if(typeof G!=='undefined' && G._freePlayRandomized && typeof CURRENT_MODE!=='undefined' && CURRENT_MODE==='free' && aiSource?._randomizedDeck && aiSource.deck?.length===40)return [...aiSource.deck];
   // Enforce the active pool even for persisted profiles with retired raw decks.
   if(typeof getAIDeckPoolForOpponent === 'function'){
     const allowed = getAIDeckPoolForOpponent(aiSource);
@@ -2378,7 +2383,9 @@ function doCoinFlip() {
         G._coinWinner = heads ? 0 : 1;
         const winner = G.players[G._coinWinner]?.name || `Player ${G._coinWinner + 1}`;
         result.textContent = `${heads ? 'Heads' : 'Tails'}. ${winner} wins the flip!`;
-        if(G._coinWinner === G._onlinePlayerIndex){
+        const four=G._fourPlayerOnline;
+        const canChoose=four?four.seatId===(G._coinWinner===1?3:four.alliedCaptainSeat??0):G._coinWinner===G._onlinePlayerIndex;
+        if(canChoose){
           winnerText.textContent = `${winner}, choose your turn order:`;
           btns.style.display = 'block';
         }else{
@@ -2402,7 +2409,7 @@ function doCoinFlip() {
       // heads = player 1 won the flip
       G._coinWinner = heads ? 0 : 1;
       // If AI won the flip, choose based on personality preference
-      if(G.aiEnabled && G._coinWinner===1){
+      if(G.aiEnabled && G._coinWinner===(G._fourPlayer?G.aiPlayer:1)){
         let aiGoesFirst = true;
         if(G._selectedAI) {
           // Personality-based preference

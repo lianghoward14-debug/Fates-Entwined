@@ -136,16 +136,23 @@
   }
   function playerPortraitArt(playerIndex,legacyId,authorityView){
     const gameState=invoke('getFateGameState')||window.FATE_GAME_STATE||null;
+    const focused=playerIndex===0?window.getHeadmasterOpponentProfile?.():null;
+    if(focused?.img)return 'url('+JSON.stringify(focused.img)+')';
     // G is a lexical global, not window.G. In multiplayer, each portrait
     // belongs to its authoritative seat, including when we are player 1.
     if(gameState?._phase7CurrentMultiplayer){
-      const src=authorityView?.state?.players?.[playerIndex]?.photoURL||'blank.png';
+      const visible=window.getLiveFourPlayerVisiblePlayer?.(playerIndex);
+      if(visible?.img)return 'url('+JSON.stringify(visible.img)+')';
+      const liveSeat=gameState._fourPlayerOnline?.seats?.find(s=>s.side===playerIndex&&(playerIndex===1||s.seatId===gameState._fourPlayerOnline.seatId));
+      const src=liveSeat?.photoURL||authorityView?.state?.players?.[playerIndex]?.photoURL||'blank.png';
       return `url("${String(src).replace(/"/g,'\\"')}")`;
     }
     if(gameState?._fourPlayer && playerIndex===0 && typeof window.getFourPlayerVisiblePlayer==='function'){
       const seat=window.getFourPlayerVisiblePlayer(0);
       if(seat?.img)return 'url('+JSON.stringify(seat.img)+')';
     }
+    if(gameState?._fourPlayer){const seat=gameState._fourPlayerState?.seats?.[playerIndex===1?3:gameState._fourPlayerLocalSeat];if(seat?.img)return 'url('+JSON.stringify(seat.img)+')';}
+    if(gameState?.aiEnabled&&playerIndex===gameState.aiPlayer&&gameState._selectedAI&&typeof getAIProfileImg==='function')return 'url('+JSON.stringify(getAIProfileImg(gameState._selectedAI,'circle'))+')';
     const profile=gameState?.playerProfiles?.[playerIndex]||null;
     let src='';
     if(profile){
@@ -257,6 +264,11 @@
     if(!game.classList.contains('match-ui-v19-live'))game.classList.add('match-ui-v19-live');
     if(!game.classList.contains('svg-board-v20-live'))game.classList.add('svg-board-v20-live');
     ['my-name','opp-name','turn-hud-turn','turn-hud-timer','turn-hud-player','my-deck-count','my-discard-count','act-hint'].forEach(k=>copyText(root,k));
+    const visibleAlly=window.getLiveFourPlayerVisiblePlayer?.(Number((invoke('getFateGameState')||window.FATE_GAME_STATE)?._onlinePlayerIndex));
+    if(visibleAlly){const name=root.querySelector('[data-text="my-name"]');if(name)name.textContent=visibleAlly.name;}
+    const headmaster=(invoke('getFateGameState')||window.FATE_GAME_STATE)?._fourPlayerOnline;
+    if(headmaster?.seatId<3){const boss=headmaster.seats.find(s=>s.side===1),name=root.querySelector('[data-text="opp-name"]');if(boss&&name)name.textContent=boss.name;}
+    const focusedOpponent=window.getHeadmasterOpponentProfile?.();if(focusedOpponent){const label=root.querySelector('[data-text="opp-name"]');if(label)label.textContent=focusedOpponent.name;}
     ['my-name','opp-name'].forEach(key=>{const name=root.querySelector(`[data-text="${key}"]`),length=(name?.textContent||'').trim().length;if(name){name.classList.toggle('is-long-name',length>=21);name.classList.toggle('is-very-long-name',length>=28)}});
     const clockText=root.querySelector('[data-text="turn-hud-timer"]');
     const turnCountText=root.querySelector('[data-text="turn-hud-turn"]');

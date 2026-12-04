@@ -9,7 +9,8 @@
   icons.crownRandom='<path d="M16 17l8 6 8-12 8 12 8-6-4 18H20zM21 39h22M13 47h6c10 0 11 10 21 10h10m-4-4 4 4-4 4M13 57h6c10 0 11-10 21-10h10m-4-4 4 4-4 4"/>';
   const cue=()=>{if(typeof playSfx==='function')playSfx('uiClick');};
   window.openFreePlayPath=function(opponent,fourPlayer){
-    cue();CURRENT_MODE='free';G._freePlayDeckReady=false;closeAllOverlays();
+    cue();CURRENT_MODE='free';G._freePlayDeckReady=false;G._freePlayRandomized=false;closeAllOverlays();
+    if(fourPlayer && opponent==='human')return window.openFourPlayerOnlineBrowser({randomized:true});
     const title=fourPlayer?'Four Player Mode':'Normal Match';
     const entries=fourPlayer?
       [['crownRandom',"Headmaster’s Challenge Randomized",'Each player receives a randomized deck.',true],['crown',"Headmaster’s Challenge",'Choose your deck, then take a seat in the lobby.',false]]:
@@ -20,7 +21,7 @@
     document.querySelectorAll('.freeplay-path-card').forEach(button=>button.onclick=()=>{
       cue();const randomized=button.dataset.random==='true';
       const proceed=selection=>{
-        G.p1Deck=[...selection.deckIds];closeModal();
+        G._freePlayRandomized=randomized;G.p1Deck=[...selection.deckIds];closeModal();
         if(fourPlayer){
           if(opponent==='human')return window.openFourPlayerOnlineBrowser({...selection,randomized});
           return window.openFourPlayerBoss({...selection,randomized});

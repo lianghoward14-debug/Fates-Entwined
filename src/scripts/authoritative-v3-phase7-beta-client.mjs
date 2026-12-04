@@ -749,8 +749,11 @@ async function mountGameScreen(options = {}){
   if(!globalThis.document) return null;
   unmountGameScreen();
   const generation = screenGeneration;
+  await waitForInitialView();
+  if(generation !== screenGeneration) return null;
   const currentUi = await waitForCurrentUiBridge();
   if(generation !== screenGeneration) return null;
+  if(typeof options.beforeMount === 'function') options.beforeMount();
   const returnToWarfront=credential?.queueMode === 'warfront';
   activeScreen = currentUi.mount({
     adapter:networkAdapter,

@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+const LOCAL_AI_PROFILES=JSON.parse(readFileSync(new URL('./local-ai-profiles.json',import.meta.url),'utf8'));
 import crypto from 'node:crypto';
 import {normalizeMultiplayerPhoto} from '../../shared/profile-photo.mjs';
 
@@ -17,6 +19,16 @@ export class FourPlayerLobbies {
     }
   }
   view(room,uid){
+    // Repair legacy generic AI seats before broadcasting or starting the match.
+    for(const seat of room.seats){
+      if(seat?.kind!=='ai')continue;
+      const known=LOCAL_AI_PROFILES.find(p=>p.name===seat.name);
+      if(known){Object.assign(seat,known);continue;}
+      if(!seat.name||seat.name==='AI Player'||!seat.photoURL||seat.photoURL==='blank.png'){
+        const available=LOCAL_AI_PROFILES.filter(p=>!room.seats.some(s=>s?.name===p.name));
+        Object.assign(seat,available[crypto.randomInt(available.length)]);room.revision++;
+      }
+    }
     return {code:room.code,hostId:room.hostId,revision:room.revision,randomized:room.randomized,phase:room.phase,
       selfId:uid,...(room.phase==='playing'?{credential:room.match?.players?.find(p=>p.playerId===uid)?{matchId:room.match.matchId,...room.match.players.find(p=>p.playerId===uid),queueMode:'freeplay'}:null}:{}),canStart:!!this.startMatch,seats:room.seats.map(s=>s?{playerId:s.playerId,name:s.name,photoURL:s.photoURL,rankElo:s.rankElo,kind:s.kind,ready:s.ready}:null)};
   }
@@ -78,7 +90,9 @@ export class FourPlayerLobbies {
         room.seats[seat]=null;
       }else{
         if(room.seats[seat])throw new Error('Seat is occupied.');
-        room.seats[seat]={playerId:'ai:'+seat,kind:'ai',name:'AI Player',rankElo:600,photoURL:'',ready:true};
+        const available=LOCAL_AI_PROFILES.filter(p=>!room.seats.some(s=>s?.name===p.name));
+        const profile=available[crypto.randomInt(available.length)];
+        room.seats[seat]={...profile,playerId:'ai:'+seat,kind:'ai',ready:true};
       }
     }else if(input.type==='start'){
       if(uid!==room.hostId)throw new Error('Only the host can start.');

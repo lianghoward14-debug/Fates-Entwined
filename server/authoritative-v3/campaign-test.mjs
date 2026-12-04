@@ -35,6 +35,10 @@ act('host','ready');act('ally','ready');view=act('host','continue');assert.equal
 service=new Campaigns(options);view=service.get('host',id);
 assert.equal(view.stage,1);assert.equal(view.inventory.embers,20);assert.equal(view.score,1800);
 assert.equal(service.list('host').length,1);
+assert.deepEqual(service.leaderboard().map(p=>p.score),[1800,1800]);
+assert(service.leaderboard().every(p=>Object.keys(p).sort().join(',')==='campaigns,name,score'));
+const rankedRun=service.load(id);rankedRun.score=1900;service.save(rankedRun);
+assert.deepEqual(service.leaderboard().map(p=>p.score),[1900,1900],'rankings use saved totals without repeated rewards');
 const second=service.create('host',{});assert.equal(second.inventory.embers,0);assert.equal(second.inventory.collection.length,40);
 
 const state=createFourPlayerState({matchId:'campaign-buffs',seed:'campaign',cardDefinitions:[{id:'08',name:'Plain',type:'Supporter',fate:10,cost:0}],players:Array.from({length:4},(_,i)=>({id:'p'+i,deckIds:Array(40).fill('08')}))});

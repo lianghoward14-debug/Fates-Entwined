@@ -2943,9 +2943,19 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       if(Object.prototype.hasOwnProperty.call(state, k)) g[k] = cloneOnlinePlain(state[k]);
     });
     if(g._fourPlayerOnline){
+      const roster=window.FATE_HEADMASTER_ROSTER;
+      for(const seat of g._fourPlayerOnline.seats){
+        const profile=roster?.find(p=>p.playerId===seat.playerId);
+        if(seat.kind==='ai'&&profile&&(!seat.name||seat.name==='AI Player'||!seat.photoURL||seat.photoURL==='blank.png')){
+          seat.name=profile.name;seat.photoURL=profile.photoURL;seat.rankElo=profile.rankElo;
+          const player=g.players?.[seat.side];if(player&&(player.id===seat.playerId||seat.side===1)){player.name=seat.name;player.img=seat.photoURL;player.photoURL=seat.photoURL;}
+        }
+      }
+      window.FATE_FOUR_PLAYER_MODE=true;
       window.FATE_RUNTIME_FORCE_DOM_BOARD=true;
       document.documentElement.classList.add('fourplayer-mode','fourplayer-online-mode');
     }else if(document.documentElement.classList.contains('fourplayer-online-mode')){
+      window.FATE_FOUR_PLAYER_MODE=false;
       window.FATE_RUNTIME_FORCE_DOM_BOARD=false;
       document.documentElement.classList.remove('fourplayer-online-mode','fourplayer-mode');
     }
@@ -4869,7 +4879,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
   function phase7PopulateCardActions(card, fromHand, fromBoard, acts){
     if(!phase7CurrentUiActive() || !card || !acts) return false;
     const pendingHandLimit = phase7CurrentUiSession.view?.state?.pendingHandLimit || null;
-    if(pendingHandLimit
+    if(pendingHandLimit && !pendingHandLimit.waitingForOpponent
       && Number(pendingHandLimit.playerIndex) === Number(phase7CurrentUiSession.view?.playerIndex)){
       phase7EnsureHandLimitPickerVisible();
       return true;
@@ -5182,7 +5192,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       if(!phase7CurrentUiActive() || phase7CurrentUiSession.handLimitGuardKey !== key) return;
       const view = phase7CurrentUiSession.view;
       const pending = view?.state?.pendingHandLimit || null;
-      if(!pending
+      if(!pending || pending.waitingForOpponent
         || Number(pending.playerIndex) !== Number(view?.playerIndex)
         || phase7CurrentUiSession.promptKey !== key){
         phase7CurrentUiSession.handLimitGuardKey = '';
@@ -5438,7 +5448,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     if(!phase7CurrentUiActive()) return false;
     const view = phase7CurrentUiSession.view;
     const pending = view?.state?.pendingHandLimit || null;
-    if(!pending || Number(pending.playerIndex) !== Number(view?.playerIndex)) return false;
+    if(!pending || pending.waitingForOpponent || Number(pending.playerIndex) !== Number(view?.playerIndex)) return false;
     if(document.querySelector('#modal.on .phase7-hand-limit-discard')) return true;
     phase7CurrentUiSession.pickerKey = '';
     phase7CurrentUiSession.handLimitMissingSince = 0;
@@ -7952,7 +7962,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     g._phase7PendingHandLimit = cloneOnlinePlain(view.state.pendingHandLimit || null);
     if(!g._phase7PendingHandLimit) delete g._authoritativeHandLimitModalCloseAllowedUntil;
     g._phase7Outcome = cloneOnlinePlain(view.state.outcome || null);
-    const ownsMandatoryHandLimit = !g._warReplayMode && g._phase7PendingHandLimit
+    const ownsMandatoryHandLimit = !g._warReplayMode && g._phase7PendingHandLimit && !g._phase7PendingHandLimit.waitingForOpponent
       && Number(g._phase7PendingHandLimit.playerIndex) === localIndex;
     if(ownsMandatoryHandLimit){
       const handLimitMatchId = String(view.state.matchId || '');

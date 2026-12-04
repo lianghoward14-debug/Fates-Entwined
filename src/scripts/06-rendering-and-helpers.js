@@ -4598,7 +4598,7 @@ function renderHand() {
   const cp = getPerspectivePlayerIndex();
   const canActFromHand = (cp === G.currentPlayer) && !window.isFourPlayerHandReadOnly?.();
   const canInspectHand = !G._isSpectator || G._onlineRole === 'spectator';
-  const hand = ((G._fourPlayer && window.getFourPlayerVisiblePlayer?.(cp)) || G.players[cp]).hand.filter(function(card){ return !(card && card._drawPresentationPending) && !window.isSebastianFishHidden?.(card); });
+  const hand = (((G._fourPlayerOnline?window.getLiveFourPlayerVisiblePlayer?.(cp):G._fourPlayer && window.getFourPlayerVisiblePlayer?.(cp))) || G.players[cp]).hand.filter(function(card){ return !(card && card._drawPresentationPending) && !window.isSebastianFishHidden?.(card); });
   const hc = document.getElementById('hand-cards');
   if(!hc) return;
   if(window.FateMatchRendererAdapter && typeof window.FateMatchRendererAdapter.ownsHand === 'function' && window.FateMatchRendererAdapter.ownsHand()){
@@ -5077,7 +5077,7 @@ function updateTopBar() {
   const displayName = isOwnTurn ? 'Your' : 'Opponent';
   const turnText = "Turn "+G.turn+"/"+G.maxTurns+" - "+displayName+" Turn";
   const hudTurnText = 'Turn '+G.turn+'/'+G.maxTurns;
-  const hudPlayerText = isOwnTurn ? (G._fourPlayer && cp === 0 ? "Allied Turn" : "It's Your Turn!") : "Opponent's Turn";
+  const hudPlayerText = (G._fourPlayer || G._fourPlayerOnline) ? (G.currentPlayer===0?"Allied Turn":"Headmaster's Turn") : isOwnTurn?"It's Your Turn!":"Opponent's Turn";
   const shellSig = [
     cp, G.turn, G.maxTurns, G.phase || '',
     isAITurn ? 1 : 0, isOwnTurn ? 1 : 0,
@@ -7024,8 +7024,9 @@ function updatePlayerBanners() {
     };
   };
   const getBannerProfile = (playerIndex) => {
-    if(G._fourPlayer && playerIndex === 0 && window.getFourPlayerVisiblePlayer){
-      const seat = window.getFourPlayerVisiblePlayer(0);
+    const focus=playerIndex===0?window.getHeadmasterOpponentProfile?.():null;if(focus)return {name:focus.name,img:focus.img,crop:'width:100%;height:100%;object-fit:cover;',elo:focus.rankElo??null,wins:null,losses:null};
+    if((G._fourPlayer && playerIndex===0) || (G._fourPlayerOnline && playerIndex===(G._fourPlayerOnline.seatId===3?1:0))){
+      const seat = G._fourPlayerOnline?window.getLiveFourPlayerVisiblePlayer(playerIndex):window.getFourPlayerVisiblePlayer(0);
       return {
         name:seat.name,
         img:seat.img || getProfileImgSrc(),
@@ -7047,6 +7048,8 @@ function updatePlayerBanners() {
         losses: CURRENT_MODE==='challenger' ? (USER_PROFILE.challengerLosses||0) : (USER_PROFILE.losses||0)
       };
     }
+    if(G._fourPlayer && playerIndex===1){const seat=G._fourPlayerState?.seats?.[3];if(seat)return {name:seat.name,img:seat.img,crop:'width:100%;height:100%;object-fit:cover;',elo:seat.controller==='human'?(USER_PROFILE.elo||600):(G._selectedAI?.elo||600),wins:null,losses:null};}
+    if(G.aiEnabled && playerIndex===G.aiPlayer && G._selectedAI){const ai=G._selectedAI;return {name:ai.name,img:getAIProfileImg(ai,'circle'),crop:'width:100%;height:100%;object-fit:cover;',elo:ai.elo||600,wins:null,losses:null};}
     const matchProfile = G.playerProfiles && G.playerProfiles[playerIndex];
     if(matchProfile) return normalizeOnlineBannerProfile(matchProfile, playerIndex);
     if(playerIndex === 0) {
@@ -7801,6 +7804,7 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
   if(typeof G !== 'undefined' && G && G._phase7CurrentMultiplayer === true
     && typeof window.fatePhase7PopulateCardActions === 'function'
     && window.fatePhase7PopulateCardActions(card, !!fromHand, !!fromBoard, acts)){
+    window.appendLiveHeadmasterMark?.(card,acts);
     document.getElementById('modal').classList.add('on');
     return;
   }
@@ -11038,7 +11042,7 @@ const CINEMATIC_VOICELINES = Object.freeze({
   "90": "Fishing - it is what all men secretly desire!",
   "99": "He's the one that started it first!\nWell Zsofia shouldn't have been putting her feet on my sword!",
   "100": "Step aside! The Winter queen, Felicyta Janowicz, has arrived",
-  "bh01": "In another time, in another place, these seas were once called Pacifique",
+  "bh01": "Infinity beckons, but I already see all ends",
   "bh02": "Fake AF bro",
   "bh03": "Everyone will die one day. Well, except for me.",
   "bh04": "The seas are mine to command.",

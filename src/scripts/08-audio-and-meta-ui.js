@@ -3089,7 +3089,7 @@ function playBgMusic() {
   if(_gameMusic){ _gameMusic.pause(); _gameMusic.currentTime=0; _gameMusic=null; }
   try {
     const runId = ++_musicRunId;
-    const src = SET_VOICELINE_PATH('bgsong1');
+    const src = _currentScreen==='s-expedition' ? 'Voice%20Folder/expedition.mp3' : SET_VOICELINE_PATH('bgsong1');
     if(isBadMusicSource(src)) return;
     const audio = new Audio(src);
     audio.loop = true;
@@ -3384,6 +3384,7 @@ window.fateResumeMusicAfterHidden = resumeMusicAfterTabHidden;
 function onScreenChange(screenId) {
   const prev = _currentScreen;
   _currentScreen = screenId;
+  if(prev!==screenId && (prev==='s-expedition'||screenId==='s-expedition')){stopAllMusic();if(_musicEnabled && screenId==='s-expedition')playBgMusic();}
   const menuScreens = ['s-title','s-deck','s-coin','s-challenger','s-starter-pick','s-win','s-social','s-matchmaking'];
   const wasMenu = menuScreens.includes(prev);
   const isGame = screenId==='s-game';

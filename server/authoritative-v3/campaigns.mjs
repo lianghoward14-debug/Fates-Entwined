@@ -24,6 +24,18 @@ export class Campaigns {
   touch(run,uid){this.presence.set(run.id+':'+uid,this.now());}
   online(run,uid){return this.now()-(this.presence.get(run.id+':'+uid)||0)<90000;}
   list(uid){return this.db.prepare('SELECT state_json FROM campaigns ORDER BY updated_at DESC').all().map(r=>JSON.parse(r.state_json)).filter(r=>r.party.some(p=>p?.id===uid)).map(r=>({id:r.id,name:r.name,host:r.hostId===uid,phase:r.phase,stage:r.stage,score:r.score,updatedAt:r.updatedAt}));}
+  leaderboard(){
+    const players=new Map();
+    for(const row of this.db.prepare('SELECT state_json FROM campaigns ORDER BY updated_at DESC').all()){
+      const run=JSON.parse(row.state_json);
+      if(!(run.score>0))continue;
+      for(const member of run.party.filter(Boolean)){
+        const entry=players.get(member.id)||{name:member.name,score:0,campaigns:0};
+        entry.score+=run.score;entry.campaigns++;players.set(member.id,entry);
+      }
+    }
+    return [...players.values()].sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)).slice(0,5);
+  }
   create(uid,input={}){
     const id=crypto.randomBytes(5).toString('hex').toUpperCase();
     const bossPool=[...CAMPAIGN_BOSS_DECKS];

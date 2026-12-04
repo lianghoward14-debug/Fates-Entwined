@@ -8,7 +8,7 @@ import {FOUR_PLAYER_MODE,SEAT_COUNTER_FIELDS,bindSeat,seatSide,seatForPlayer,pla
 export function createFourPlayerState(input){
   if(input.players?.length!==4 || new Set(input.players.map(p=>p.id)).size!==4)throw new Error('Four distinct players are required');
   const settings={...input.gameSettings,healthPressureSeals:true,zoneControlRework:true,expandedContestedRow:true,zoneLayout444:false};
-  const base=createInitialState({...input,gameSettings:settings,players:[input.players[0],input.players[3]],requireTurnChoice:false});
+  const base=createInitialState({...input,gameSettings:settings,players:[input.players[0],input.players[3]],openingHandSizes:[input.handSize??6,9],requireTurnChoice:input.requireTurnChoice===true});
   const players=[base.players[0],null,null,base.players[1]];
   const counters=[Object.fromEntries(SEAT_COUNTER_FIELDS.map(key=>[key,base[key][0]])),null,null,Object.fromEntries(SEAT_COUNTER_FIELDS.map(key=>[key,base[key][1]]))];
   for(const seatId of [1,2]){
@@ -24,7 +24,7 @@ export function createFourPlayerState(input){
   base.board=Array.from({length:3},()=>[Array(5).fill(null),Array(6).fill(null),Array(5).fill(null)]);
   base.moralePressure.morale=[200,400];
   base.moralePressure.maxMoraleBySide=[200,400];
-  base.fourPlayer={version:1,turnStartRevision:base.revision,mode:FOUR_PLAYER_MODE,boundSeats:[0,3],actorSeat:0,ended:input.players.slice(0,3).map(p=>p.kind==='empty'),
+  base.fourPlayer={version:1,alliedCaptainSeat:Math.max(0,input.players.slice(0,3).findIndex(p=>p.id===input.hostId)),turnStartRevision:base.revision,mode:FOUR_PLAYER_MODE,boundSeats:[0,3],actorSeat:0,ended:input.players.slice(0,3).map(p=>p.kind==='empty'),
     seats:players.map((player,seatId)=>({seatId,side:seatSide(seatId),playerId:input.players[seatId].id,
       kind:input.players[seatId].kind || 'human',player:cloneSerializable(player),counters:counters[seatId]}))};
   // A Headmaster opening Ali affects all three allied hands.
@@ -58,7 +58,11 @@ export function reduceFourPlayerCommand(current,command,{playerId}={}){
   if(state.phase==='ended')return rejection('MATCH_ENDED','The match has ended');
   const answering=['ANSWER_PROMPT','DISCARD_TO_HAND_LIMIT'].includes(command.type);
   if(answering && !canAnswerSeatPrompt(state,seatId))return rejection('PROMPT_SEAT_MISMATCH','This choice belongs to another player');
-  if(!answering && command.type!=='CONCEDE'){
+  if(state.phase==='coin' && command.type!=='CONCEDE'){
+    const chooser=state.coinFlip?.winner===1?3:state.fourPlayer.alliedCaptainSeat??0;
+    if(seatId!==chooser)return rejection('COIN_CHOICE_SEAT','The winning captain chooses turn order');
+  }
+  if(state.phase!=='coin' && !answering && command.type!=='CONCEDE'){
     if(side!==state.activePlayer)return rejection('NOT_YOUR_TURN','The other side is taking its turn');
     if(side===0 && state.fourPlayer.ended[seatId])return rejection('SEAT_ALREADY_ENDED','You have ended your turn');
   }
@@ -128,7 +132,7 @@ export function projectFourPlayerState(state,playerId){
   const projection=projectStateForPlayer(viewState,side);
   projection.baseSupportersPerTurn=side===1?3:1;
   if(state.campaign)projection.campaign=cloneSerializable(state.campaign);
-  projection.fourPlayer={mode:FOUR_PLAYER_MODE,seatId,ended:[...state.fourPlayer.ended],
+  projection.fourPlayer={mode:FOUR_PLAYER_MODE,seatId,alliedCaptainSeat:state.fourPlayer.alliedCaptainSeat??0,ended:[...state.fourPlayer.ended],
     seats:state.fourPlayer.seats.map((seat,id)=>{
       const player=playerForSeat(state,id),friendly=seat.side===side;
       return {seatId:id,side:seat.side,playerId:seat.playerId,kind:seat.kind,name:player.name,photoURL:player.photoURL,
@@ -143,7 +147,7 @@ export function projectFourPlayerState(state,playerId){
   if(projection.pendingPrompt && !canAnswerSeatPrompt(state,seatId))projection.pendingPrompt={promptId:state.pendingPrompt.promptId,type:state.pendingPrompt.type,playerIndex:state.pendingPrompt.playerIndex,seatId:state.pendingPrompt.seatId,waitingForOpponent:true};
   if(projection.pendingHandLimit)projection.pendingHandLimit.waitingForOpponent=!canAnswerSeatPrompt(state,seatId);
   const blocked=state.pendingPrompt || state.pendingHandLimit;
-  const allowed=blocked?canAnswerSeatPrompt(state,seatId):side===state.activePlayer && !(side===0&&state.fourPlayer.ended[seatId]);
+  const allowed=state.phase==='coin'?seatId===(state.coinFlip?.winner===1?3:state.fourPlayer.alliedCaptainSeat??0):blocked?canAnswerSeatPrompt(state,seatId):side===state.activePlayer && !(side===0&&state.fourPlayer.ended[seatId]);
   return {state:projection,playerIndex:side,seatId,legalCommands:allowed?legalCommandTemplates(viewState,side).filter(command=>{
     if(command.type!=='ACTIVATE_EFFECT')return true;
     const card=viewState.board.flat(2).find(card=>card?.iid===command.payload?.sourceIid);

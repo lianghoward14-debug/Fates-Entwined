@@ -83,7 +83,9 @@ export function createInitialState(input = {}){
     for(let index = deck.length - 1; index >= 0; index -= 1){
       if(['98','84'].includes(String(deck[index].id || ''))) deck.splice(index, 1);
     }
-    const hand = [...guaranteed,...deck.splice(0, handSize)];
+    const openingSize=Number(input.openingHandSizes?.[playerIndex]??handSize);
+    if(!Number.isInteger(openingSize)||openingSize<0||openingSize>12)throw new Error('Invalid opening hand size');
+    const hand = [...guaranteed,...deck.splice(0, openingSize)];
     hand.push(...openingExtras);
     return {
       originalDeck,

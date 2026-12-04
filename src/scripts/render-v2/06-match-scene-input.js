@@ -591,7 +591,8 @@
           const cp = G._phase7CurrentMultiplayer === true && Number.isInteger(Number(G._onlinePlayerIndex))
             ? Number(G._onlinePlayerIndex)
             : (typeof getPerspectivePlayerIndex === 'function' ? getPerspectivePlayerIndex() : G.currentPlayer);
-          const hand = G.players[cp] && Array.isArray(G.players[cp].hand) ? G.players[cp].hand : [];
+          const visible=G._fourPlayerOnline?window.getLiveFourPlayerVisiblePlayer?.(cp):G._fourPlayer?window.getFourPlayerVisiblePlayer?.(cp):null;
+          const hand = visible?.hand || G.players[cp]?.hand || [];
           const byIid = hit.iid ? hand.find(function(candidate){
             return candidate && String(candidate.iid || '') === String(hit.iid);
           }) : null;
@@ -614,7 +615,7 @@
             return;
           }
           if(G._phase7CurrentMultiplayer === true){
-            if(typeof openCardDetail === 'function') openCardDetail(card, true, false);
+            if(typeof openCardDetail === 'function') openCardDetail(card, !G._fourPlayerOnline || G.players[cp]?.hand?.some(own=>own.iid===card.iid), false);
             return;
           }
           const canActFromHand = cp === G.currentPlayer && !window.isFourPlayerHandReadOnly?.();

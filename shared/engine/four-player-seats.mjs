@@ -58,7 +58,7 @@ export function supporterAllowance(state, side){
 }
 
 export function callToArmsLimit(state, side){
-  return state.fourPlayer && Number(side)===1 ? 5 : 2;
+  return state.fourPlayer && Number(side)===1 ? 6 : 2;
 }
 
 export function canAnswerSeatPrompt(state,seatId){
@@ -70,10 +70,16 @@ export function canAnswerSeatPrompt(state,seatId){
 
 export function pinSeatPrompt(state){
   if(!state.fourPlayer)return;
-  const prompt=state.pendingPrompt || state.pendingHandLimit;
+  for(const prompt of [state.pendingPrompt,state.pendingHandLimit])pinOneSeatPrompt(state,prompt);
+}
+function pinOneSeatPrompt(state,prompt){
   if(!prompt || Number.isInteger(prompt.seatId))return;
   const side=Number(prompt.playerIndex);
-  prompt.seatId=state.fourPlayer.boundSeats[side];
+  // Follow-up choices belong to the reacting/activating card, not whichever
+  // ally happened to be bound when the shared side started the effect.
+  const cardsForSeat=[...state.board.flat(2).filter(Boolean),...seatsOnSide(side,state).flatMap(id=>playerForSeat(state,id).hand)];
+  const source=cardsForSeat.find(card=>card.iid===(prompt.reactionIid||prompt.sourceIid));
+  prompt.seatId=Number.isInteger(source?.seatId)&&seatSide(source.seatId)===side?source.seatId:state.fourPlayer.boundSeats[side];
   if(prompt.type==='REACTION'){
     const cards=[...state.board.flat(2).filter(Boolean),...seatsOnSide(side,state).flatMap(id=>playerForSeat(state,id).hand)];
     for(const option of prompt.options||[]){
