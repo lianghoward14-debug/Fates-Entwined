@@ -63,7 +63,7 @@ assert.equal(result.ok, true);
 let suppression = result.state.statuses.find(status=>status.statusType === 'SUPPORTER_EFFECTS_BLOCKED');
 assert(suppression);
 assert.equal(suppression.playerIndex, 1);
-assert.equal(suppression.activeFromTurn, 2);
+assert.equal(suppression.activeFromTurn, 1);
 assert.equal(suppression.remainingTargetTurns, 1);
 assert.equal(result.state.statuses.some(status=>status.ruleKey === 'SEMPER_FIDELIS'), false, 'Semper Fidelis must not create a match-use tracker');
 
@@ -229,7 +229,7 @@ let moraleBlock = result.state.statuses.find(status=>status.statusType === 'MORA
 assert(moraleBlock, 'South Wind Spearman must create its timed Morale Damage block');
 assert.equal(moraleBlock.playerIndex, 1);
 assert.equal(moraleBlock.sourceController, 0);
-assert.equal(moraleBlock.activeFromTurn, 2);
+assert.equal(moraleBlock.activeFromTurn, 1);
 assert.equal(moraleBlock.remainingTargetTurns, 1);
 
 southWindState = result.state;

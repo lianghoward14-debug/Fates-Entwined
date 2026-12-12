@@ -70,6 +70,7 @@ export function moraleConsolidationLimit(state, playerIndex){
 }
 
 export function moraleConsolidationsUsed(state, playerIndex){
+  if(state.fourPlayer){const seat=state.fourPlayer.armyOrdersPayerSeat??state.fourPlayer.boundSeats[Number(playerIndex)];return Number(state.fourPlayer.consolidationsThisTurn?.[seat]||0);}
   return Math.max(0, Number(state?.moralePressure?.consolidationsThisTurn?.[Number(playerIndex)] || 0));
 }
 
@@ -77,6 +78,7 @@ export function recordMoraleConsolidation(state, playerIndex){
   if(!moralePressureEnabled(state) || !state?.moralePressure) return 0;
   if(!Array.isArray(state.moralePressure.consolidationsThisTurn)) state.moralePressure.consolidationsThisTurn = [0, 0];
   const player = Number(playerIndex);
+  if(state.fourPlayer){const seat=state.fourPlayer.armyOrdersPayerSeat??state.fourPlayer.boundSeats[player];state.fourPlayer.consolidationsThisTurn||=[0,0,0,0];return ++state.fourPlayer.consolidationsThisTurn[seat];}
   state.moralePressure.consolidationsThisTurn[player] = moraleConsolidationsUsed(state, player) + 1;
   return state.moralePressure.consolidationsThisTurn[player];
 }
@@ -85,6 +87,7 @@ export function resetMoraleTurnCounters(state, playerIndex){
   if(!state?.moralePressure) return;
   if(!Array.isArray(state.moralePressure.consolidationsThisTurn)) state.moralePressure.consolidationsThisTurn = [0, 0];
   state.moralePressure.consolidationsThisTurn[Number(playerIndex)] = 0;
+  if(state.fourPlayer){state.fourPlayer.consolidationsThisTurn||=[0,0,0,0];for(const seat of state.fourPlayer.seats)if(seat.side===Number(playerIndex))state.fourPlayer.consolidationsThisTurn[seat.seatId]=0;}
 }
 
 export function shouldSkipMoraleDraw(state, playerIndex){

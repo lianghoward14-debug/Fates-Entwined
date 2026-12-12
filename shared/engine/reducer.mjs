@@ -1,3 +1,4 @@
+import {clearableStatusChoices,clearChosenStatus,supporterFaceDownAllowed,personalStatus} from './cards/yachimata.mjs';
 import {supporterAllowance,bindSeat,seatsOnSide,synchronizeSeats,sourceSeat,playerForSeat} from './four-player-seats.mjs';
 import {recordDylanReductionUses,canTarget} from './modifiers.mjs';
 import {emeraldChildrenEligible,emeraldChildrenFreeSet} from './emerald-children.mjs';
@@ -71,11 +72,11 @@ function recalibrateOpponentBoard(ctx,controller,sourceIid){
   for(const entry of boardEntries(state)){
     if(controllerOf(entry.card)!==opponent)continue;
     state.board[entry.z][entry.r][entry.c]=null;
-    if(!wanted.has(String(entry.card.iid))){state.players[entry.card.owner].discard.push(entry.card);removed++;}
+    if(!wanted.has(String(entry.card.iid))){(state.fourPlayer && Number.isInteger(entry.card.seatId) ? playerForSeat(state,entry.card.seatId) : state.players[entry.card.owner]).discard.push(entry.card);removed++;}
   }
   for(const entry of snapshot.cards){
     const iid=String(entry.card.iid);
-    for(const player of state.players)for(const pile of ['hand','deck','discard']){
+    for(const player of (state.fourPlayer ? state.fourPlayer.seats.map((_,i)=>playerForSeat(state,i)) : state.players))for(const pile of ['hand','deck','discard']){
       const index=player[pile].findIndex(card=>String(card.iid)===iid);
       if(index>=0)player[pile].splice(index,1);
     }
@@ -142,7 +143,7 @@ const PAYLOAD_FIELDS = Object.freeze({
   MOVE_CARD:['cardIid', 'destination', 'allowSwap'],
   FLIP_CARD:['cardIid'],
   ACTIVATE_LANDSCAPE:['sourceIid', 'discardIids', 'targetIid', 'cardIds'],
-  SUPPORT_COMPANY:['ability', 'cardId', 'category'],
+  SUPPORT_COMPANY:['ability', 'cardId', 'category', 'reroll'],
   DISCARD_CARD:['targetIid', 'sourceIid', 'reason'],
   MODIFY_FATE:['targetIid', 'amount', 'sourceIid', 'reason'],
   ACTIVATE_EFFECT:['sourceIid', 'userActivated'],
@@ -570,6 +571,7 @@ function expireOwnerTurnStatuses(state, endingPlayer, ctx){
 function expireTimedPlayerStatuses(state, endingPlayer, ctx){
   const retained = [];
   for(const status of state.statuses){
+    if(status.expiresTurn!=null && status.expiresTurn<=state.turn){ctx.events.push({type:'STATUS_EXPIRED',statusId:status.statusId,statusType:status.type,playerIndex:status.playerIndex});continue;}
     if(status?.type === 'SUPPORTERS_AS_CHARACTERS'){
       const remainingTargetTurns = Math.max(0, (Number(status.remainingTargetTurns) || 0) - 1);
       if(remainingTargetTurns > 0){
@@ -670,7 +672,7 @@ function processTurnStartMechanics(state, playerIndex, ctx){
       type:'RANDOM_HAND_FATE',
       playerIndex,
       excludeIid:card.iid,
-      amount:-2,
+      amount:-3,
       sourceIid:card.iid,
       sourceController:Number(card.counters?.guerillaOriginalOwner),
       reason:'WINE_COUNTRY_GUERILLA'
@@ -879,6 +881,7 @@ function openInstructionPrompt(state, frame, instruction, ctx){
       ...(frame.sourceCardId==='105'?{context:'JORGE_CALL_TO_ARMS'}:{}),
       eligibleIids:cards.map(card=>card.id),eligibleCards:cards.map(card=>({...cloneSerializable(card),iid:card.id})),
       min:1,max:1,cancellable:false,timeoutPolicy:'FIRST_ELIGIBLE',
+      allowReroll:!!personalStatus(state,'DOCILE_TEMPERAMENT',frame.controller),
       title:'Call to Arms',prompt:'Choose one of these three cards to add to your hand for free.'};
     return true;
   }
@@ -918,6 +921,7 @@ function openInstructionPrompt(state, frame, instruction, ctx){
       instruction.landscapeChoices !== true
       || (option.value !== state.landscapeId && !landscapeChangeBlockReason(state, option.value))
     ).filter(option=>!instruction.excludeLocal || option.value !== frame.locals[instruction.excludeLocal]);
+    if(instruction.statusChoices) options=clearableStatusChoices(state);
     if(instruction.moralePaymentStep){
       const maximum=Math.floor(Math.max(0,Number(state.moralePressure?.morale?.[frame.controller])||0)/15);
       options=Array.from({length:maximum+1},(_,i)=>({value:String(i*15),label:i?'Pay '+(i*15)+' Morale — Draw '+i:'Do not pay'}));
@@ -1218,6 +1222,40 @@ function runEffectStack(state, ctx){
 
     if(frame.waitingFor) return;
     const instruction = frame.program[frame.instructionIndex];
+    if(instruction?.kind==='YACHIMATA_STATUS'){
+      const type=instruction.statusType, opponent=type==='POISON_POISON_FRUIT';
+      const playerIndex=opponent?1-frame.controller:frame.controller;
+      const seatId=opponent?null:state.fourPlayer?.boundSeats?.[frame.controller];
+      const nextTurn=state.turn+(playerIndex===state.activePlayer?2:1);
+      state.statuses=state.statuses.filter(s=>!(s.type===type && s.playerIndex===playerIndex && s.seatId===seatId));
+      const status={type,statusId:nextId(state,'status'),sourceIid:frame.sourceIid,sourceController:frame.controller,playerIndex,seatId,
+        ...(type==='DOCILE_TEMPERAMENT'?{}:{activeFromTurn:nextTurn,expiresTurn:nextTurn})};
+      state.statuses.push(status);ctx.events.push({...status,type:'STATUS_CREATED',statusType:type});
+      frame.instructionIndex++;continue;
+    }
+    if(instruction?.kind==='SANDOMAN_CHARGE'){
+      const pool=[...state.players[frame.controller].deck];
+      for(let n=0;n<3&&pool.length;n++){
+        const card=pool.splice(nextInt(state.rngState,pool.length),1)[0];
+        const operation={type:'MODIFY_FATE',targetIid:card.iid,amount:4,permanentFateGain:true,sourceIid:frame.sourceIid,sourceController:frame.controller};
+        if(!inspectOperation(state,operation).ok)continue;
+        const before=card.currentFate,start=ctx.events.length;
+        applyOperation(ctx,operation);
+        for(const event of ctx.events.slice(start))event.privateTo=[frame.controller];
+        card.counters.sandomanFate=Number(card.counters.sandomanFate||0)+(card.currentFate-before);
+      }
+      frame.instructionIndex++;continue;
+    }
+    if(instruction?.kind==='CHOOSE_OPTION' && instruction.statusChoices && !clearableStatusChoices(state).length){frame.locals[instruction.local]=null;frame.instructionIndex++;continue;}
+    if(instruction?.kind==='TANAKA_CLEAR'){
+      const chosen=clearableStatusChoices(state).find(s=>s.value===String(frame.locals.clearedStatus));
+      if(chosen){
+        const removed=clearChosenStatus(state,chosen);
+        ctx.events.push({type:'STATUS_REMOVED',statusId:removed.statusId,statusType:removed.statusType||removed.type,sourceIid:frame.sourceIid,playerIndex:removed.playerIndex});
+      }
+      applyOperation(ctx,{type:'MODIFY_MORALE',playerIndex:frame.controller,amount:28,sourceIid:frame.sourceIid});
+      frame.instructionIndex++;continue;
+    }
     if(instruction?.kind === 'REQUIRE_MAX_TURN'){
       frame.instructionIndex=state.turn<=instruction.turn?frame.instructionIndex+1:frame.program.length;
       continue;
@@ -1259,7 +1297,7 @@ function runEffectStack(state, ctx){
         const deck=state.players[1-frame.controller].deck;
         if(deck.length){
           const card=deck.shift();
-          state.players[Number(card.owner)].discard.push(card);
+          (state.fourPlayer && Number.isInteger(card.seatId) ? playerForSeat(state,card.seatId) : state.players[Number(card.owner)]).discard.push(card);
           applyOperation(ctx,{type:'SET_CARD_COUNTER',targetIid:source.card.iid,counterKey:'infernoCardsDiscarded',
             value:Math.max(0,Number(source.card.counters?.infernoCardsDiscarded)||0)+1,sourceIid:source.card.iid});
           applyOperation(ctx,{type:'SET_CARD_COUNTER',targetIid:source.card.iid,counterKey:'infernoLastDiscardedCard',
@@ -1494,7 +1532,8 @@ function runEffectStack(state, ctx){
       frame.instructionIndex++;continue;
     }
     if(instruction.kind === 'RESOLVE_HOPLITE_CALL'){
-      addSupportCompanyCard(ctx,frame.controller,String(resolveValue(instruction.cardId,frame)),{sourceIid:frame.sourceIid,category:frame.locals.callCategory});
+      addSupportCompanyCard(ctx,frame.controller,String(resolveValue(instruction.cardId,frame)),{sourceIid:frame.sourceIid,category:frame.locals.callCategory,offerIndex:frame.locals.callOfferIndex});
+      const docile=personalStatus(state,'DOCILE_TEMPERAMENT',frame.controller);if(docile)state.statuses=state.statuses.filter(s=>s!==docile);
       delete frame.locals.callCategory;
       frame.instructionIndex++;continue;
     }
@@ -1963,8 +2002,7 @@ function completeEndTurn(state, ctx, actorIndex){
       state.supportersSetForCapThisTurn[state.activePlayer]=0;
       if(drawSeat!==originalSeat){state.extraSupportersThisTurn[state.activePlayer]=0;processTurnStartMechanics(state,state.activePlayer,ctx);}
     }
-  const landscapeDrawSkipped = shouldSkipLandscapeDraw(state, state.activePlayer);
-  const moraleDrawSkipped = shouldSkipMoraleDraw(state, state.activePlayer);
+  // Draw alternation is evaluated once above for the shared side turn.
   const emeraldDrawSkipped = state.statuses.some(status=>status.type==='PERMANENT_DRAW_PHASE_LOCK' && Number(status.playerIndex)===state.activePlayer && (!state.fourPlayer || status.seatId==null || status.seatId===state.fourPlayer.boundSeats[state.activePlayer]));
   const merchantDenials=state.statuses.filter(status=>status.type==='MERCHANT_DRAW_DENIAL' && Number(status.playerIndex)===state.activePlayer && status.remainingDrawPhases>0 && (!state.fourPlayer || status.seatId==null || status.seatId===state.fourPlayer.boundSeats[state.activePlayer]));
   const merchantDrawSkipped=merchantDenials.length>0;
@@ -2455,6 +2493,13 @@ function resolvePrompt(state, ctx, actorIndex, payload){
   }
   const frame = state.effectStack[state.effectStack.length - 1];
   if(!frame) throw Object.assign(new Error('prompt continuation frame is missing'), {code:'MISSING_EFFECT_FRAME'});
+  if(payload.choice==='REROLL' && prompt.allowReroll){
+    const docile=personalStatus(state,'DOCILE_TEMPERAMENT',actorIndex);
+    if(!docile)throw Object.assign(new Error('No reroll available'),{code:'REROLL_UNAVAILABLE'});
+    state.statuses=state.statuses.filter(s=>s!==docile);
+    frame.locals.callOfferIndex=state.callToArmsOfferCounts[actorIndex]++;
+    state.pendingPrompt=null;frame.waitingFor=null;runEffectStack(state,ctx);return;
+  }
   if(prompt.type === PROMPT_TYPES.REACTION){
     resolveReaction(state, ctx, frame, prompt, payload);
     return;
@@ -2784,6 +2829,7 @@ function performCommand(state, ctx, command, actorIndex, options){
           faceDown:false, statuses:[], counters:{igb21CatalogCreated:true}
         };
         state.players[actorIndex].hand.push(card);
+        applySpecialHandArrival(ctx, actorIndex, card);
         createdIids.push(card.iid);
       }
       state.landscapeState.oncePerGameUses[actorIndex] = 1;
@@ -2948,7 +2994,7 @@ function performCommand(state, ctx, command, actorIndex, options){
     if(!isPierogi && !isFish && alondraBlock){
       throw Object.assign(new Error('Alondra blocks an adjacent opponent Supporter set'), {code:'ILLEGAL_PLACEMENT'});
     }
-    if((payload.contributesFate !== undefined || payload.contributesAuras !== undefined) && !['102','104','105','107'].includes(String(entry.card.id||''))){
+    if((payload.contributesFate !== undefined || payload.contributesAuras !== undefined) && !supporterFaceDownAllowed(state,actorIndex,entry.card) && !['102','104','105','107'].includes(String(entry.card.id||''))){
       throw Object.assign(new Error('contribution choices require a hidden-placement option'), {code:'CONTRIBUTION_CHOICE_NOT_ALLOWED'});
     }
     const result = applyOperation(ctx, {
@@ -2956,7 +3002,7 @@ function performCommand(state, ctx, command, actorIndex, options){
       playerIndex:actorIndex,
       cardIid:payload.cardIid,
       destination:payload.destination,
-      faceDown:payload.faceDown===true&&['102','104','105','107'].includes(String(entry.card.id||'')),
+      faceDown:payload.faceDown===true&&(supporterFaceDownAllowed(state,actorIndex,entry.card)||['102','104','105','107'].includes(String(entry.card.id||''))),
       contributesFate:payload.contributesFate,
       contributesAuras:payload.contributesAuras,
       sourceController:actorIndex,

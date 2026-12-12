@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {createFourPlayerState,reduceFourPlayerCommand,projectFourPlayerState} from '../../shared/engine/four-player.mjs';
+import {createFourPlayerAiDriver} from './four-player-ai.mjs';
+const actor={state:createFourPlayerState({matchId:'ally-rotation',seed:'rotate',cardDefinitions:[{id:'plain',name:'Plain',type:'Supporter',fate:1,cost:0}],players:Array.from({length:4},(_,i)=>({id:'p'+i,kind:'ai',deckIds:Array(40).fill('plain')}))})};
+actor.snapshotForPlayer=seat=>projectFourPlayerState(actor.state,'p'+seat);
+const order=[];actor.dispatch=async(playerId,command)=>{const r=reduceFourPlayerCommand(actor.state,command,{playerId});assert(r.ok,JSON.stringify(r.rejection));actor.state=r.state;order.push(playerId);return {response:{kind:'accepted'},broadcasts:[]};};
+const drive=createFourPlayerAiDriver({chooseCommand:async legal=>legal.find(c=>c.type==='SET_CARD')||legal.find(c=>c.type==='END_TURN')||legal[0]});
+for(let i=0;i<3;i++)await drive(actor);
+assert.deepEqual(order,['p0','p1','p2']);
+for(let i=0;i<3;i++)await drive(actor);
+assert.deepEqual(order.slice(3),['p0','p1','p2']);assert.equal(actor.state.activePlayer,1);
+console.log('PASS: Allied AI seats alternate legal moves and all end before the Headmaster');

@@ -1,3 +1,4 @@
+import {pandaCoinRule} from './cards/yachimata.mjs';
 import {DRAW_EFFECT_CARD_IDS} from './cards/draw-effects.mjs';
 import {supportCompanyPool} from './support-company.mjs';
 import {ENGINE_VERSION, RULESET_VERSION, SCHEMA_VERSION} from './constants.mjs';
@@ -137,9 +138,10 @@ export function createInitialState(input = {}){
   );
   const queuedExtraSupporters = openingSelvaCards.map(cards=>cards.length);
   const requiresTurnChoice = input.requireTurnChoice === true;
-  const coinWinner = requiresTurnChoice
-    ? ([0, 1].includes(Number(input.coinWinner)) ? Number(input.coinWinner) : nextInt(rngState, 2))
-    : null;
+  const panda = pandaCoinRule(players.map(p=>p.deckIds));
+  const randomCoinWinner = requiresTurnChoice
+    ? ([0, 1].includes(Number(input.coinWinner)) ? Number(input.coinWinner) : nextInt(rngState, 2)) : null;
+  const coinWinner = requiresTurnChoice ? (panda.winner ?? randomCoinWinner) : null;
   const state = {
     schemaVersion:SCHEMA_VERSION,
     engineVersion:String(input.engineVersion || ENGINE_VERSION),
@@ -154,6 +156,7 @@ export function createInitialState(input = {}){
     baseSupportersPerTurn:2,
     supportersSetThisTurn:[0, 0],
     supportCompanyUses:[0, 0],
+    callToArmsOfferCounts:[0,0],
     supportersSetForCapThisTurn:[0, 0],
     supportersSetTotal:[0, 0],
     supporterEffectsActivated:[0, 0],
@@ -165,6 +168,8 @@ export function createInitialState(input = {}){
     activePlayer:Number(input.activePlayer) === 1 ? 1 : 0,
     coinFlip:requiresTurnChoice ? {
       winner:coinWinner,
+      randomWinner:randomCoinWinner,
+      panda, 
       face:coinWinner === 0 ? 'HEADS' : 'TAILS',
       choice:null,
       startingPlayer:null

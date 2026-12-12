@@ -400,6 +400,9 @@
     });
     recent.length = Math.min(recent.length, 24);
     clearActive(tx);
+    if(tx.status==='failed' && typeof tx.onFailed==='function'){
+      try { tx.onFailed(tx); } catch(e) {}
+    }
     if(tx.status !== 'failed' && !tx._finishedNotified && typeof tx.onFinished === 'function') {
       tx._finishedNotified = true;
       try { tx.onFinished(tx); } catch(e) {}
@@ -432,6 +435,16 @@
     return run();
   }
 
+  function onPresentationFrame(callback){
+    if(!window.G?._fourPlayer && !window.G?._fourPlayerOnline)return requestAnimationFrame(callback);
+    // A lost/throttled render frame must not hold an authoritative result (or
+    // allied AI promise) until the live adapter's 30-second safety timeout.
+    let completed=false,timer,frame;
+    const run=function(now){if(completed)return;completed=true;clearTimeout(timer);if(frame)cancelAnimationFrame(frame);callback(now);};
+    timer=setTimeout(()=>run(nowMs()),250);
+    frame=requestAnimationFrame(run);
+  }
+
   function scheduleCommit(tx, commit, delayMs, finishDelayMs){
     const delay = Math.max(0, Number(delayMs) || 0);
     const finishDelay = Math.max(delay, Number(finishDelayMs == null ? delay : finishDelayMs) || delay);
@@ -445,7 +458,7 @@
       longTasksBefore:longTaskSnapshot()
     };
     const run = function(){
-      requestAnimationFrame(function(rafNow){
+      onPresentationFrame(function(rafNow){
         tx.schedule.firedAt = round(nowMs());
         tx.schedule.rafNow = round(Number(rafNow) || nowMs());
         tx.schedule.longTasksAtFire = longTaskSnapshot();
@@ -462,7 +475,7 @@
         }
         const remaining = Math.max(0, finishDelay - delay);
         setTimeout(function(){
-          requestAnimationFrame(function(){
+          onPresentationFrame(function(){
             endAnimationPhase(tx);
             finish(tx, tx.degraded ? 'degraded-snap' : 'complete');
           });
@@ -918,7 +931,13 @@
   }
 
   function beginConsolidation(options){
-    const opts = options || {};
+    const original = options || {};
+    let failureNotified=false;
+    const opts={...original,rollback:function(tx,error){
+      if(failureNotified)return;
+      failureNotified=true;
+      if(typeof original.rollback==='function')original.rollback(tx,error);
+    }};
     if(active) return false;
     if(typeof opts.commit !== 'function') return false;
     const tx = createTransaction('consolidation', {
@@ -926,6 +945,7 @@
       renderHint:'preflight and compositor consolidation before tribute removal/result commit'
     });
     tx.onFinished = typeof opts.onFinished === 'function' ? opts.onFinished : null;
+    tx.onFailed=opts.rollback;
     tx.tributeCount = Array.isArray(opts.tributes) ? opts.tributes.length : 0;
     const disabledReason = matchActionMotionDisableReason();
     if(disabledReason || !consolidationMotionAllowed()) {

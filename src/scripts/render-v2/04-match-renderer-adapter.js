@@ -3848,6 +3848,7 @@
       dot(18,30,2.4);dot(24,44,2.4);
       dot(40,32,2.4);dot(47,28,2.4);dot(40,46,2.4);dot(47,42,2.4);
     }else if(kind === 'sebastian_fish') {
+      ctx.translate(.5,.5);
       ctx.lineWidth=3.8;
       ctx.beginPath();ctx.moveTo(17,32);
       ctx.bezierCurveTo(28,13,47,13,58,32);
@@ -6159,8 +6160,10 @@
 
     const sourceLower = String(source || '').toLowerCase();
     const actionAnimating = isActionAnimationActive();
+    const inspectionSwitch = /^(local-)?allied-hand-switch$/.test(sourceLower);
+    if(inspectionSwitch) dirtyMask = DIRTY_HAND | DIRTY_OPP_HAND | DIRTY_PILES | DIRTY_UI;
     const actionHandHover = sourceLower.indexOf('hand-hover') >= 0;
-    const forbiddenMask = actionHandHover || isPersistentOverlayAnimationFrame(sourceLower, dirtyMask) ? 0 : forbiddenActionDirtyMask(dirtyMask);
+    const forbiddenMask = inspectionSwitch || actionHandHover || isPersistentOverlayAnimationFrame(sourceLower, dirtyMask) ? 0 : forbiddenActionDirtyMask(dirtyMask);
     if(actionAnimating && forbiddenMask && !isActionCommitRenderAllowed()){
       deferActionDirtyRender(source || 'action-active-render', dirtyMask);
       const compositorOnly = drawActionCompositorOnlyFrame(layers, source || 'action-forbidden-render', dirtyMask, started);
@@ -6367,9 +6370,13 @@
       return lastReport;
     }
 
-    const snapshot = options && options.snapshot
+    let snapshot = options && options.snapshot
       ? options.snapshot
       : (typeof window.fateBuildRenderSnapshot === 'function' ? window.fateBuildRenderSnapshot() : null);
+    if(inspectionSwitch && lastSnapshot && snapshot){
+      // Keep the presented board fixed while replacing the inspected hand.
+      snapshot = {...lastSnapshot, players:snapshot.players, interaction:snapshot.interaction};
+    }
     if(actionAnimating) {
       noteActionRendererEvent('layout-rebuild', {dirtySource:source || '', dirtyMask});
     }

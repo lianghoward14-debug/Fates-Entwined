@@ -5,12 +5,12 @@
     if(allies.length!==3)throw new Error('Three allied seats are required');
     return {version:1,mode:'three-against-one',revision:0,nextEvent:1,
       seats:[...allies,boss].map((p,id)=>({...p,id,playerId:p.playerId||'seat:'+id,side:id===3?1:0,
-        controller:p.controller||(id===0?'human':'ai'),hand:p.hand||[],deck:p.deck||[],used:p.used||0,
+        controller:p.controller||(id===0?'human':'ai'),hand:p.hand||[],deck:p.deck||[],discard:p.discard||[],used:p.used||0,
         _merchantDrawPhases:p._merchantDrawPhases||0,_emeraldDrawPhaseLocked:!!p._emeraldDrawPhaseLocked})),
-      ended:[false,false,false],events:[]};
+      ended:allies.map(p=>p.controller==='empty'),events:[]};
   }
   function seat(state,id){const p=state.seats[id];if(!p||p.id!==id)throw new Error('Unknown seat');return p;}
-  function opponents(state,actorId){const side=seat(state,actorId).side;return state.seats.filter(p=>p.side!==side).map(p=>p.id);}
+  function opponents(state,actorId){const side=seat(state,actorId).side;return state.seats.filter(p=>p.side!==side&&p.controller!=='empty').map(p=>p.id);}
   function targets(state,actorId,kind,targetId){
     const ids=opponents(state,actorId);
     if(kind==='maria'||kind==='cipher'||kind==='oligarch'||kind==='sofia'||kind==='detective'){
@@ -26,9 +26,9 @@
   }
   function resolve(state,id){const e=state.events.find(e=>e.id===id);if(!e||e.status!=='pending')return false;e.status='resolved';state.revision++;return true;}
   // Transitional local-engine adapter: the actor is explicit and NEVER the viewed seat.
-  // Only seat-owned fields are forwarded; board, discard and Morale remain side-owned.
+  // Only seat-owned fields are forwarded; board and Morale remain side-owned.
   function bindSide(state,sideObject,side,actor){
-    for(const field of ['hand','deck','name','originalDeckIds','_merchantDrawPhases','_emeraldDrawPhaseLocked']){
+    for(const field of ['hand','deck','discard','name','originalDeckIds','_merchantDrawPhases','_emeraldDrawPhaseLocked']){
       Object.defineProperty(sideObject,field,{configurable:true,enumerable:true,
         get(){const p=seat(state,side===1?3:actor());return p[field];},
         set(value){const p=seat(state,side===1?3:actor());p[field]=value;}});
@@ -61,9 +61,15 @@
       const panel=rootEl.querySelector('section');panel.prepend(frame);
       const resizeFrame=()=>{const w=panel.clientWidth,h=panel.clientHeight,d=16;frame.setAttribute('viewBox','0 0 '+w+' '+h);outline.setAttribute('d','M '+d+' 1 H '+(w-d)+' L '+(w-1)+' '+d+' V '+(h-d)+' L '+(w-d)+' '+(h-1)+' H '+d+' L 1 '+(h-d)+' V '+d+' Z');};
       const observer=new ResizeObserver(resizeFrame);observer.observe(panel);
+      if(kind==='view-hand'){
+        rootEl.classList.add('four-hand-picker');
+        const close=document.createElement('button');close.type='button';close.className='four-hand-close';close.textContent='Close';
+        const dismiss=()=>{observer.disconnect();rootEl.remove();resolve(null);};close.onclick=dismiss;panel.append(close);
+        rootEl.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();dismiss();}});
+      }
       rootEl.querySelector('h2').textContent=kind==='maria'?'Maria Song / Precise Shot':kind==='sofia'?'Sofia / Original Deck':kind==='detective'?'The Detective / Investigation':kind==='oligarch'?'Old Elite Oligarch / Oppression of the Old Elite':'Cipher / Flaming Lightning Storm';
       if(['oligarch','sofia','detective'].includes(kind)){rootEl.querySelector('p').textContent=kind==='oligarch'?'Choose whose top five deck cards to rearrange.':'Choose whose original deck this effect will use.';rootEl.querySelector('footer').textContent='Choose a player to continue.';}
-      if(kind==='view-hand'){rootEl.querySelector('small').textContent='VIEW OPPONENT HAND';rootEl.querySelector('h2').textContent='Choose a hand to view';rootEl.querySelector('p').textContent='Choose an opponent to inspect their hand. Revealed cards are face up; other cards stay face down.';rootEl.querySelector('footer').textContent='Unrevealed cards remain hidden.';}
+      if(kind==='view-hand'){rootEl.querySelector('small').textContent='VIEW OPPONENT HAND';rootEl.querySelector('h2').textContent='Choose a hand to view';rootEl.querySelector('p').remove();rootEl.querySelector('footer').remove();}
       ids.forEach(id=>{
         const p=seat(state,id),b=document.createElement('button');b.type='button';
         const img=document.createElement('img');img.src=p.img||'blank.png';img.alt='';b.append(img);

@@ -23,10 +23,19 @@ export function pickRoyalSeal(cards,opts={},onConfirm){
  // Shared by deck orders and every card-triggered reinforcement choice.
  if(typeof playSfx==='function')playSfx('supportReinforcementReveal');
  document.body.append(root);let disposed=false,selecting=false;const animations=[],buttons=[...root.querySelectorAll('.sc-royal-card')],status=root.querySelector('.sc-royal-status');
+ function fitChoices(){
+  if(disposed)return;
+  const available=root.clientHeight-root.querySelector('.sc-royal-heading').offsetHeight-(opts.onReroll?110:52)-48;
+  const textHeight=Math.max(...[...root.querySelectorAll('.sc-royal-ability')].map(el=>el.offsetHeight));
+  root.style.setProperty('--choice-art-height',Math.max(60,available-textHeight-34)+'px');
+ }
+ const resizeObserver=new ResizeObserver(fitChoices);resizeObserver.observe(root);
+ document.fonts?.ready.then(fitChoices);requestAnimationFrame(fitChoices);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('fate-animations-off');
  function animate(el,frames,options={}){const a=el.animate(frames,{duration:800,fill:'both',easing:'cubic-bezier(.2,.75,.2,1)',...options,...(reduced?{duration:80,delay:0}:{})});animations.push(a);return a.finished.catch(()=>{});}
- function cleanup(){if(disposed)return;disposed=true;clearInterval(watch);animations.forEach(a=>a.cancel());root.remove();document.removeEventListener('keydown',keys,true);if(previous?.isConnected)previous.focus();if(dismissCurrent===cleanup)dismissCurrent=null;}
+ function cleanup(){if(disposed)return;disposed=true;resizeObserver.disconnect();clearInterval(watch);animations.forEach(a=>a.cancel());root.remove();document.removeEventListener('keydown',keys,true);if(previous?.isConnected)previous.focus();if(dismissCurrent===cleanup)dismissCurrent=null;}
  dismissCurrent=cleanup;
+ if(opts.onReroll){const reroll=document.createElement('button');reroll.type='button';reroll.className='sc-royal-reroll';reroll.innerHTML='<svg class="docile-reroll-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 14-4l2 3M20 3v6h-6M20 14a8 8 0 0 1-14 4l-2-3M4 21v-6h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Reroll · Docile Temperament</span>';root.append(reroll);reroll.onclick=async()=>{if(disposed||selecting)return;if(opts.canSelect&&!opts.canSelect())return;selecting=true;cleanup();if(typeof playSfx==='function')playSfx('cardSelect');await opts.onReroll();};}
  function keys(e){if(e.key==='Escape'&&opts.allowCancel!==false&&!selecting){e.preventDefault();cleanup();}if(e.key==='Tab'){const focusable=[...root.querySelectorAll('button:not(:disabled)')];if(!focusable.length)return;e.preventDefault();const at=focusable.indexOf(document.activeElement);focusable[(at+(e.shiftKey?-1:1)+focusable.length)%focusable.length].focus();}}
  document.addEventListener('keydown',keys,true);root.querySelector('.sc-royal-cancel')?.addEventListener('click',()=>{if(!selecting)cleanup();});
  const watch=setInterval(()=>{if(opts.isCurrent&&!opts.isCurrent()){cleanup();return;}if(!selecting)status.textContent=opts.canSelect&&!opts.canSelect()?'Waiting for your turn…':'';},250);

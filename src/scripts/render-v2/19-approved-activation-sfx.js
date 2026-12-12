@@ -3,6 +3,7 @@
   // Cue times follow the reviewed two-second visual beats. Each character gets
   // a distinct attack, material texture and finishing accent.
   const cues={
+    '123':[['lunar-chime',.10,.85,523.25],['lunar-chime',.55,.8,783.99],['lunar-chime',.95,.9,1046.5],['lunar-chime',1.42,.7,659.25]],
     'military-blockade':[['chain-link',0,.16,930],['chain-link',.065,.18,710],['chain-link',.14,.17,1080],['chain-link',.23,.22,620],['chain-link',.34,.28,410]],
     'military-blockade-release':[['chain-link',0,.20,1150],['chain-link',.09,.19,820],['chain-link',.19,.22,570],['chain-link',.32,.25,350],['chain-link',.48,.26,230]],
     // Knight's Gambit: trace .16–.74s; eased leap .62–1.40s; landing at 1.40s.
@@ -539,7 +540,8 @@ if(String(id)==='bh17'){const gain=ac.createGain();gain.gain.value=Math.min(1,vo
         tone('triangle',196,196,at,.66,.15);continue;
       }
       if(theme){materialVoice(theme,at,dur,f,.8,kind);continue;}
-      if(kind==='hit'){tone('sine',f*2.4,f*.6,at,dur,.8);noise(at,Math.min(.14,dur),900,.3,'lowpass');}
+      if(kind==='lunar-chime'){tone('sine',f,f,at,dur,.3);tone('sine',f*2.002,f*2,at+.015,dur*.7,.075);tone('sine',f*.5,f*.5,at,dur,.045);}
+      else if(kind==='hit'){tone('sine',f*2.4,f*.6,at,dur,.8);noise(at,Math.min(.14,dur),900,.3,'lowpass');}
       else if(kind==='crack'){noise(at,dur,f,.9);tone('triangle',210,65,at,dur,.36);}
       else if(kind==='metal'){[1,2.76,4.08].forEach((n,j)=>tone('sine',f*n,f*n*.985,at,dur,.43/(j+1)));noise(at,.06,3100,.2);}
       else if(kind==='chord'){[1,1.25,1.5,2].forEach((n,j)=>tone(j?'sine':'triangle',f*n,f*n,at+j*.022,dur-j*.022,.27/(1+j*.3)));}

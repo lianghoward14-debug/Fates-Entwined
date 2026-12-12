@@ -66,3 +66,14 @@ html body #modal .modal.freeplay-mode-modal .freeplay-mode-selection .freeplay-m
 html body #modal .modal.freeplay-mode-modal .freeplay-mode-selection .freeplay-mode-actions .freeplay-mode-cta{grid-row:auto!important;margin:0!important;width:100%!important;padding:8px 4px!important;min-width:0!important;font-size:11px!important}
 
 html body #modal .modal.freeplay-mode-modal .freeplay-mode-selection .freeplay-mode-copy>em{font:400 14px/1.5 Georgia,serif!important;font-style:normal!important;min-height:0!important;color:#c0c6c9!important}
+
+html body #modal .modal.freeplay-mode-modal .freeplay-mode-selection .freeplay-mode-card{grid-template-rows:190px auto 54px!important}html body #modal .modal.freeplay-mode-modal .freeplay-mode-selection .freeplay-mode-copy{height:auto!important;max-height:none!important;overflow:visible!important}html body #modal .modal.freeplay-mode-modal .freeplay-mode-selection .freeplay-mode-copy>em{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important;-webkit-line-clamp:unset!important}
+
+/* Free Play keeps the entire menu visible, including its footer. */
+html:has(#modal.on .freeplay-mode-selection),body:has(#modal.on .freeplay-mode-selection){overflow:hidden!important;overscroll-behavior:none!important}
+html body #modal.on:has(.freeplay-mode-selection){overflow:hidden!important;overscroll-behavior:none!important;padding:0!important}
+html body #modal.on .modal.freeplay-mode-modal:has(.freeplay-mode-selection){position:fixed!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;width:1100px!important;min-width:1100px!important;max-width:none!important;height:auto!important;max-height:none!important;margin:0!important;overflow:hidden!important;transform:translate(-50%,-50%) scale(var(--freeplay-fit,1))!important;transform-origin:center!important;transition:none!important}
+html body #modal.on .modal.freeplay-mode-modal:has(.freeplay-mode-selection) #modal-body{height:auto!important;max-height:none!important;overflow:visible!important;flex:none!important}
+html body #modal.on .modal.freeplay-mode-modal .freeplay-mode-selection .freeplay-mode-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;overflow:visible!important}
+html body #modal.on .modal.freeplay-mode-modal .freeplay-mode-selection .freeplay-settings-open{grid-template-columns:138px minmax(360px,520px) 138px!important}
+html body #modal.on .modal.freeplay-mode-modal .freeplay-mode-selection .freeplay-settings-open-copy>em{grid-template-columns:repeat(2,minmax(0,1fr))!important}

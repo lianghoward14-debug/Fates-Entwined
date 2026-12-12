@@ -62,6 +62,9 @@ function assertZoeFieldDepartureAllowed(state,entry){
 }
 
 export function emitRuleEvent(ctx, event){
+  if(ctx.state.fourPlayer && ['CARD_DRAWN','CARD_TRANSFERRED'].includes(event.type) && Number.isInteger(event.playerIndex)){
+    event.seatId ??= ctx.state.fourPlayer.boundSeats[event.playerIndex];
+  }
   ctx.ruleEvents.push(event);
   ctx.events.push(event);
   recordMoralePressureRuleEvent(ctx, event);
@@ -372,9 +375,6 @@ function setCard(ctx, operation){
   }
   if(squareStatuses(ctx.state, operation.destination, 'PERMANENTLY_BLOCKED').length){
     throw operationError('SQUARE_BLOCKED', 'the destination square is permanently blocked');
-  }
-  if(ctx.state.gameSettings?.pressureCardReworks !== true && String(player.hand[handIndex].id || '') === '65' && Number(r) !== 1){
-    throw operationError('ILLEGAL_PLACEMENT', '1st West Caribbea Marines must be set in a contested row');
   }
   const destinationOwner = rowOwner(ctx.state, z, r);
   if(operation.allowOpponentSide !== true
@@ -764,7 +764,9 @@ function discardCard(ctx, operation){
   // or a replacement that sends the card somewhere other than the discard pile.
   if(revealedOnDiscard) card.faceDown = false;
   card.controller = owner;
-  ctx.state.players[owner].discard.push(card);
+  const discardSeat=ctx.state.fourPlayer?.seats?.[card.seatId];
+  const discardPlayer=discardSeat&&discardSeat.side===owner&&ctx.state.fourPlayer.boundSeats[owner]!==card.seatId?discardSeat.player:ctx.state.players[owner];
+  (discardPlayer.discard||=[]).push(card);
   emit(ctx, {
     type:RULE_EVENT_TYPES.CARD_DISCARDED,
     cardIid:card.iid,
@@ -1943,6 +1945,7 @@ function createTokens(ctx, operation){
       flavor:'"Never bring an exotic fish fan to the docks of Havano."', statuses:[], counters:{fishCounter:true}
     });
     ctx.state.players[playerIndex].hand.push(card);
+    applySpecialHandArrival(ctx, playerIndex, card);
     createdIids.push(card.iid);
   }
   ctx.events.push({type:'TOKENS_CREATED', privateTo:[playerIndex], playerIndex, createdIids, sourceIid:operation.sourceIid || null});

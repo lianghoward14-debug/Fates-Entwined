@@ -77,6 +77,9 @@ const core=fs.readFileSync(new URL('../../src/scripts/05-gameplay-core.js',impor
 function fn(name){const start=core.indexOf('function '+name+'(');assert(start>=0);return core.slice(start,core.indexOf('\n}',start)+2);}
 const kvetka={id:'19',iid:'legacy-kvetka',owner:0,type:'Coordinator',fate:5,currentFate:40,faceDown:true};
 const context={G:{board:[[[kvetka]]]},window:{},cardActsAsPassive:(c,id)=>c.id===id,
+  cardHasEffectType:(c,type)=>c.type===type,
+  cardHasCurrentEffectType:(c,type)=>c.type===type,
+  getWhisperAuraPotencyBoost:()=>0,
   isSupporterEffectSuppressed:()=>false,isCoordinatorSuppressedAt:()=>false,
   getSuperiorMarksMultiplier:()=>1,capEffectiveFateForLandscape:x=>x,capEffectiveFateForPermanentDebuff:(c,x)=>x,
   getAdjacentCards:()=>[],forEachBoardCard:fn=>fn(kvetka,0,0,0)};

@@ -15,10 +15,10 @@
     const entries=fourPlayer?
       [['crownRandom',"Headmaster’s Challenge Randomized",'Each player receives a randomized deck.',true],['crown',"Headmaster’s Challenge",'Choose your deck, then take a seat in the lobby.',false]]:
       [['random','Randomized','Play with a randomized deck.',true],['deck','Choose Your Deck','Select one of your saved decks.',false]];
-    showModal(title,'<div class="freeplay-path-grid">'+entries.map(([icon,label,description,random])=>
+    showModal(title,fourPlayer?window.headmasterCompanyOfficeHtml():'<div class="freeplay-path-grid">'+entries.map(([icon,label,description,random])=>
       '<button class="freeplay-path-card" type="button" data-random="'+random+'"><i class="freeplay-path-frame" aria-hidden="true"></i><div class="freeplay-path-medallion"><svg viewBox="0 0 64 64" aria-hidden="true">'+icons[icon]+'</svg></div><strong>'+label+'</strong><span>'+description+'</span><i class="freeplay-path-ornament" aria-hidden="true"></i></button>').join('')+'</div>',
-      [{label:'Back',action:()=>openFreePlayMenu({force:true})}]);
-    document.querySelectorAll('.freeplay-path-card').forEach(button=>button.onclick=()=>{
+      [{label:'Back',action:()=>openFreePlayMenu({force:true})}],{immediate:true,onOpen:bindDeckChoices});
+    function bindDeckChoices(){document.querySelectorAll('.freeplay-path-card,.company-deck-option').forEach(button=>button.onclick=()=>{
       cue();const randomized=button.dataset.random==='true';
       const proceed=selection=>{
         G._freePlayRandomized=randomized;G.p1Deck=[...selection.deckIds];closeModal();
@@ -38,6 +38,6 @@
       renderUnifiedChooseDeckModal(0,{freeMode:true,title:'Choose Your Deck',modeLabel:fourPlayer?"HEADMASTER’S CHALLENGE":'NORMAL MATCH',allowOrder:false,
         onPlay(key,preset,presentation){cue();proceed({selectedDeckKey:key,selectedDeckName:preset.name||'Deck',deckIds:[...presentation.ids]});}
       });
-    });
+    });}
   };
 })();

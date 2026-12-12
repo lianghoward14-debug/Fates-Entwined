@@ -30,7 +30,7 @@
       ['During the Age of Ash, over four hundred years ago, I guided the people of Colombo across the seas to Panacea -','Those who wanted a better life, those who wanted a new opportunity, became the founders of Pacifica.'],
       ['Every day, every hour, every minute I make a difficult decision.','It is a choice engraved with the blood of thousands, and yet I must remain steadfast.','The Great Calamity... it must never happen again.']
     ]},
-    rivera:{name:'Rivera',portrait:'pfp/pfp51.png',portraitsById:{'104':'pfp/card-104-portrait.png'},file:'Rivera',ids:new Set(['51','104']),clips:[
+    rivera:{name:'Rivera',portrait:'pfp/pfp51.png',file:'Rivera',ids:new Set(['51']),clips:[
       ['I am a simple man in a complex world.','But I will everything in my power to make any difference I can.','Jorge Alvarez, I will follow you.'],
       ['When my wife died years ago, I thought I would not have the strength to go on.','But thanks to my daughter, I have found that strength.'],
       ['It pains me to leave my daughter behind.','But it is so that no one else in the world will ever have to experience this same dilemna ever again.'],
@@ -100,7 +100,7 @@
       ['Pechanga...Pechanga has fallen. My old home... the parks I used to go to...','the walks I used to take with Daisy... all of it... it is completely overrun now...', 'Those zombies!... we will take it back one day...'],
       ['Brawler Company! Hold up your shields, fasten your weapons.','The students of Great Oak, our home, our comrades, are surrounded on all sides by miles of zombie hordes!','We must liberate them! We must break the siege!','Prepare to charge, show no mercy, and break their lines!']
     ]},
-    jimmy:{name:'Jimmy',portrait:'pfp/pfp41.png',portraitsById:{'bh18':'pfp/pfp118.png'},file:'Jimmy',ids:new Set(['41','bh18']),clips:[
+    jimmy:{name:'Jimmy',portrait:'pfp/pfp41.png',file:'Jimmy',ids:new Set(['41']),clips:[
       ['Within the depths of my unloving heart, burns a blazing fire -','The fire of incel rage!'],
       ['The establishment is out to get me - They keep sending me government agents to try to turn me,','because they know just how dangerous I can be, but I know the truth!',"All of them are foids! All of them pretend to care about me, but it's all a psyop!"],
       ['These foids would never understand the frighteningly complex inner world that I harbor.','Do they know about HOI4 space marines? NO.','Do they know how to find a sword shrine in Terraria? NO.','They are clueless people, and all they care about is hypergamy!'],
@@ -205,11 +205,11 @@
       ["Don't tell Mr. Janowicz, but I secretly love the European Union.", "I don't like what he's doing with the country, but how can I complain?", 'I get paid more money than the entire economy of Malawi.']
     ]},
     felicytaUniversity:{name:'Felicyta Janowicz (University)',portrait:'pfp/pfp111.png',file:'FelicytaUni',ids:new Set(['bh11']),clips:[
-      ['While a technocracy prioritizes empirical efficiency and expert-led policy, critics argue it suffers from a severe democratic deficit by insulating decision-makers from voter accountability.'],
+      ['While a technocracy prioritizes empirical efficiency and expert-led policy,', 'critics argue it suffers from a severe democratic deficit by insulating decision-makers from voter accountability.'],
       ['High levels of affective polarization mean voters increasingly view members of the opposing party not just as ideological rivals, but as existential threats to the nation.'],
-      ['Under conditions of international anarchy, states remain preoccupied with relative gains, creating an acute security dilemma whenever one actor modernizes its defensive capabilities.'],
-      ['Sustained natural resource rents frequently induce a rentier state dynamic, insulating the ruling elite from taxation-driven accountability mechanisms and entrenching competitive authoritarianism.'],
-      ['While rational choice institutionalism models actors as utility maximizers operating within fixed rules, historical institutionalism emphasizes how timing and sequencing shape preferences over time...']
+      ['Under conditions of international anarchy, states remain preoccupied with relative gains,', 'creating an acute security dilemma whenever one actor modernizes its defensive capabilities.'],
+      ['Sustained natural resource rents frequently induce a rentier state dynamic,', 'insulating the ruling elite from taxation-driven accountability mechanisms and entrenching competitive authoritarianism.'],
+      ['While rational choice institutionalism models actors as utility maximizers operating within fixed rules,', 'historical institutionalism emphasizes how timing and sequencing shape preferences over time...']
     ]},
     louis:{name:'Louis LeJeune',portrait:'pfp/pfp112.png',file:'Louis',ids:new Set(['bh12']),clips:[
       ['I never asked to become king of Flanders. I never asked to bear the weight of this entire country.', 'Circumstance thrust me into this position, and now people are surprised that I, a twenty-year-old king, struggle with ruling the country?'],
@@ -281,10 +281,21 @@
       ['Jeremiah was keen to have eyes in all corners of the world, even in this barren pocket of land.', 'And if someone needs to go into hiding, Jeremiah knows whom to telegraph!'],
       ["Ten years ago, my ex-wife threatened divorce if I didn't leave the Taklamakan for a job opportunity in Shanghai.", "From my perspective, I wasn't willing to give up my marriage for some childhood sweetheart!"]
     ]},
+    jimmyCynthia:{name:"Jimmy (Post-Cynthia Hug)",portrait:"pfp/pfp118.png",file:"JimmyCyn",ids:new Set(["bh18"]),clips:[["Cynthia was always just a high school friend. And high school friends naturally drift apart after many years.", "This is the cope that I must take to my grave."], ["When her arms made contact with my body, I felt my breast fill with a primordial warmth seldom felt by the modern man.", "A rush of pure oxytocin reached the crown of my head, and for a fleeting moment I felt my kingdom of inceldom crumble away."], ["She was perfect. Her stocky figure, her wide eyed mestizo features, the way her cheeks lifted when she smiled.", "But circumstance demands that this skinny white boy from Temecula must walk the path of an incel."], ["On a rainy summer day, while I was working at Stater Brothers, I saw her walk up to my checkout aisle.", "When we made eye contact, it felt like I was looking into the eyes of a stranger.", "Five years of living in Biden’s Post Fauci America had clearly weathered her once youthful soul.", "As she left, a cold chill came up on my spine, and that was the last time I ever saw her."], ["If one were to study The Great Incels of history, such as Isaac Newton, Elliot Rodger, and Asmongold,", "then one would realize the reality of my situation - Because the truth is,", "I loved the concept of Cynthia more than I loved her as a person."]]},
+    jorgeElViaje:{name:"Jorge Alvarez (El Hombre Piña)",portrait:"pfp/pfp126.png",file:"JorgeElViaje",ids:new Set(["101"]),clips:[["I’ve made up my mind.", "I will visit every single last village in Caribbea, trekking through sweltering valleys, rugged mountains, and dense rainforests.", "I will teach them what I know, I will give them food and medicine, I will speak to them and learn about their plights and sorrows."], ["I have been blinded by the comforts of Havano, living in my large house with its blue balcony by the sea.", "How could I possibly call myself a “successful farmer,”", "when the people of East Caribbea must put in so much more work just for a fraction of the output?"], ["I will give each village the seeds of my pineapples and teach them exactly how to grow it,", "so that they may enjoy them for the rest of their lives without worrying about its cost.", "I don't care about the loss of profits.", "I didn’t create this pineapple just to have it be hoarded by the elites of Havano."], ["I’m aware that they have been starting to see me as some kind of hero, like a celebrity.", "But I don’t want to become that kind of mythical figure.", "I just want to help them, to be who I am and hopefully bring some kind of happiness to their life.", "I'm just a simple man who grows pineapples for a living."], ["From the people I’ve met along my journey, I‘ve already learned so much.", "I see their lives, their struggles, their joys, and their hopes.", "I cannot help but feel that my true calling is not to be some merchant or businessman,", "but to help the people of these lands realize their dreams."]]},
+    anneAnarchist:{name:"Anne Stone (Anarchist)",portrait:"pfp/pfp127.png",file:"AnneAnarchist",ids:new Set(["102"]),clips:[["The Old World was plagued by centuries of inequality and oppression,", "and it took revolutions of entire nations over generations to change society for the better - we must not forget the lessons of the past,", "and we must strive to do all that we can do to bring down the Old Elite, by any means necessary!"], ["They say that actions speak louder than words.", "Perhaps that's why a strongly worded letter is thrown into the rubbish,", "while a burning dockyard gets your point across without a single word needed."], ["Wordplay is a delicate art, taking years of study to master its craft.", "But why spend years of your life for such ends, when pointing a flintlock at someone’s head is an even more convincing argument?"], ["Tolerance is a virtue, but I refuse to tolerate collaborators of the state,", "who perpetuate the cycle of oppression just because other people happen to be born to the wrong bloodline,", "in the wrong place."], ["When it comes to dealing with proponents of the Old Elite, my perspective on torture…liberalizes.", "As a matter of fact, now that I’m speaking to you, I’m not even sure I remember the conventions of regular conversation.", "Say, where you come from, is waterboarding a common way of greeting?"]]},
+    jorgeRevolutionary:{name:"Jorge Alvarez (Revolutionary)",portrait:"pfp/card-105-portrait.png",file:"JorgeRev",ids:new Set(["105"]),clips:[["Many have asked me why I would come all the way to East Caribbea, leaving the comforts of Havano,", "just to meet a bunch of “peasants” in the countryside.", "But as I stand amongst you all today, I don't see such “peasants” they speak of.", "I see dreamers and artists, warriors and leaders.", "What the people of Havano fail to see is the unbridled will within the hearts of every one last person standing before me today."], ["For hundreds of years the Old Elite have lied to you, convincing you that you need the government in Havano more than they need you.", "But without the people of East Caribbea, who would feed the thousands in Havano? Who would mine their stone?", "Who would build their ships, fish in their seas, and chop their trees?", "The truth is, they need you more than you need them. And they are scared that you will know the truth."], ["My dream is to see all of Caribbea share in the same prosperity that Havano enjoys today.", "There would be no such distinction as the “peasants” of West Caribbea and “elites” of Havano.", "Society would no longer look down upon farmers, fishermen, and miners as they do today,", "but rather see them in the same light as a magistrate, a governor, or artisan."], ["Six months ago, I had almost nothing left.", "Battered and bruised, I washed onto the shore of Caribbea and found myself stranded in a land I hardly knew.", "Now here I stand, surrounded by thousands from all over East Caribbea,", "declaring a revolution to change the course of the world forever - without everyone’s kindness and strength,", "I would not be here today."], ["No, this journey was never just my own.", "Onwards, people of East Caribbea, let us walk together to the shores of the Caribbea Sea and demonstrate our will to the Elites of Havano!", "As long as we march, as long as our yellow banners are raised and our spirits are high, the sun will never set before us."]]},
+    santiagoGeneral:{name:"Santiago Alvarez (General)",portrait:"pfp/pfp128.png",file:"SantiagoGen",ids:new Set(["103"]),clips:[["If you want progress made, then leave it to me.", "We will march to the shore and make sure that these revolutionaries understand that opposing the Old Elite means to pay with your life."], ["All victories come with sacrifice. The more you’re willing to lose, the more you could gain.", "My soldiers fully understand this fact, and trust me to make the right sacrifices."], ["The Revolutionaries hold onto this blind delusion, fed to them by Jorge Alvarez,", "that there is a path to overthrowing the Old Elite by peaceful means.", "How about we show them what it truly means to be at peace, by laying them to rest on the ground where they stand?"], ["I serve the Viejos. My cause is to the Old Elite. My duty is to serve Havano.", "I will not tolerate watching these revolutionaries tear down the culture, the city, and the people that I know and love."], ["When dealing with revolutionaries, it doesn’t matter how many of them you kill.", "Every dead revolutionary becomes a martyr, inspiring their friends and family to take arms in vengeance.", "What truly matters is extinguishing their beloved hope - at every opportunity,", "we must let them know the high price they pay for their opposition."]]},
+    riveraRevolutionary:{name:"Rivera (Revolutionary)",portrait:"pfp/card-104-portrait.png",file:"RiveraRev",ids:new Set(["104"]),clips:[["When this is all said and done, I hope to go back to my home and live out the rest of my life with my daughter, Sofia,", "in a new Caribbea free from the rule of the Old Elite"], ["The Elites in Havano sees East Caribbea as a brutish and uncivilized land, a place which exists only to supply Havano with basic resources.", "But the rolling hills and dense jungles of East Caribbea are my home, and we must make it clear that this homeland we share deserves more"], ["Countrymen,", "Countrymen, let us walk together to the shores of West Caribbea", "and demand to the Old Elite that we are treated with the same dignity as the people of Havano.", "Think about your families, your children and your spouses - we all deserve better."], ["Do you all remember the days in our youth when the Magistrates of Havano would knock on your doors,", "accompanied by a company of the regime’s riflemen?", "They claim to come in peace, to maintain the security of our lands,", "but even as young children we understood that their intentions were not so noble.", "They would take half of our entire harvest, leaving just enough for us to get by through the winter…"], ["Never forget the true intentions of the Elite in Havano.", "They built us roads, but only so that we could supply our crops to Havano.", "They built us schools, but only so that we would learn from their history.", "They built us clinics, but only so that we could go back to working the fields more quickly…"]]},
+    anneRevolutionary:{name:"Anne Stone (Revolutionary)",portrait:"pfp/card-107-portrait.svg",file:"AnneRev",ids:new Set(["107"]),clips:[["Of course I come from privilege.", "I did not realize the true nature of Caribbea until I was exposed to Old World texts I read in university.", "But to take your privilege and to use it to fight on the behalf of others - it is the least that can be done."], ["For a long time, I thought that violent revolution was the only hope we had of toppling the system.", "But violence only begets more violence,", "and a man like General Santiago may have only come to be how he is today because of my own flawed actions.", "I must do all that I can to right my wrongs."], ["The villages of East Caribbea consists of a sparse collection of a few dozen homes, populated by about only a hundred people per village.", "When conflict arises, they must work through their differences with dialogue, lest they risk permanently fragmenting the community.", "Jorge is right - if any revolution is to succeed, we must not force East Caribbea to become something it isn’t."], ["Violence is something brutes and bullies resort to when they cannot solve their problems by other means,", "when they cannot think through compromise or dialogue to arrive at a solution.", "This is precisely the language of the Old Elite. But in the past, I was no better."], ["The greatest political question of our time is asking not only what we can learn from the past,", "but also what cannot be assumed just because it happened in the past - this was this greatest fault of my past beliefs."]]},
+    joseGarcia:{name:"Jose Garcia",portrait:"pfp/card-106-portrait.png",file:"Jose",ids:new Set(["106"]),clips:[["The revolutionaries are conveniently ignoring the fact", "that it took countless generations of hard work from the people of the city", "to make Havano the splendid metropolis that it is today.", "They do not understand the magnitude of this undertaking."], ["The reality is that it is difficult for abstract political ideas to survive when you have to worry about next season’s harvest,", "your ailing children, and a crumbling abode."], ["The Garcia family prides themselves on the wealth and influence we hold over Havano and all of Caribbea - we are politicians,", "bankers, magistrates, lawyers, generals, and businessmen.", "Without us, the administration of the nation would fall apart."], ["I have lived a long life, and I have seen all manner of protests, movements, and attempts at revolution.", "The Elites of Havano are simply too resilient, too smart, and too resourceful for these simple peasants,", "and with enough time, we can weather any pathetic attempt at overthrowing us."], ["We control the army, we control the press, we control the administration,", "and we control the economy - from our high seats in Havano, we are untouchable.", "They can desire our fortunes all they want, but history has shown that they never gain the momentum needed to even threaten us."]]},
+    sofia:{name:"Sofia",portrait:"pfp/pfp133.png",file:"Sofia",ids:new Set(["108"]),clips:[["One day, I would love to see Havano.", "I want to eat grilled fish, swim in the Caribbea sea, and go light a Night lantern!"], ["I miss mother. I haven’t seen her for so many years now, ever since you said she left for Havano.", "When do you think she will come back, papa?"], ["I want to see a fat person one day. They are so round, cute, and huggable, they are like a giant pufferfish!"], ["Papa…do you think one day, we will ever move to Havano?", "Where we live right now, there is no one else to talk to…I want someone to talk to! Isn’t it a bit lonely?"], ["The house is so old and raggedy, and it's slumped over just like an old man! But I still like our house.", "It's like a cranky grandpa to me."]]},
+    donJulio:{name:"Don Julio",portrait:"pfp/pfp134.png",file:"DonJulio",ids:new Set(["109"]),clips:[["I am living proof of the Havano dream!", "I was born to but simple artisans in the East Quadrant, but managed to make my way up the ranks of society through my daring endeavors.", "Be bold, be confident, and be unrelenting! Of course, perhaps my irresistible charm was also a factor!"], ["Even I think the Old Elite is too entrenched in their ways.", "Many of these lineages are sitting on a dragon’s hoard of gold in their family vaults,", "but it’s all useless because they are too scared to spend it!", "Imagine the dominions they could rule, the power they could gain, the Colombo women they could buy,", "if only they’d be willing to take a risk!"], ["I am what they would call, the “New Elite.” I was not born to familial wealth,", "and I’m not some decrepit dinosaur who has had his political office passed down to him through generations.", "The Old Elite respect my wealth and the status I wield, but not my bloodline or lineage.", "In some ways, I don’t fully belong in any segment of society. But it matters not - soon all will bow to my name!"], ["I can respect the revolutionaries for laying down their lives for a cause they believe in.", "I have never seen such a beautiful display of pure human will.", "But nevertheless, they oppose my interests, and thus I match them with my own unrelenting will."], ["The Old Elite have deployed the Havano Infantry to Santa Rosa Beach as a show of force to intimidate Alvarez’s followers.", "How pathetic.", "To tell you the truth,", "I’m tempted to pay off General Santiago so that he would give orders to massacre every last one of them,", "so that their will is forever shattered!"]]},
+    sebastian:{name:"Sebastián",portrait:"pfp/pfp135.png",file:"Sebastian",ids:new Set(["110"]),clips:[["The dockyard is the beating heart of Havano!", "Supplies, people, and trade flood in here from all corners of the world, from Caribbea and Colombo,", "bringing not only wares but also news from abroad.", "If you want the latest scoop, don’t go to the papers, come to the docks instead!"], ["At the end of the day, I like to unwind by going to the North fishing pier, buying myself a sugar cane malt,", "and watching the sun set beneath the horizon.", "I see the last catch of the day trickle in, dockworkers unloading the last batch of crates,", "and the quiet conversations of fishmongers in their closed market stands.", "Stay long enough, and children come out from school and launch sea lanterns into the sea."], ["I love every part of working on the dockyards, down to the last detail - the slimy market stands,", "the creaking of ship hulls, the fish market arguments, the constant clatter and clanging of bells, the smell of sweat,", "fish, and sand in the air."], ["My father, my grandfather, and my great grandfather have all spent their entire lives on this very dockyard,", "and I have no intentions of leaving myself.", "Whether my son continues the craft is up to him, but for me, what more could I ask for in life?"], ["Rumors tell of a giant fish roaming the waters of Caribbea, as large as a sloop, and whose skin is as white as porcelain.", "It was supposedly last sighted thirty years ago, off the coast of Santa Maria, but it has not been seen since.", "Now I’m not someone that typically enjoys a civil war, but they say if anyone ever catches it,", "All hell would break loose between the chefs and the fishermen of Havano:", "one side demanding to cook it in a stew", "and the other wanting to display it as a carnival trophy."]]},
     markmenz:{name:'Mark Menz',portrait:'pfp/pfp66.png',file:'MarkMenz',extension:'m4a',ids:new Set(['66']),clips:[
       ['What it do Flight Crew? FTC, Flight Team stand up! Today we got the Golden State Warriors. And their opponents? A bunch of nobodies.'],
       ["I always feel like somebody's watching meeeee... and I have no privacy who-oa-oa"],
-      ["Speed please I need this. My mom is kind of homeless. I live with my dad. I want to help out Speed. I'm watching the stream. Why you tryin' not to laugh bro? That's disrespectful bro."],
+      ["Speed please, I need this. My mom is kind of homeless. I live with my dad.", "I want to help out Speed. I'm watching the stream.", "Why you tryin' not to laugh bro? That's disrespectful bro."],
       ["Lebron call ba-a-all out. That's why he's the ki-i-ing wearing nu-u-umber twenty-three."],
       ["I'm going to become the greatest animator of all time. Then everyone will have to respect me. Believe it."]
     ]},
@@ -376,6 +387,38 @@
     : character.file === 'Lina' && (index === 3 || index === 4) ? '?v=20261103-new-lina' + (index + 1)
     : character.file === 'YoungFelicyta' && index === 3 ? '?v=20261123-new-youth-line-4' : '');
   const clipLoudness = new Map();
+  const clipTiming = new Map();
+  function captionBoundaries(parts, duration, levels, levelSeconds){
+    if(parts.length < 2 || !Number.isFinite(duration) || duration <= 0) return [];
+    const weights = parts.map(part => {
+      const text = typeof part === 'string' ? part : String(part?.text || '');
+      return Math.max(1, (text.match(/\S+/g) || []).length + (text.match(/[.!?…;:]/g) || []).length * .65);
+    });
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    const voiced = [...levels].filter(value => value > .008).sort((a,b) => a-b);
+    const floor = voiced.length ? Math.max(.007, voiced[Math.floor(voiced.length * .55)] * .26) : .01;
+    const boundaries = [];
+    let elapsed = 0;
+    for(let index=0; index<parts.length-1; index++){
+      elapsed += weights[index];
+      const expected = duration * elapsed / total;
+      const left = Math.max(boundaries.at(-1) + .28 || .28, expected - Math.min(1.6,duration*.09));
+      const right = Math.min(duration - (parts.length-index-1)*.28, expected + Math.min(1.6,duration*.09));
+      let chosen = expected, best = Infinity;
+      if(right > left && levels.length){
+        for(let sample=Math.ceil(left/levelSeconds); sample<=Math.floor(right/levelSeconds); sample++){
+          const time = sample * levelSeconds;
+          const neighborhood = levels.slice(Math.max(0,sample-2),Math.min(levels.length,sample+3));
+          const energy = neighborhood.reduce((sum,value)=>sum+value,0)/Math.max(1,neighborhood.length);
+          const distance = Math.abs(time-expected)/Math.max(.5,right-left);
+          const score = energy / floor + distance * .65;
+          if(score < best){best=score;chosen=time;}
+        }
+      }
+      boundaries.push(Math.max(left,Math.min(right,chosen)));
+    }
+    return boundaries;
+  }
   let boleslawLoudness = null;
   async function measureChatterLoudness(url){
     if(!clipLoudness.has(url)) clipLoudness.set(url,(async function(){
@@ -384,17 +427,19 @@
       if(!response.ok) throw new Error('Chatter audio unavailable');
       const decoded=await ctx.decodeAudioData(await response.arrayBuffer());
       const samples=decoded.getChannelData(0), step=32;
-      const block=Math.max(1,Math.floor(decoded.sampleRate*.12/step));
-      const levels=[];
+      const block=Math.max(1,Math.floor(decoded.sampleRate*.08/step));
+      const levels=[], voiced=[];
       for(let start=0;start<samples.length;start+=block*step){
         let sum=0,count=0;
         for(let j=start;j<Math.min(samples.length,start+block*step);j+=step){sum+=samples[j]*samples[j];count++;}
         const rms=Math.sqrt(sum/Math.max(1,count));
-        if(rms>.008) levels.push(rms);
+        levels.push(rms);
+        if(rms>.008) voiced.push(rms);
       }
-      if(!levels.length) return 0;
-      levels.sort((a,b)=>a-b);
-      return levels[Math.floor(levels.length*.65)];
+      clipTiming.set(url,{duration:decoded.duration,levels,levelSeconds:block*step/decoded.sampleRate});
+      if(!voiced.length) return 0;
+      voiced.sort((a,b)=>a-b);
+      return voiced[Math.floor(voiced.length*.65)];
     })().catch(()=>0));
     return clipLoudness.get(url);
   }
@@ -429,6 +474,7 @@
       const old = current;
       current = null;
       old.audio.pause();
+      if(old.captionTimer) clearInterval(old.captionTimer);
       old.cleanupAudio?.();
       old.audio.removeAttribute('src');
       old.audio.load();
@@ -544,8 +590,10 @@
       run.cleanupAudio=()=>{source.disconnect();gain.disconnect();limiter.disconnect();};
       Promise.all([measureChatterLoudness(clipUrl(character,choice.index)),boleslawReferenceLoudness()])
         .then(([level,reference])=>{
-          if(current!==run || !level || !reference) return;
-          gain.gain.setTargetAtTime(Math.max(.4,Math.min(2.8,reference/level)),ctx.currentTime,.08);
+          if(current!==run) return;
+          const analysis=clipTiming.get(clipUrl(character,choice.index));
+          if(analysis) run.boundaries=captionBoundaries(character.clips[choice.index],analysis.duration,analysis.levels,analysis.levelSeconds);
+          if(level && reference) gain.gain.setTargetAtTime(Math.max(.4,Math.min(2.8,reference/level)),ctx.currentTime,.08);
         }).catch(()=>{});
     }catch(e){window.applyCardVoiceGain?.(audio,[...character.ids][0]);}
     function fail(error){
@@ -559,18 +607,31 @@
       run.started = true; hideAt = 0;
       panel.style.opacity = '0'; panel.hidden = false;
       updateCaption(character.clips[choice.index][0]);
+      run.captionIndex = 0;
+      run.captionTimer = setInterval(updateCaptionAtPlaybackTime, 75);
       positionPanel();
       void panel.offsetWidth; // Commit the transparent frame before transitioning in.
       panel.style.opacity = '1';
     }, {once:true});
-    audio.addEventListener('timeupdate', function(){
+    function updateCaptionAtPlaybackTime(){
       if(current !== run || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
       const parts = character.clips[choice.index];
-      const total = parts.reduce((n, part) => n + captionText(part).length, 0);
-      const position = audio.currentTime / audio.duration * total;
-      let length = 0;
-      updateCaption(parts.find(part => (length += captionText(part).length) > position) || parts[parts.length - 1]);
-    });
+      let index = 0;
+      if(run.boundaries){
+        while(index < run.boundaries.length && audio.currentTime >= run.boundaries[index]) index++;
+      }else{
+        const total = parts.reduce((n, part) => n + captionText(part).length, 0);
+        const position = audio.currentTime / audio.duration * total;
+        let length = 0;
+        index = parts.findIndex(part => (length += captionText(part).length) > position);
+        if(index < 0) index = parts.length - 1;
+      }
+      if(index !== run.captionIndex){
+        run.captionIndex = index;
+        updateCaption(parts[index]);
+      }
+    }
+    audio.addEventListener('timeupdate', updateCaptionAtPlaybackTime);
     audio.addEventListener('ended', function(){
       if(current !== run) return;
       used.add(choice.key);

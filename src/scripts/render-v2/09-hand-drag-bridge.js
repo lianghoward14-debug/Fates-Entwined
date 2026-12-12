@@ -323,7 +323,7 @@
             if(typeof canUseAsConsolidationTribute === 'function' && !canUseAsConsolidationTribute(cell, cp, z, r, c)) return;
             const eligibleTribute = usesCharacterTributes
               ? (typeof isCardCharacterForRules === 'function' ? isCardCharacterForRules(cell, cp) : cell.type !== 'Supporter')
-              : cell.type === 'Supporter' || irvineCharacterTribute(cell, z, cp) || satherGateInitiatorTribute(cell);
+              : (typeof isFishCounter==='function'&&isFishCounter(cell)) || cell.type === 'Supporter' || irvineCharacterTribute(cell, z, cp) || satherGateInitiatorTribute(cell);
             if(eligibleTribute){
               if(usesCharacterTributes || cell.type !== 'Supporter'){ total += 1; return; }
               let value = 1;
@@ -727,7 +727,7 @@
       && cardUsesCharacterConsolidationTributes(card);
     const eligibleTribute = usesCharacterTributes
       ? (typeof isCardCharacterForRules === 'function' ? isCardCharacterForRules(boardCard, G.currentPlayer) : boardCard.type !== 'Supporter')
-      : boardCard.type === 'Supporter' || irvineCharacterTribute(boardCard, Number(hit.z), G.currentPlayer) || satherGateInitiatorTribute(boardCard);
+      : (typeof isFishCounter==='function'&&isFishCounter(boardCard)) || boardCard.type === 'Supporter' || irvineCharacterTribute(boardCard, Number(hit.z), G.currentPlayer) || satherGateInitiatorTribute(boardCard);
     return eligibleTribute ? 'valid' : 'invalid';
   }
 

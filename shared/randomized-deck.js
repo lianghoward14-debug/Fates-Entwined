@@ -35,8 +35,8 @@ function buildRandomizedDeck(cards,categories,rng=Math.random){
   }
   if(!reserve(searchIds,searchTarget,true) || !reserve(drawIds,drawTarget))return null;
   const permitted=card=>!drawIds.includes(card.id) && (!searchIds.includes(card.id) || copies.has(card.id));
-  for(const role of ['empower','power']){
-    const ids=categories.find(group=>group.id===role)?.cardIds || [];
+  for(const roles of [['empower','bolster','auras','synergy'],['power','growth']]){
+    const ids=[...new Set(categories.filter(group=>roles.includes(group.id)).flatMap(group=>group.cardIds))];
     if(!reserve(ids.filter(id=>!drawIds.includes(id) && (!searchIds.includes(id) || copies.has(id))),2))return null;
   }
   if(!deck.some(card=>deploymentIds.includes(card.id)) && !reserve(['09','28','74','122'],1))return null;

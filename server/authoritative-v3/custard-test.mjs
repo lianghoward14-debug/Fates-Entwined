@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {canTarget} from '../../shared/engine/modifiers.mjs';
 import {createInitialState,reduceCommand} from '../../shared/engine/index.mjs';
 import {command} from './test-helpers.mjs';
 let state=createInitialState({matchId:'custard-test',seed:'cat',handSize:99,cardDefinitions:[
@@ -12,6 +13,9 @@ let result=reduceCommand(state,command(state,'p0',1,'ACTIVATE_EFFECT',{sourceIid
 assert.equal(result.ok,true,JSON.stringify(result));state=result.state;
 assert.equal(state.pendingPrompt,null,'Custard cannot be negated by Lydia');
 assert(state.statuses.some(s=>s.type==='PAMPERED_KITTY'));
+const protectedCard=state.players[0].hand[0];
+assert.equal(canTarget(state,lydia,protectedCard,{sourceController:1}).ok,false);
+assert.equal(canTarget(state,cat,protectedCard,{sourceController:0}).ok,true);
 assert.equal(state.board[0][2][0].counters.effectUses,1);
 const duplicate=reduceCommand(state,command(state,'p0',99,'ACTIVATE_EFFECT',{sourceIid:cat.iid,userActivated:true}),{playerId:'p0'});
 assert.equal(duplicate.ok,false,'active protection cannot spend another use');

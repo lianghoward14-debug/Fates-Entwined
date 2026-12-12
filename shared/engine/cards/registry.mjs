@@ -1,5 +1,11 @@
 import {TEMPORARILY_RETIRED_CARD_IDS as retiredCardIds} from '../../card-availability.mjs';
 const REGISTRY = Object.freeze({
+  '129':{timings:['WHEN_SET'],havanoTargeting:'OPPONENT',operations:['CREATE_MATCH_STATUS'],prompts:[],program:[{kind:'YACHIMATA_STATUS',statusType:'POISON_POISON_FRUIT'}]},
+  '131':{timings:['WHEN_SET'],operations:['MODIFY_FATE'],prompts:[],program:[{kind:'SANDOMAN_CHARGE'}]},
+  '132':{timings:['WHEN_SET'],operations:['REMOVE_STATUS','MODIFY_MORALE'],prompts:['MODAL_CHOICE'],program:[{kind:'CHOOSE_OPTION',statusChoices:true,local:'clearedStatus',title:'Magic Steak',prompt:'Choose an active status effect to clear.'},{kind:'TANAKA_CLEAR'}]},
+  '133':{timings:['PASSIVE'],operations:[],prompts:[],program:[]},
+  '135':{timings:['WHEN_SET'],operations:['CREATE_MATCH_STATUS'],prompts:[],program:[{kind:'YACHIMATA_STATUS',statusType:'DOCILE_TEMPERAMENT'}]},
+  '139':{timings:['WHEN_SET'],operations:['CREATE_MATCH_STATUS'],prompts:[],program:[{kind:'YACHIMATA_STATUS',statusType:'TO_DECEIVE'}]},
   '128':{timings:['ACTIVATE'],manualOnly:true,maxUses:2,operations:['CREATE_MATCH_STATUS'],prompts:[],program:[
     {kind:'OPERATION',operation:{type:'CREATE_MATCH_STATUS',status:{type:'PAMPERED_KITTY',playerIndex:'$controller',sourceIid:'$sourceIid',remainingOwnerTurns:1,reason:'PAMPERED_KITTY'}}}
   ]},
@@ -755,7 +761,7 @@ const REGISTRY = Object.freeze({
           statusType:'SUPPORTER_EFFECTS_BLOCKED',
           playerIndex:'$opponent',
           targetTurns:1,
-          startsNextTargetTurn:true
+          startsNextTargetTurn:false
         }
       }
     ]
@@ -771,7 +777,7 @@ const REGISTRY = Object.freeze({
     prompts:['REACTION'],
     manualOnly:true,
     maxUses:2,
-    program:[{kind:'OPERATION',operation:{type:'CREATE_TIMED_PLAYER_STATUS',statusType:'MORALE_DAMAGE_INFLICTED_ZERO',playerIndex:'$opponent',targetTurns:1,startsNextTargetTurn:true}}]
+    program:[{kind:'OPERATION',operation:{type:'CREATE_TIMED_PLAYER_STATUS',statusType:'MORALE_DAMAGE_INFLICTED_ZERO',playerIndex:'$opponent',targetTurns:1,startsNextTargetTurn:false}}]
   },
   '22':{
     timings:['ACTIVATE'],
@@ -1173,10 +1179,12 @@ const REGISTRY = Object.freeze({
     prompts:[]
   },
   '65':{copyableFieldPassive:true,
-    timings:['WHEN_SET'],
-    operations:['SET_FATE'],
-    prompts:[],
-    program:[{kind:'OPERATION', operation:{type:'SET_FATE', targetIid:'$sourceIid', value:4}}]
+    timings:['PASSIVE','TURN_BOUNDARY'],
+    operations:['MODIFY_MORALE'],
+    prompts:['REACTION'],
+    havanoPassiveEntry:true,
+    triggerSubscriptions:['TURN_STARTED'],
+    program:[]
   },
   '66':{
     timings:['WHEN_SET'],
@@ -1942,7 +1950,7 @@ const REGISTRY = Object.freeze({
 });
 
 const PRESSURE_REWORK_REGISTRY = Object.freeze({
-  '20':{timings:['ACTIVATE'],operations:['CREATE_TIMED_PLAYER_STATUS'],prompts:['REACTION'],manualOnly:true,maxUses:2,program:[{kind:'OPERATION',operation:{type:'CREATE_TIMED_PLAYER_STATUS',statusType:'MORALE_DAMAGE_INFLICTED_ZERO',playerIndex:'$opponent',targetTurns:1,startsNextTargetTurn:true}}]},
+  '20':{timings:['ACTIVATE'],operations:['CREATE_TIMED_PLAYER_STATUS'],prompts:['REACTION'],manualOnly:true,maxUses:2,program:[{kind:'OPERATION',operation:{type:'CREATE_TIMED_PLAYER_STATUS',statusType:'MORALE_DAMAGE_INFLICTED_ZERO',playerIndex:'$opponent',targetTurns:1,startsNextTargetTurn:false}}]},
   '25':{copyableFieldPassive:true,timings:['PASSIVE'],operations:[],prompts:[],program:[]},
   '33':{timings:['WHEN_SET'],operations:['MODIFY_MORALE'],prompts:[],program:[{kind:'OPERATION',operation:{type:'MODIFY_MORALE',playerIndex:'$controller',sourceIid:'$sourceIid',amount:16}}]},
   '34':{timings:['WHEN_SET','PASSIVE'],operations:['SET_CARD_COUNTER'],prompts:['MODAL_CHOICE','REACTION'],havanoTargeting:'OPPONENT',program:[

@@ -323,11 +323,12 @@
   }
 
   function createLegacyMoralePressureState(startingPlayer){
+    const headmasterMorale=typeof G!=='undefined' && G._fourPlayerState?.seats?.slice(0,3).filter(s=>s.controller!=='empty').length===2?300:400;
     return {
       version:1,
-      maxMorale:(window.FATE_FOUR_PLAYER_MODE === true || /^\/fourplayer\/?$/.test(location.pathname)) ? 400 : 200,
-      morale:(window.FATE_FOUR_PLAYER_MODE === true || /^\/fourplayer\/?$/.test(location.pathname)) ? [200,400] : [200,200],
-      maxMoraleByPlayer:(window.FATE_FOUR_PLAYER_MODE === true || /^\/fourplayer\/?$/.test(location.pathname)) ? [200,400] : null,
+      maxMorale:(window.FATE_FOUR_PLAYER_MODE === true || /^\/fourplayer\/?$/.test(location.pathname)) ? headmasterMorale : 200,
+      morale:(window.FATE_FOUR_PLAYER_MODE === true || /^\/fourplayer\/?$/.test(location.pathname)) ? [200,headmasterMorale] : [200,200],
+      maxMoraleByPlayer:(window.FATE_FOUR_PLAYER_MODE === true || /^\/fourplayer\/?$/.test(location.pathname)) ? [200,headmasterMorale] : null,
       shields:[0,0],
       seals:[0,0],
       pressure:[0,0],
@@ -357,18 +358,22 @@
     return legacyRulesEnabled() && legacyMoralePercent(player) <= Number(threshold);
   }
 
+  function armyOrdersConsolidationSeat(player){const state=legacyGameState();return state?._fourPlayer?(state._armyOrdersPayerSeat??(Number(player)===1?3:window.getFourPlayerActingSeat?.())):null;}
   function legacyMoraleConsolidationAllowed(player){
     const state = legacyGameState();
     const system = state?._moralePressure;
     if(!system || !legacyMoralePenaltyActive(player, 80)) return true;
     if(!Array.isArray(system.consolidationsThisTurn)) system.consolidationsThisTurn = [0,0];
-    return Math.max(0, Number(system.consolidationsThisTurn[Number(player)] || 0)) < 2;
+    const personal=armyOrdersConsolidationSeat(player);
+    return Math.max(0,Number(personal!=null?system.seatConsolidationsThisTurn?.[personal]||0:system.consolidationsThisTurn[Number(player)]||0))<2;
   }
 
   function recordLegacyMoraleConsolidation(player){
     const system = legacyGameState()?._moralePressure;
     if(!system) return 0;
     if(!Array.isArray(system.consolidationsThisTurn)) system.consolidationsThisTurn = [0,0];
+    const personal=armyOrdersConsolidationSeat(player);
+    if(personal!=null){system.seatConsolidationsThisTurn||=[0,0,0,0];return ++system.seatConsolidationsThisTurn[personal];}
     const seat = Number(player);
     system.consolidationsThisTurn[seat] = Math.max(0, Number(system.consolidationsThisTurn[seat] || 0)) + 1;
     return system.consolidationsThisTurn[seat];
@@ -379,6 +384,7 @@
     if(!system) return;
     if(!Array.isArray(system.consolidationsThisTurn)) system.consolidationsThisTurn = [0,0];
     system.consolidationsThisTurn[Number(player)] = 0;
+    if(legacyGameState()?._fourPlayer){system.seatConsolidationsThisTurn||=[0,0,0,0];for(const id of Number(player)===1?[3]:[0,1,2])system.seatConsolidationsThisTurn[id]=0;}
   }
 
   function shouldSkipLegacyMoraleDraw(player){
@@ -684,10 +690,7 @@
         const opponent=1-player;
         const before=Number(system.morale[opponent]||0);
         const block=state._southWindMoraleBlock;
-        const blocked=!!(block
-          && Number(block.targetPlayer)===player
-          && Number(block.activeFromTurn)<=Number(state.turn)
-          && Number(block.remainingTargetTurns)>0);
+        const blocked=isLegacyMoraleDamageBlocked(player,state);
         system.morale[opponent]=blocked?before:Math.max(0,before-10);
         if(system.morale[opponent]<before) events.push({type:'MORALE_DAMAGED',playerIndex:opponent,sourcePlayerIndex:player,amount:before-system.morale[opponent],before:before,after:system.morale[opponent],sourceIid:String(card.iid||'')});
       }
@@ -885,12 +888,12 @@
         if(system.pendingBladeDance)system.pendingBladeDance[owner]=0;
         if(doubleCount){const multiplier=Math.pow(2,doubleCount);damage[1-owner]*=multiplier;outgoing[owner]*=multiplier;outgoingSources[owner].forEach(function(source){source.amount*=multiplier;});doublers.forEach(function(entry){entry.card._doubleNextMoraleDamage=false;});}
         const block=state._southWindMoraleBlock;
-        if(block&&Number(block.targetPlayer)===owner&&Number(block.activeFromTurn)<=Number(state.turn)&&Number(block.remainingTargetTurns)>0){
+        if(isLegacyMoraleDamageBlocked(owner,state)){
           damage[1-owner]=0;
           outgoing[owner]=0;
           outgoingSources[owner]=[];
         }
-        const blocked=block&&Number(block.targetPlayer)===owner&&Number(block.activeFromTurn)<=Number(state.turn)&&Number(block.remainingTargetTurns)>0;
+        const blocked=isLegacyMoraleDamageBlocked(owner,state);
         zoneResults.filter(function(result){return result.controller===owner;}).forEach(function(result){
           result.damage=pacificaPreventsMoraleDamage||blocked?0:Math.floor(result.difference*33/100)*Math.pow(2,doubleCount);
         });

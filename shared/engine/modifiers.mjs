@@ -192,9 +192,9 @@ export function effectiveFate(state, entryOrCard, ignoredDylanIid = null){
     : stored;
   let modifier = activeAuraSource(state, entry) && selfId === '21' ? 2 * state.players[targetController].discard.length : 0;
   {
-    const honorGuardActive=boardEntries(state).some(source=>controllerOf(source.card)===targetController&&runtimeRuleId(source.card)==='25'&&activeAuraSource(state,source));
+    const honorGuardCount=boardEntries(state).filter(source=>controllerOf(source.card)===targetController&&runtimeRuleId(source.card)==='25'&&activeAuraSource(state,source)).length;
     const sameAffAdjacent=boardEntries(state).some(peer=>peer.z===entry.z&&!isEffectImmutable(peer.card)&&controllerOf(peer.card)===targetController&&String(peer.card.iid)!==String(card.iid)&&String(peer.card.affiliation||'')===String(card.affiliation||'')&&Math.abs(peer.r-entry.r)+Math.abs(peer.c-entry.c)===1);
-    if(honorGuardActive&&sameAffAdjacent)modifier+=adjacencyMultiplier;
+    if(sameAffAdjacent)modifier+=honorGuardCount*adjacencyMultiplier;
   }
   for(const source of boardEntries(state)){
     const fieldWide = source.card.counters?.whisperLandscapeToken === true;
@@ -468,6 +468,7 @@ export function effectiveConsolidationCost(state, card, playerIndex, destination
 
 export function isImmuneToOpponentEffects(card, state = null){
   if(!card) return false;
+  if(state?.statuses?.some(s=>s.type==='PAMPERED_KITTY' && Number(s.playerIndex)===Number(card.controller ?? card.owner) && Number(s.remainingOwnerTurns)>0)) return true;
   if(['76', '124'].includes(String(card.id || ''))) return true;
   if((card.statuses || []).includes('IMMUNE_TO_OPPONENT_EFFECTS')) return true;
   return false;

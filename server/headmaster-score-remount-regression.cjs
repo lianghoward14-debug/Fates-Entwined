@@ -1,0 +1,10 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const source=fs.readFileSync('src/scripts/06-rendering-and-helpers.js','utf8');
+const make=()=>({dataset:{},innerHTML:'0',classList:{add(){},remove(){},toggle(){}},setAttribute(){},removeAttribute(){}});
+let elements=[make(),make(),make()];let concealed=false;
+const ctx={G:{},getCachedZoneScore:(z,p)=>p?4:12,getPerspectivePlayerIndex:()=>1,isBh21ViewerConcealed:()=>concealed,getZoneScoreTooltip:()=>'',renderZoneScoreMarkup:()=>concealed?'?':'12 vs 4',setTimeout(){},spawnFloater(){},document:{getElementById:()=>null,querySelector:selector=>elements[Number(selector.match(/data-zone="(\d)"/)?.[1]||0)]}};
+vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('function renderZoneScores()'),source.indexOf('function spawnFloater(')),ctx);
+ctx.renderZoneScores();assert.equal(elements[0].innerHTML,'12 vs 4');
+elements=[make(),make(),make()];ctx.renderZoneScores();assert.equal(elements[0].innerHTML,'12 vs 4','rebuilt score nodes must refresh despite unchanged totals');
+concealed=true;ctx.renderZoneScores();assert.equal(elements[0].innerHTML,'?');concealed=false;ctx.renderZoneScores();assert.equal(elements[0].innerHTML,'12 vs 4');
+console.log('PASS: board remount and concealment changes refresh score labels');

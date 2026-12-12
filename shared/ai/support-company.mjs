@@ -50,6 +50,7 @@ export function createSupportCompanyPrior(state,player,personality='balanced'){
   return command=>{
     const p=command.payload || {};
     if(command.type==='SUPPORT_COMPANY'){
+      if(p.reroll)return 2-cardValue(p.cardId);
       const morale=Number(state.moralePressure?.morale?.[player] || 0);
       if(p.ability==='desperate' && morale-supportCompanyCost(morale)<=0)return -100000;
       return cardValue(p.cardId)+bubbleCategoryBonus(p.category)-(p.ability==='desperate'?supportCompanyCost(morale)*1.5:0);

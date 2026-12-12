@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none" stroke="#bca574" stroke-width="2.45" stroke-linejoin="round">
+<defs><mask id="compass-rings"><rect width="160" height="160" fill="white" stroke="none"/><path d="M80 5L91 69 155 80 91 91 80 155 69 91 5 80 69 69Z" fill="black" stroke="black" stroke-width="4"/></mask></defs><g mask="url(#compass-rings)"><circle cx="80" cy="80" r="57"/><circle cx="80" cy="80" r="51" stroke-width="1.4"/></g>
+<path d="M80 5L91 69 155 80 91 91 80 155 69 91 5 80 69 69Z"/>
+<path d="M35 35L69 69M125 125L91 91M125 35L91 69M35 125L69 91"/>
+<circle cx="80" cy="80" r="8"/>
+</svg>

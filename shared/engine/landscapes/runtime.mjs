@@ -264,6 +264,9 @@ export function landscapeChangeBlockReason(state, targetLandscapeId){
   if(currentId === 'igb24' && Number(state.turn) >= 16){
     return 'igb24 cannot be changed once turn 16 begins';
   }
+  if(targetId === 'igb24' && Number(state.turn) >= 16 && Number(state.turn) <= 20){
+    return 'Dawn of a Revolution cannot be entered on turns 16–20';
+  }
   const currentTurn = Number(TIMED_LANDSCAPE_TURNS[currentId] || 0);
   if(currentTurn
     && state.landscapeState.resolvedTurns[currentId] !== true
@@ -288,9 +291,12 @@ export function replaceLandscapeState(state, targetLandscapeId){
   }
   state.landscapeId = targetId;
   const twilightRecoveryUses = state.landscapeState?.twilightRecoveryUses?.slice() || [0, 0];
+  // Consolidations belong to the match, including time spent away from ALPINE.
+  const consolidations = state.landscapeState.consolidations.slice();
   const saved = state.landscapeHistory[targetId];
   state.landscapeState = saved || createLandscapeState(targetId, state.rngState);
   state.landscapeState.twilightRecoveryUses = twilightRecoveryUses;
+  state.landscapeState.consolidations = consolidations;
   if(targetId === 'igb19') state.players.forEach((player,index)=>player.hand.forEach(card=>{
     if(card.counters?.igb19HandOwner !== index || !Number.isFinite(card.counters?.igb19HandTurnsRemaining)) stampCaliforniqueHandCard(state,index,card);
   }));

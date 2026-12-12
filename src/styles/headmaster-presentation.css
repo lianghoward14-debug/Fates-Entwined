@@ -1,0 +1,120 @@
+.company-nautical{position:relative;isolation:isolate;overflow:hidden}
+.company-nautical:before{content:'';position:absolute;inset:0 0 auto;height:180px;background:linear-gradient(0deg,transparent,#0004),url('../../ingamebackgrouds/igb16.png') center 25%/cover;opacity:.3;mask-image:linear-gradient(#000, #000a 55%,transparent);pointer-events:none;z-index:-1}
+.company-nautical>header{position:relative;box-sizing:border-box;min-height:158px;padding-left:164px!important;padding-right:110px!important}
+.company-nautical>header h2{font-size:30px;letter-spacing:2px}
+.company-insignia{position:absolute;left:4px;top:0;width:140px;height:150px;color:#ba9b54}
+.company-insignia svg{position:absolute;inset:0;width:140px;height:140px;fill:none;stroke:currentColor;stroke-width:1.2}
+.company-insignia img{position:absolute;width:88px;height:88px;top:26px;left:26px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #08131c,0 0 0 3px #ceb16c}
+.company-insignia small{position:absolute;bottom:-2px;left:-8px;right:-8px;text-align:center;font:9px Cinzel,serif!important;letter-spacing:1px!important;color:#c4ab73!important}
+.company-compass{position:absolute;right:15px;top:18px;width:54px;height:54px;color:#b59a62;opacity:.7}
+.company-compass svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1}
+.company-dotted-frame{position:absolute!important;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;fill:none;stroke:#baa16b;stroke-width:1.5;stroke-dasharray:1 5;stroke-linecap:round}
+.company-dotted-frame path{vector-effect:non-scaling-stroke}
+.company-insignia .company-compass-art{inset:0;width:148px;height:148px;border-radius:0;box-shadow:none;object-fit:contain}
+.company-office aside>.company-compass-art{width:168px;height:168px;border:0;border-radius:0;outline:0;padding:0}
+.four-hand-close{display:block;margin:18px 0 0 auto;padding:10px 22px;border:1px solid #b99c59;background:#091622;color:#eed594;font:13px Cinzel,serif;cursor:pointer}
+.four-hand-close:hover,.four-hand-close:focus-visible{background:#183444;outline:2px solid #d8bb78;outline-offset:2px}
+html body .four-hand-picker section{padding:26px 30px}
+html body .four-hand-picker .four-hand-close{position:absolute;top:20px;right:24px;margin:0;padding:9px 18px}
+html body .four-hand-picker h2{font:400 24px/1.3 Cinzel,Georgia,serif;margin:10px 100px 20px 0}
+html body .four-hand-picker small{font:400 10px/1.4 Cinzel,Georgia,serif;letter-spacing:2px;padding-right:100px}
+html body .four-hand-picker .four-seat-options{margin:0;gap:16px}
+html body .four-hand-picker .four-seat-options button{padding:22px 12px;gap:14px}
+html body .four-hand-picker .four-seat-options strong{font:600 18px/1.3 'Crimson Pro',Georgia,serif}
+html body .four-hand-picker .four-seat-options span{font:400 15px/1.3 'Crimson Pro',Georgia,serif}
+html body .four-hand-picker .four-seat-options em{font:400 10px/1.3 Cinzel,Georgia,serif;letter-spacing:1.5px}
+html body .card-info-overlay.on{z-index:2147483510!important}
+/* Interactive windows sit above presentation effects; tooltips retain their higher layer. */
+html body #modal.on,html body .overlay.on,html body .four-seat-target,html body .sc-royal-overlay,html body .sc-roster-overlay,html body [role="dialog"][aria-modal="true"]{z-index:2147483500!important}
+html body #modal .headmaster-match-rank .rank-badge{max-width:100%!important;padding:8px 10px!important;gap:7px!important}
+html body #modal .headmaster-match-rank .headmaster-rank-copy{white-space:normal!important;min-width:0!important;flex:1 1 auto!important;letter-spacing:.01em!important;font-size:13px!important;line-height:1.25!important;text-align:center!important}
+html body #modal .headmaster-match-rank .headmaster-rank-copy>span{white-space:normal!important}
+html body #modal .headmaster-match-rank .rank-badge-icon,html body #modal .headmaster-match-rank .rank-badge-icon img{width:28px!important;height:28px!important;min-width:28px!important;flex:0 0 28px!important}
+html body #fourplayer-lobby,html body #fourplayer-lobby .fourplayer-lobby-box{animation:none!important;transition:none!important}
+html body #modal:has(.company-office),html body #modal:has(.company-office) .modal,html body #modal:has(.four-lobby-browser),html body #modal:has(.four-lobby-browser) .modal{animation:none!important;transition:none!important}
+html body #modal .headmaster-match.company-nautical>header{min-height:0;padding:0!important}
+.headmaster-match.company-nautical>header h2{margin:12px 0 24px}
+.fourplayer-lobby-box .four-online-room-code{display:none}
+#modal .modal:has(.headmaster-match) .match-preload-status{display:none!important}
+.company-office{display:grid;grid-template-columns:260px minmax(0,1fr);border:1px solid #b39757;background:#07111c;color:#efe1b9;font:15px Georgia,serif;text-align:left}
+.company-office *{box-sizing:border-box}
+.company-office aside{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 22px;text-align:center;border-right:1px solid #927b4d;background:linear-gradient(#081421aa,#081421eb),url('../../ingamebackgrouds/igb16.png') 38% center/auto 100%}
+.company-office aside>img{width:154px;height:154px;object-fit:cover;border-radius:50%;padding:5px;border:1px solid #c1a15a;outline:1px dashed #ac965d;outline-offset:6px;margin-bottom:27px}
+.company-office h3{font:20px Cinzel,serif;margin:0 0 8px;color:#efd9a1}
+.company-office small{font:10px Cinzel,serif;letter-spacing:2px;color:#baa269}
+.company-office main{padding:30px;min-width:0}
+.company-office h2{font:28px Cinzel,serif;margin:9px 0 20px;color:#f1d48f}
+.company-deck-option{width:100%;border:1px solid #a88f4c66;display:grid;grid-template-columns:62px minmax(0,1fr);gap:16px;padding:22px;margin-top:14px;background:linear-gradient(115deg,#0c2732,#0a111c);color:inherit;text-align:left;cursor:pointer}
+.company-deck-option svg{width:52px;height:52px;stroke:#d2b772;fill:none;stroke-width:1.2}
+.company-deck-option strong{display:block;font:19px Cinzel,serif;color:#efd9a1;margin-bottom:10px}
+.company-deck-option span>span{display:block;font:14px/1.7 Georgia,serif;color:#b8c3c6}
+.company-deck-option b{display:inline-block;margin-top:14px;padding:8px 18px;border:1px solid #ad9052;color:#eed899;background:#09111b;font:13px Cinzel,serif}
+.company-deck-option:hover,.company-deck-option:focus-visible{border-color:#e0c279;background:linear-gradient(115deg,#123846,#0a111c)}
+.company-office footer{font:11px Cinzel,serif;letter-spacing:1px;color:#b69f6b;border-top:1px solid #ac8d493d;padding-top:16px;margin-top:22px}
+#modal .modal:has(.company-office){width:min(960px,96vw)}
+#modal .modal:has(.four-lobby-browser){width:min(960px,96vw)}
+.four-lobby-browser{display:grid;grid-template-columns:225px minmax(0,1fr);column-gap:24px}
+.four-lobby-browser>header{grid-column:1;grid-row:1/4;flex-direction:column;justify-content:center;text-align:center;padding:28px 20px;min-height:150px;background:linear-gradient(#08142177,#081421ed),url('../../ingamebackgrouds/igb16.png') 35% center/auto 100%!important}
+.four-lobby-browser>header h2{font-size:23px}
+.four-lobby-browser .four-browser-emblem{background:url('../../pfp/pfp6.png') center/cover;border-radius:50%;border:1px solid #c4a65f;width:120px;height:120px;flex:none;margin-bottom:16px}
+.four-lobby-browser .four-browser-emblem svg{visibility:hidden}
+.four-lobby-browser .four-browser-modes,.four-lobby-browser .four-browser-toolbar,.four-lobby-browser .four-browser-rooms{grid-column:2;min-width:0}
+.four-lobby-browser .four-browser-modes{margin-top:0}
+.four-lobby-browser .four-browser-empty{min-height:200px}
+@media(max-width:700px){.four-lobby-browser{grid-template-columns:155px minmax(0,1fr);column-gap:14px}.four-lobby-browser>header{padding:20px 12px}.four-lobby-browser>header h2{font-size:19px}.four-lobby-browser .four-browser-emblem{width:100px;height:100px}.four-lobby-browser .four-browser-room{grid-template-columns:1fr auto;gap:10px}.four-lobby-browser .four-room-crown{display:none}.four-lobby-browser .four-browser-room>b{grid-column:2}.four-lobby-browser .four-browser-toolbar{flex-wrap:wrap}}
+@media(max-width:700px){.company-office{grid-template-columns:170px minmax(0,1fr)}.company-office aside{padding:15px}.company-office aside>img{width:110px;height:110px}.company-office main{padding:18px}.company-deck-option{padding:14px;grid-template-columns:36px minmax(0,1fr);gap:10px}.company-deck-option svg{width:32px;height:32px}.company-office h2{font-size:22px}.company-deck-option strong{font-size:15px}.headmaster-match.company-nautical>header{padding-left:120px!important;padding-right:0!important}.headmaster-match .company-insignia{transform:scale(.8);transform-origin:top left}.headmaster-match .company-compass{display:none}}
+
+/* Jorge's compass portrait belongs to the room finder sidebar. */
+.four-lobby-browser .four-browser-emblem{position:relative;width:160px;height:160px;background:none;border:0;border-radius:0;margin:0 0 16px}
+.four-lobby-browser .four-browser-emblem::before{content:'';position:absolute;inset:0;background:url('../../assets/ui/headmaster-compass.svg?v=5') center/contain no-repeat}
+.four-lobby-browser .four-browser-emblem::after{content:'';position:absolute;inset:31px;border-radius:50%;background:url('../../pfp/pfp6.png') center/cover;border:2px solid #d8bb78;box-shadow:0 0 0 4px #0a1720}
+
+/* Selected nautical-frame room finder. */
+#modal .modal:has(.four-lobby-browser){width:min(1080px,96vw);padding:26px}
+.four-lobby-browser{grid-template-columns:235px minmax(0,1fr);gap:20px 26px;min-height:470px}
+.four-lobby-browser>header{padding:28px 16px;gap:12px;margin:0;justify-content:center}
+.four-lobby-browser>header h2{font:24px/1.3 Cinzel,serif;margin:0 0 14px}
+.four-lobby-browser .four-browser-emblem{width:178px;height:178px;margin:0 0 10px}
+.four-lobby-browser .four-browser-emblem::after{inset:35px}
+.four-browser-modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
+.four-browser-modes button{min-height:64px;font:14px Cinzel,serif;letter-spacing:.4px}
+.four-browser-toolbar{margin:0;min-height:56px}
+.four-browser-toolbar h3{font:20px Cinzel,serif}
+.four-browser-rooms{margin:0;min-height:288px}
+.four-browser-room{min-height:96px}
+.four-browser-empty{min-height:288px!important;display:flex;flex-direction:column;justify-content:center}
+
+.four-lobby-browser .four-browser-modes button{--deck-fill:#14232b;position:relative;isolation:isolate;background:#8f805b;border:0;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.four-lobby-browser .four-browser-modes button::before{content:'';position:absolute;inset:1px;z-index:-1;background:var(--deck-fill);clip-path:polygon(11.4px 0,100% 0,100% calc(100% - 11.4px),calc(100% - 11.4px) 100%,0 100%,0 11.4px);pointer-events:none}
+.four-lobby-browser .four-browser-modes button[aria-pressed=true]{--deck-fill:#274550;background:#71c9d6;box-shadow:none}
+.four-lobby-browser .four-browser-modes button:hover{--deck-fill:#304952}
+.four-lobby-browser .four-browser-rooms{background:linear-gradient(120deg,#0a1923,#12232b);border:1px solid #758482;padding:12px;outline:1px solid #a48b5444;outline-offset:5px}
+.four-lobby-browser .four-browser-room{background:#07111b;border-left:3px solid #c2a368}
+@media(max-width:700px){.four-lobby-browser{grid-template-columns:155px minmax(0,1fr);gap:16px}.four-lobby-browser>header{padding:20px 12px}.four-lobby-browser>header h2{font-size:19px}.four-lobby-browser .four-browser-emblem{width:130px;height:130px}.four-lobby-browser .four-browser-emblem::after{inset:26px}.four-lobby-browser .four-browser-modes button{font-size:11px;padding:12px}}
+/* Quiet harbor detail for an empty lobby list. */
+.fourplayer-lobby-box.company-nautical::before{opacity:.37}
+.four-lobby-browser .four-browser-empty{position:relative;isolation:isolate;align-items:center;text-align:center;gap:0;overflow:hidden;padding:32px 24px;box-sizing:border-box;background:radial-gradient(ellipse at center,#17344099,transparent 70%),repeating-linear-gradient(0deg,transparent 0 35px,#b9a16a08 36px),repeating-linear-gradient(90deg,transparent 0 35px,#b9a16a08 36px),#091923}
+.four-lobby-browser .four-browser-empty::before{content:'';position:absolute;z-index:-1;left:50%;top:50%;width:235px;height:235px;transform:translate(-50%,-50%);border:1px solid #b9a16a28;border-radius:50%;box-shadow:0 0 0 16px #b9a16a08,0 0 0 17px #b9a16a18;pointer-events:none}
+.four-lobby-browser .four-browser-empty::after{content:'';position:absolute;inset:12px;border:1px solid #b9a16a35;pointer-events:none;background:linear-gradient(90deg,transparent,#c5ad6f66,transparent) center 24px/130px 1px no-repeat,linear-gradient(90deg,transparent,#c5ad6f66,transparent) center calc(100% - 24px)/130px 1px no-repeat}
+.four-lobby-browser .four-browser-empty>svg{align-self:center;flex:none;margin:0 0 16px;width:64px;height:64px;color:#c2a66b}
+.four-lobby-browser .four-browser-empty h3{margin:0 0 10px}
+.four-lobby-browser .four-browser-empty p{margin:0}
+/* An inset gold outline follows the same clipped corners as each deck button. */
+.four-lobby-browser .four-browser-modes button::after{content:'';position:absolute;inset:5px;pointer-events:none;background:#c2a66b;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px,1px 9.4px,1px calc(100% - 1px),calc(100% - 9.4px) calc(100% - 1px),calc(100% - 1px) calc(100% - 9.4px),calc(100% - 1px) 1px,9.4px 1px,1px 9.4px,0 9px)}
+
+/* Normal Mode's shared singleplayer/multiplayer deck selector opens in place. */
+html body #modal:has(.freeplay-path-grid),
+html body #modal:has(.freeplay-path-grid) .modal{animation:none!important;transition:none!important}
+
+.fourplayer-lobby-box.company-nautical::before{opacity:.42;height:210px}
+.four-lobby-browser .four-browser-modes button[aria-pressed=true]{--deck-fill:#14232b;background:#8f805b;box-shadow:none}
+
+/* Selected navigation chart, without the separate circular crown emblem. */
+.four-lobby-browser .four-browser-empty{background:radial-gradient(ellipse at center,#253f48,#091923 75%)}
+.four-lobby-browser .four-browser-empty::before{border:0;border-radius:0;width:250px;height:250px;box-shadow:none;background:url('../../assets/ui/headmaster-compass.svg?v=5') center/contain no-repeat;opacity:.14}
+.four-lobby-browser .four-browser-empty::after{inset:18px;border:1px dashed #b9a16a55;background:none}
+.four-lobby-browser .four-browser-empty>svg{display:none}
+
+/* Leave no empty portrait column in a two-ally matchup or hand picker. */
+.headmaster-match-trio:has(>article:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+.four-seat-options:has(>button:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}

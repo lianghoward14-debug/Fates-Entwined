@@ -1,3 +1,4 @@
+import {pandaCoinRule} from './cards/yachimata.mjs';
 import {createInitialState} from './state.mjs';
 import {reduceCommand} from './reducer.mjs';
 import {cloneSerializable, canonicalHash} from './serialization.mjs';
@@ -23,14 +24,21 @@ export function createFourPlayerState(input){
   }
   players.forEach(stampSeatCards);
   base.board=Array.from({length:3},()=>[Array(5).fill(null),Array(6).fill(null),Array(5).fill(null)]);
-  base.moralePressure.morale=[200,400];
-  base.moralePressure.maxMoraleBySide=[200,400];
-  base.fourPlayer={version:1,alliedCaptainSeat:Math.max(0,input.players.slice(0,3).findIndex(p=>p.id===input.hostId)),turnStartRevision:base.revision,mode:FOUR_PLAYER_MODE,boundSeats:[0,3],actorSeat:0,ended:input.players.slice(0,3).map(p=>p.kind==='empty'),
+  const bossMorale=input.players.slice(0,3).filter(p=>p.kind!=='empty').length===2?300:400;
+  base.moralePressure.morale=[200,bossMorale];
+  base.moralePressure.maxMoraleBySide=[200,bossMorale];
+  base.fourPlayer={version:1,alliedCaptainSeat:(input.players.slice(0,3).findIndex(p=>p.id===input.hostId)>=0?input.players.slice(0,3).findIndex(p=>p.id===input.hostId):input.players.slice(0,3).findIndex(p=>p.kind!=='empty')),turnStartRevision:base.revision,mode:FOUR_PLAYER_MODE,boundSeats:[0,3],actorSeat:0,ended:input.players.slice(0,3).map(p=>p.kind==='empty'),
     seats:players.map((player,seatId)=>({seatId,side:seatSide(seatId),playerId:input.players[seatId].id,
       kind:input.players[seatId].kind || 'human',player:cloneSerializable(player),counters:counters[seatId]}))};
   // A Headmaster opening Ali affects all three allied hands.
   for(const card of [...base.players[0].hand])if(String(card.id)==='bh03' && card.counters?.aliTransferredFrom===1){
     for(const seatId of [1,2].filter(id=>input.players[id].kind!=='empty')){const copy=cloneSerializable(card);copy.iid+=':seat'+seatId;copy.seatId=seatId;base.fourPlayer.seats[seatId].player.hand.push(copy);}
+  }
+  if(base.coinFlip){
+    const panda=pandaCoinRule([input.players.slice(0,3).filter(p=>p.kind!=='empty').flatMap(p=>p.deckIds||[]),input.players[3].deckIds]);
+    base.coinFlip.panda=panda;
+    base.coinFlip.winner=panda.winner??base.coinFlip.randomWinner;
+    base.coinFlip.face=base.coinFlip.winner===0?'HEADS':'TAILS';
   }
   synchronizeSeats(base);
   return base;
@@ -98,7 +106,24 @@ export function reduceFourPlayerCommand(current,command,{playerId}={}){
       return rejection('CARD_SEAT_MISMATCH','You can only use your own reaction cards');
     }
   }
-  bindSeat(state,seatId);state.fourPlayer.actorSeat=seatId;
+  let actingSeat=seatId,armyOrderLimits=null;
+  if(command.payload?.armyOrdersSeatId!=null){
+    const target=command.payload.armyOrdersSeatId;
+    if(side!==0 || !['SET_CARD','CONSOLIDATE_CARD'].includes(command.type) || !Number.isInteger(target) || target<0 || target>2 || target===seatId || state.fourPlayer.seats[target]?.kind==='empty')return rejection('INVALID_ARMY_ORDER','Choose another allied player');
+    const hand=playerForSeat(state,seatId).hand,index=hand.findIndex(card=>card.iid===command.payload.cardIid);
+    if(index<0)return rejection('CARD_SEAT_MISMATCH','Army Orders requires a card from your own hand');
+    const card=hand.splice(index,1)[0];card.seatId=target;
+    playerForSeat(state,target).hand.push(card);actingSeat=target;
+    synchronizeSeats(state);
+    state.fourPlayer.armyOrdersPayerSeat=seatId;
+    armyOrderLimits={payer:seatId,target,values:{}};
+    for(const key of ['supportersSetThisTurn','supportersSetForCapThisTurn','extraSupportersThisTurn']){
+      const payer=state.fourPlayer.seats[seatId].counters[key]||0,recipient=state.fourPlayer.seats[target].counters[key]||0;
+      armyOrderLimits.values[key]={payer,recipient};state.fourPlayer.seats[target].counters[key]=payer;
+      if(state.fourPlayer.boundSeats[0]===target)state[key][0]=payer;
+    }
+  }
+  bindSeat(state,actingSeat);state.fourPlayer.actorSeat=actingSeat;
   if(command.type==='END_TURN' && side===0){
     state.fourPlayer.ended[seatId]=true;
     if(!state.fourPlayer.ended.every(Boolean)){
@@ -106,8 +131,20 @@ export function reduceFourPlayerCommand(current,command,{playerId}={}){
       return {ok:true,command:originalCommand,status:'applied',state,revision:state.revision,stateHash:canonicalHash(state),events:[{type:'ALLIED_SEAT_ENDED',seatId,ended:[...state.fourPlayer.ended]}]};
     }
   }
+  if(armyOrderLimits){command={...command,payload:{...command.payload}};delete command.payload.armyOrdersSeatId;}
   const result=reduceCommand(state,command,{playerIndex:side});
   if(!result.ok)return result;
+  if(armyOrderLimits){
+    const {payer,target,values}=armyOrderLimits;synchronizeSeats(result.state);
+    for(const [key,before] of Object.entries(values)){
+      const after=result.state.fourPlayer.seats[target].counters[key]||0,delta=after-before.payer;
+      const gained=key==='extraSupportersThisTurn'?Math.max(0,delta):0;
+      result.state.fourPlayer.seats[payer].counters[key]=before.payer+delta-gained;
+      result.state.fourPlayer.seats[target].counters[key]=before.recipient+gained;
+      if(result.state.fourPlayer.boundSeats[0]===target)result.state[key][0]=before.recipient+gained;
+    }
+  }
+  delete result.state.fourPlayer.armyOrdersPayerSeat;
   result.command=originalCommand;
   pinSeatPrompt(result.state);
   synchronizeSeats(result.state);
@@ -131,7 +168,7 @@ export function projectFourPlayerState(state,playerId){
     viewState.pendingPrompt.options=viewState.pendingPrompt.options.filter(option=>option.seatId===seatId);
   }
   const projection=projectStateForPlayer(viewState,side);
-  projection.baseSupportersPerTurn=side===1?3:1;
+  projection.baseSupportersPerTurn=side===1?3:(state.fourPlayer.seats.slice(0,3).filter(s=>s.kind!=='empty').length===2?2:1);
   if(state.campaign)projection.campaign=cloneSerializable(state.campaign);
   projection.fourPlayer={mode:FOUR_PLAYER_MODE,seatId,alliedCaptainSeat:state.fourPlayer.alliedCaptainSeat??0,ended:[...state.fourPlayer.ended],
     seats:state.fourPlayer.seats.map((seat,id)=>{
@@ -149,9 +186,22 @@ export function projectFourPlayerState(state,playerId){
   if(projection.pendingHandLimit)projection.pendingHandLimit.waitingForOpponent=!canAnswerSeatPrompt(state,seatId);
   const blocked=state.pendingPrompt || state.pendingHandLimit;
   const allowed=state.phase==='coin'?seatId===(state.coinFlip?.winner===1?3:state.fourPlayer.alliedCaptainSeat??0):blocked?canAnswerSeatPrompt(state,seatId):side===state.activePlayer && !(side===0&&state.fourPlayer.ended[seatId]);
-  return {state:projection,playerIndex:side,seatId,legalCommands:allowed?legalCommandTemplates(viewState,side).filter(command=>{
+  let legalCommands=allowed?legalCommandTemplates(viewState,side):[];
+  if(allowed && side===0 && state.phase==='main' && !blocked && state.fourPlayer.seats[seatId].kind!=='ai'){
+    for(const target of [0,1,2].filter(id=>id!==seatId && state.fourPlayer.seats[id].kind!=='empty')){
+      for(const originalCard of playerForSeat(viewState,seatId).hand){
+        const delegated=cloneSerializable(viewState),ownHand=playerForSeat(delegated,seatId).hand;
+        const index=ownHand.findIndex(c=>c.iid===originalCard.iid),card=ownHand.splice(index,1)[0];card.seatId=target;
+        playerForSeat(delegated,target).hand.push(card);synchronizeSeats(delegated);
+        for(const key of ['supportersSetThisTurn','supportersSetForCapThisTurn','extraSupportersThisTurn'])delegated.fourPlayer.seats[target].counters[key]=delegated[key][0];
+        bindSeat(delegated,target);delegated.fourPlayer.actorSeat=target;delegated.fourPlayer.armyOrdersPayerSeat=seatId;
+        legalCommands.push(...legalCommandTemplates(delegated,0).filter(c=>['SET_CARD','CONSOLIDATE_CARD'].includes(c.type)&&c.payload?.cardIid===card.iid).map(c=>({...c,payload:{...c.payload,armyOrdersSeatId:target}})));
+      }
+    }
+  }
+  return {state:projection,playerIndex:side,seatId,legalCommands:legalCommands.filter(command=>{
     if(command.type!=='ACTIVATE_EFFECT')return true;
     const card=viewState.board.flat(2).find(card=>card?.iid===command.payload?.sourceIid);
     return !Number.isInteger(card?.seatId)||card.seatId===seatId;
-  }):[]};
+  })};
 }

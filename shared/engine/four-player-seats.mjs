@@ -1,7 +1,7 @@
 /* Seats own private cards and personal limits. Sides own the battlefield. */
 export const FOUR_PLAYER_MODE = 'headmasters-challenge';
-export const SEAT_PLAYER_FIELDS = ['id','name','photoURL','rankElo','hand','deck','limbo','originalDeck','flowerPickingEligible'];
-export const SEAT_COUNTER_FIELDS = ['supportersSetThisTurn','supportersSetForCapThisTurn','extraSupportersThisTurn','queuedExtraSupporters'];
+export const SEAT_PLAYER_FIELDS = ['id','name','photoURL','rankElo','hand','deck','discard','limbo','originalDeck','flowerPickingEligible'];
+export const SEAT_COUNTER_FIELDS = ['supportersSetThisTurn','supportersSetForCapThisTurn','extraSupportersThisTurn','queuedExtraSupporters','supportCompanyUses','callToArmsOfferCounts'];
 
 export function seatSide(seat){
   if(!Number.isInteger(seat) || seat < 0 || seat > 3) throw new Error('Invalid player seat');
@@ -45,7 +45,7 @@ export function sourceSeat(state, sourceIid, fallbackSide=0){
 }
 
 export function stampSeatCards(player, seatId){
-  for(const pile of ['hand','deck','limbo','originalDeck']) for(const card of player[pile] || []) card.seatId=seatId;
+  for(const pile of ['hand','deck','discard','limbo','originalDeck']) for(const card of player[pile] || []) card.seatId=seatId;
 }
 
 export function synchronizeSeats(state){
@@ -54,11 +54,11 @@ export function synchronizeSeats(state){
 }
 
 export function supporterAllowance(state, side){
-  return state.fourPlayer ? (Number(side)===1 ? 3 : 1) : Number(state.baseSupportersPerTurn || 0);
+  return state.fourPlayer ? (Number(side)===1 ? 3 : (seatsOnSide(0,state).length===2 ? 2 : 1)) : Number(state.baseSupportersPerTurn || 0);
 }
 
 export function callToArmsLimit(state, side){
-  return state.fourPlayer && Number(side)===1 ? 6 : 2;
+  return state.fourPlayer && Number(side)===1 ? (seatsOnSide(0,state).length===2?4:6) : 1;
 }
 
 export function canAnswerSeatPrompt(state,seatId){

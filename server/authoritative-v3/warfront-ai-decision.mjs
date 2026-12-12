@@ -9,15 +9,23 @@ export function chooseWarfrontCommand(legal,projection,context){
       workerData:{legal,projection,context},
       resourceLimits:{maxOldGenerationSizeMb:128,maxYoungGenerationSizeMb:16}
     });
-    let settled=false,candidate=null;
+    let settled=false,candidate=null,candidateTimer=null;
     const finish=(command,error)=>{
       if(settled)return;
-      settled=true;clearTimeout(timer);void worker.terminate();
+      settled=true;clearTimeout(timer);clearTimeout(candidateTimer);void worker.terminate();
       if(command)resolve(command);else reject(error||new Error('Warfront AI produced no move'));
     };
     const timer=setTimeout(()=>finish(candidate,new Error('Warfront AI decision timed out')),Math.max(250,Math.min(4000,Number(context.decisionMs)||4000)));
     worker.on('message',message=>{
-      if(message.kind==='candidate')candidate=message.command;
+      if(message.kind==='candidate'){
+        candidate=message.command;
+        // Headmaster has up to four sequential actors. Once a ranked legal
+        // move is ready, permit a short refinement window instead of paying
+        // the full worker timeout again for every placement and response.
+        if(candidate && context.canonicalState?.fourPlayer && !candidateTimer){
+          candidateTimer=setTimeout(()=>finish(candidate),200);
+        }
+      }
       else finish(message.command||candidate);
     });
     worker.once('error',error=>finish(candidate,error));

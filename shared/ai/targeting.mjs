@@ -66,6 +66,11 @@ export function filterAiTargets(commands,state,player){
       if(tgw.length)return tgw;
     }
   }
+  if(source?.id==='132' && prompt.type==='MODAL_CHOICE'){
+    const preferred=prompt.options.filter(o=>(Number(o.playerIndex)===player)!==o.positive).map(o=>o.value);
+    const filtered=commands.filter(c=>c.type==='ANSWER_PROMPT'&&preferred.includes(c.payload?.choice));
+    if(filtered.length)return filtered;
+  }
   const ruleId=runtimeRuleId(source);
   // These effects allow either owner in the rules. AI intent is narrower:
   // Oathbound reduces opponents, Howard/Marines buff allies, and Chingachlook

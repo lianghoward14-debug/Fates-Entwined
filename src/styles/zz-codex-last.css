@@ -30185,3 +30185,48 @@ html body .status-overflow-dropdown svg.custard-status-cat{
 }
 
 .four-live-hand{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.four-live-hand img{width:110px;aspect-ratio:5/7;object-fit:contain}.four-live-hand-seats{display:flex;gap:16px;justify-content:center}.four-live-hand-seats button{flex:1;min-width:0;padding:20px;display:grid;justify-items:center;gap:12px;background:#0b202b;border:1px solid #bf9f57;color:#efdca2}.four-live-hand-seats img{width:80px;height:80px;border-radius:50%;object-fit:cover}#four-live-ended{display:block;text-align:center;font:10px Georgia;color:#efd18b}.four-live-ended{box-shadow:0 0 14px #efd18b!important;background:#5b4922!important}
+
+/* Keep matchup names close to portraits without shifting the rank row. */
+.headmaster-match .headmaster-match-person h3{transform:translateY(-20px)}
+.tanaka-picker{color:#eee5cd;font-family:Georgia,serif}.tanaka-picker header{display:flex;align-items:center;gap:24px;padding:8px 0 24px;border-bottom:1px solid #bca26766}.tanaka-picker header img{width:112px;height:100px;object-fit:cover;border:1px solid #bca267}.tanaka-picker header span{font-size:11px;letter-spacing:.2em;color:#80d0c9}.tanaka-picker h2{margin:8px 0;color:#eed58e;font-size:30px}.tanaka-picker p{line-height:1.5}.tanaka-status-columns{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding-top:16px;max-height:52vh;overflow:auto}.tanaka-side h3{font-size:16px;color:#80d0c9;border-bottom:1px solid #80d0c944;padding-bottom:12px}.tanaka-side:last-child h3{color:#e9a4af}.tanaka-status{display:flex;gap:14px;align-items:center;width:100%;padding:16px;margin:10px 0;text-align:left;background:#101f2b;border:1px solid #bca26777;color:#eee5cd;cursor:pointer}.tanaka-status:hover,.tanaka-status:focus-visible{background:#20333d;border-color:#efd08c}.tanaka-status strong{display:block;font:17px Georgia,serif;color:#eed58e}.tanaka-status small{display:block;margin-top:7px;font:13px/1.45 Georgia,serif;color:#bbcbd0}.tanaka-status-icon{color:#b9d6aa}.tanaka-empty{color:#8d9b9f;font-style:italic}.sc-royal-reroll{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);padding:14px 24px;border:1px solid #cfb577;color:#f1dea9;background:#10252d;font:16px Georgia,serif;cursor:pointer;z-index:4}.sc-royal-reroll:hover{background:#24404a}.effect-pill-yachimata svg{width:22px;height:22px;flex-shrink:0}
+/* New-card windows follow the existing gold, cyan and rose game frame. */
+.jump-ball-subtitle{margin:7px auto 16px;max-width:520px;color:#b8c5cb;font:14px/1.5 Georgia,serif;letter-spacing:0;text-transform:none}
+html body #modal .modal:has(.tanaka-picker){width:min(900px,92vw);background:linear-gradient(120deg,#071c26,#100c18);border:1px solid #bca163;box-shadow:0 0 0 4px #090f17,0 0 0 5px #75633c,0 24px 80px #000a}
+.tanaka-picker header{padding:6px 0 18px;gap:20px}.tanaka-picker header img{width:84px;height:84px;border-radius:50%;border:2px solid #d1b76d;outline:1px solid #29c6d3;outline-offset:5px}
+.tanaka-picker h2{font-family:Cinzel,serif;font-size:26px;font-weight:400;letter-spacing:.025em}.tanaka-picker header p{margin:8px 0 0;color:#b8c8cf;font-size:14px}.tanaka-picker header span{font-family:Cinzel,serif;letter-spacing:.15em}
+.tanaka-status-columns{gap:18px;padding-top:14px}.tanaka-side{padding:0 14px 12px;border:1px solid #32b9c34d;background:#071b2480}.tanaka-side:last-child{border-color:#c139634d;background:#240d1a55}
+.tanaka-side h3{font-family:Cinzel,serif;font-weight:400;font-size:15px;text-align:center;letter-spacing:.04em;margin:16px 0}
+.tanaka-status{padding:13px 12px;gap:12px;background:#09151e;border-color:#aa92504d;box-shadow:inset 0 0 0 3px #09151e,inset 0 0 0 4px #aa925020}.tanaka-status strong{font:400 14px/1.4 Cinzel,serif}.tanaka-status small{font-size:13px}.tanaka-status-icon{flex:0 0 28px;color:#d7bd79}.tanaka-status>span:last-child{margin-left:auto;color:#cbb273}.tanaka-empty{text-align:center;font-size:14px;padding:20px 0}
+.sc-royal-reroll{display:flex;align-items:center;justify-content:center;gap:13px}.sc-royal-reroll .docile-reroll-icon{display:block;width:32px;height:32px;flex:0 0 32px}
+/* Reserve a footer for actions; size artwork around the full printed effect. */
+.sc-royal-overlay{overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;padding:24px 3vw 100px}
+.sc-royal-heading{position:relative;top:auto;left:auto;right:auto;flex:none;margin:0 0 20px}
+.sc-royal-cards{margin:0 auto;width:min(88vw,1600px);gap:3vw;flex:1;min-height:0;align-items:start}
+.sc-royal-entry{display:flex;flex-direction:column;align-items:center;min-height:0}
+.sc-royal-card{height:min(var(--choice-art-height,36vh),48vh);width:auto;max-width:90%;flex:none;aspect-ratio:5/7}
+.sc-royal-ability{width:100%;box-sizing:border-box;margin-top:18px;padding:8px 4px}
+.sc-royal-ability h3{font-size:clamp(14px,1.25vw,20px);margin:0 0 8px}
+.sc-royal-ability h3:after{margin:8px auto}
+.sc-royal-ability p{font-size:clamp(12px,1.05vw,17px);line-height:1.4}
+.sc-royal-reroll{bottom:18px;margin:0;padding:10px 22px;max-width:90vw}
+.sc-royal-status{bottom:0;margin:4px;font-size:12px;pointer-events:none}
+.sc-royal-overlay.selecting .sc-royal-reroll{visibility:hidden}
+@media(max-height:700px){.sc-royal-overlay{padding-top:12px;padding-bottom:85px}.sc-royal-heading{margin-bottom:10px}.sc-royal-heading h2{font-size:21px;margin:5px}.sc-royal-heading p{margin:5px}.sc-royal-ability p{font-size:13px;line-height:1.3}.sc-royal-ability{margin-top:10px}}
+
+.jump-ball-subtitle{margin:4px auto 12px;text-align:center;font-weight:400}#coin-result:has(+.jump-ball-subtitle){margin-bottom:4px}
+
+/* Coin results lead straight to the order buttons, without a second instruction. */
+html body #s-coin #coin-winner-text{display:none!important;margin:0!important;padding:0!important;min-height:0!important}
+html body #s-coin #coin-result{margin:14px 0 0!important;min-height:0!important}
+html body #s-coin .jump-ball-subtitle{margin:6px auto 0!important;line-height:1.4}
+html body #s-coin #coin-btns{margin-top:16px!important}
+html body #s-coin .coin-panel{height:auto!important;min-height:0!important}
+
+html body #s-coin .coin-panel{gap:0!important}
+html body #s-coin #coin-title{margin:0 0 18px!important}
+html body #s-coin #coin-result:empty{margin:0!important}
+
+/* Close the gap below the raised Headmaster matchup names. */
+html body #modal .headmaster-match .headmaster-match-rank{transform:translateY(-28px)}
+
+.army-orders-picker{color:#e9d8ad;padding:4px 8px}.army-orders-picker header{text-align:center;border-bottom:1px solid #a28b5555;padding:0 12px 20px}.army-orders-picker header>span{color:#45d9e8;letter-spacing:.24em;font-size:11px}.army-orders-picker h2{font:28px Cinzel,serif;margin:10px 0}.army-orders-picker p{font:15px/1.5 Georgia,serif;color:#bdcbd0;margin:8px auto 0;max-width:540px}.army-orders-allies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:24px 0}.army-orders-ally{appearance:none;cursor:pointer;border:1px solid #a18a51;background:linear-gradient(145deg,#0c2833,#07131c);padding:24px 16px 16px;color:#f0dfb5;display:flex;flex-direction:column;align-items:center;gap:16px;box-shadow:inset 0 0 0 5px #091923,inset 0 0 0 6px #9d875533}.army-orders-ally:hover,.army-orders-ally.selected{border-color:#39d6e7;background:linear-gradient(145deg,#153b47,#091822)}.army-orders-portrait{width:112px;height:112px;border-radius:50%;border:2px solid #c4a866;padding:5px;box-shadow:0 0 0 4px #102832,0 0 0 5px #35c4d0}.army-orders-portrait img{width:100%;height:100%;border-radius:50%;object-fit:cover}.army-orders-ally strong{font:700 18px/1.25 Georgia,serif;min-height:45px;display:grid;place-items:center}.army-orders-choice{border-top:1px solid #b39b5544;width:100%;padding-top:12px;color:#51d6df;font:11px Cinzel,serif;letter-spacing:.1em}.army-orders-picker footer{display:flex;flex-direction:column;gap:7px;border-top:1px solid #a28b5555;padding-top:15px}.army-orders-picker footer small{color:#aebfc5;font:13px Georgia,serif}html body #modal .modal:has(.army-orders-picker){width:min(760px,92vw);animation:none!important;transform:none!important}

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');const vm=require('node:vm');
+const source=fs.readFileSync('src/scripts/55-four-player-boss.js','utf8');
+const helper=source.slice(source.indexOf('  function holdAlliedAction(){'),source.indexOf('  const active ='));
+const ctx=vm.createContext({});vm.runInContext('let team={};let busy=0;'+helper,ctx);
+vm.runInContext('var outer=holdAlliedAction();var inner=holdAlliedAction();outer();',ctx);
+assert.equal(vm.runInContext('busy',ctx),1,'Inner effect must retain its lock');
+vm.runInContext('inner();',ctx);assert.equal(vm.runInContext('busy',ctx),0,'Late picker must not resurrect a finished AI action');
+vm.runInContext('inner();',ctx);assert.equal(vm.runInContext('busy',ctx),0,'Release must be idempotent');
+vm.runInContext('var stale=holdAlliedAction();team={};busy=0;var current=holdAlliedAction();stale();',ctx);
+assert.equal(vm.runInContext('busy',ctx),1,'Old match cannot unlock the new match');
+vm.runInContext('current();',ctx);assert.equal(vm.runInContext('busy',ctx),0);
+console.log('PASS: Headmaster allied effect locks survive out-of-order completion and match replacement');

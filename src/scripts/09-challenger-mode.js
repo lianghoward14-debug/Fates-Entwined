@@ -2052,9 +2052,9 @@ function renderFreePlayArt(key) {
 function buildFreePlayMenuHtml() {
   const settings=readFreePlayGameSettings();
   const entries=[
-    {name:'Normal Mode',image:'ingamebackgrouds/igb1.png',kind:'normal',description:'Face a rival across three zones, from the shores of Pacifica to lands beyond. Bring a deck of your own or play with a randomized one, and decide where to commit your cards.',single:"openFreePlayPath('ai',false)",multi:"openFreePlayPath('human',false)"},
-    {name:'Headmaster’s Challenge',image:'pfp/pfp6.png',kind:'headmaster',description:'Take Jorge Alvarez’s seat as Headmaster of the West Caribbea Trading Company, or join the three allies challenging his command. The Company has the resources. Your team will need to work together.',single:"openFreePlayPath('ai',true)",multi:"openFreePlayPath('human',true)"},
-    {name:'Jeremiah’s Expedition',image:'pfp/pfp57.png',kind:'expedition',description:'Travel the world with Jeremiah Jones on operations for ALPINE. Meet influential figures, take on a series of Headmasters, and improve your deck between encounters as the expedition continues.',single:'closeModal();openCampaign()',multi:'closeModal();openCampaign()'}
+    {name:'Normal Mode',image:'ingamebackgrouds/igb1.png',kind:'normal',description:"The standard singleplayer and multiplayer game mode for Fates Entwined, consisting of a 1v1 against either an AI opponent or a Human opponent. Build your deck, choose a deck, and play a match without affecting your ELO.",single:"openFreePlayPath('ai',false)",multi:"openFreePlayPath('human',false)"},
+    {name:'Headmaster’s Challenge',image:'pfp/pfp6.png',kind:'headmaster',description:"Jorge Alvarez's seat in Havano, although High and powerful, is still beset by the former proponents of the Old Elite. Take upon his role as Esteemed Headmaster of The Company, complete with all of the resources that The Company has to offer, and decisively repel those that would threaten the Freedom of Caribbea.",single:"openFreePlayPath('ai',true)",multi:"openFreePlayPath('human',true)"},
+    {name:'Jeremiah’s Expedition',image:'pfp/pfp57.png',kind:'expedition',description:"From the scorching expanses of the Taklamakan to the frigid wastes of the Canadian tundra, Jeremiah's Expeditions are what builds ALPINE's web of contacts while simultaneously performing special operations that subtely change the fate of nations and of the world. Embark now on a new expedition, and may you travel to all the corners of the known world.",single:'closeModal();openCampaign()',multi:'closeModal();openCampaign()'}
   ];
   return '<div class="freeplay-mode-shell freeplay-mode-selection"><section class="freeplay-mode-hero"><div><div class="freeplay-mode-kicker">FREE PLAY</div><h2>Choose Your Mode</h2></div></section><button class="freeplay-settings-open" type="button" onclick="closeModal();setTimeout(()=>openFreePlaySettings(),100);"><span class="freeplay-settings-open-seal freeplay-settings-open-seal-left" aria-hidden="true"><i></i></span><span class="freeplay-settings-open-copy"><small>Room Configuration</small><b>Game Settings</b><em><span class="freeplay-settings-rule"><small>Landscape</small><strong>'+escapeHtml(freePlaySettingsLandscapeSummary(settings))+'</strong></span><span class="freeplay-settings-rule"><small>Turn Timer</small><strong>'+escapeHtml(freePlaySettingsTimerSummary(settings))+'</strong></span></em></span><span class="freeplay-settings-open-seal freeplay-settings-open-seal-right" aria-hidden="true"><i></i></span></button><div class="freeplay-settings-inline-note">Room settings note: the first player to enter a Free Play room sets the landscape and timer for both players.</div><div class="freeplay-mode-grid">'+entries.map(e=>'<section class="freeplay-mode-card '+e.kind+'"><span class="freeplay-mode-art"><img src="'+e.image+'" alt="" draggable="false"></span><span class="freeplay-mode-copy"><span class="freeplay-mode-label">'+e.name+'</span><em>'+e.description+'</em></span><div class="freeplay-mode-actions"><button type="button" class="freeplay-mode-cta" onclick="'+e.single+'">Singleplayer</button><button type="button" class="freeplay-mode-cta" onclick="'+e.multi+'">Multiplayer</button></div></section>').join('')+'</div></div>';
 }
@@ -2090,6 +2090,40 @@ try {
   window.fateWarmFreePlayMenuAssets = warmFreePlayMenuAssets;
 } catch(e) {}
 
+// Fit the complete menu as one composition; no internal scroll areas.
+function fitFreePlayMenu(box) {
+  window._freePlayFitCleanup?.();
+  const root=document.getElementById('modal');
+  let frame=0,closed=false;
+  const fit=()=>{
+    frame=0;
+    if(closed)return;
+    if(!root?.classList.contains('on')||!box.querySelector('.freeplay-mode-selection')){cleanup();return;}
+    const viewport=window.visualViewport;
+    const width=viewport?.width||window.innerWidth,height=viewport?.height||window.innerHeight;
+    const scale=Math.min(1,Math.max(1,width-24)/box.offsetWidth,Math.max(1,height-24)/box.offsetHeight);
+    box.style.setProperty('--freeplay-fit',String(scale));
+  };
+  const schedule=()=>{if(!closed&&!frame)frame=requestAnimationFrame(fit);};
+  const sizeObserver=new ResizeObserver(schedule);
+  const contentObserver=new MutationObserver(schedule);
+  const cleanup=()=>{
+    if(closed)return;closed=true;cancelAnimationFrame(frame);
+    sizeObserver.disconnect();contentObserver.disconnect();
+    window.removeEventListener('resize',schedule);
+    window.visualViewport?.removeEventListener('resize',schedule);
+    box.style.removeProperty('--freeplay-fit');
+    if(window._freePlayFitCleanup===cleanup)window._freePlayFitCleanup=null;
+  };
+  window._freePlayFitCleanup=cleanup;
+  sizeObserver.observe(box);
+  contentObserver.observe(root,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
+  window.addEventListener('resize',schedule);
+  window.visualViewport?.addEventListener('resize',schedule);
+  document.fonts?.ready.then(schedule);
+  fit();
+}
+
 function openFreePlayMenu(options) {
   const opts = options || {};
   const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -2110,7 +2144,7 @@ function openFreePlayMenu(options) {
     {immediate:true, skipDecorate:true}
   );
   const modalBox = document.querySelector('#modal .modal');
-  if(modalBox) modalBox.classList.add('freeplay-mode-modal');
+  if(modalBox){modalBox.classList.add('freeplay-mode-modal');fitFreePlayMenu(modalBox);}
 }
 
 

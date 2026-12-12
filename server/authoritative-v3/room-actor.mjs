@@ -1,3 +1,4 @@
+import {poisonTimerMultiplier} from '../../shared/engine/cards/yachimata.mjs';
 import {reduceFourPlayerCommand,projectFourPlayerState} from '../../shared/engine/four-player.mjs';
 import {seatSide,seatForPlayer,bindSeat,canAnswerSeatPrompt} from '../../shared/engine/four-player-seats.mjs';
 const participants=state=>state.fourPlayer?state.fourPlayer.seats.map(s=>({id:s.playerId})):state.players;
@@ -169,7 +170,7 @@ export class AuthoritativeRoomActor {
     return {
       playerId:player.id,
       turnSignature:`${this.state.matchId}:${this.state.turn}:${this.state.activePlayer}`,
-      timeoutMs:Math.max(20000, Math.min(600000, timeoutMs)),
+      timeoutMs:Math.max(10000, Math.min(600000, timeoutMs)) * poisonTimerMultiplier(this.state),
       command:{
         commandId:`server-turn-timeout:${this.state.turn}:${this.state.activePlayer}:${timeoutSeat ?? 'normal'}`,
         matchId:this.state.matchId,

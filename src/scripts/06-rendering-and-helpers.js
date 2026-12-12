@@ -506,7 +506,7 @@ function isElectronCardImageRuntime() {
 }
 function getRuntimeCardImageSrc(src, role) {
   if(/^128\.png(?:[?#]|$)/.test(String(src||'')))return '128.png?v=6d09e4276551';
-  const refreshedArtVersions={"86": "20261125-new-art", "103": "20261125-new-art", "bh21": "eafe10d4d5b1", "108": "3a31783c0a90", "109": "20261109-new-art", "110": "9a612fa44a10", "111": "74d40b6aa868", "112": "e4f6f817509c", "113": "6f1a7a14be76", "114": "311af41dcce1", "115": "b85cd436dea2", "116": "b779d5cc4592", "117": "4b8a523f8e83", "118": "3c4bd09948da", "120": "b549245e0626"};
+  const refreshedArtVersions={"20":"20261211-shield-wall","86": "20261125-new-art", "103": "20261125-new-art", "bh21": "eafe10d4d5b1", "108": "3a31783c0a90", "109": "20261109-new-art", "110": "9a612fa44a10", "111": "74d40b6aa868", "112": "e4f6f817509c", "113": "6f1a7a14be76", "114": "311af41dcce1", "115": "b85cd436dea2", "116": "b779d5cc4592", "117": "4b8a523f8e83", "118": "3c4bd09948da", "120": "b549245e0626"};
   const refreshedArtId=String(src||'').split(/[.?]/)[0];
   if(refreshedArtVersions[refreshedArtId]) src=refreshedArtId+'.png?v='+refreshedArtVersions[refreshedArtId];
   if(/^109\.png(?:[?#]|$)/.test(String(src||'')))return src;
@@ -619,7 +619,7 @@ function presentJimmyDynamicFateGain(card, value) {
 function getCachedEffectiveFate(card, z) {
   if(!card) return 0;
   // Projected Fate can change while a hidden card's local fields stay identical.
-  if(G?._phase7ZoneScores && Number.isFinite(card._authoritativeFate)) return card._authoritativeFate;
+  if(G?._phase7CurrentMultiplayer === true && G?._phase7ZoneScores && Number.isFinite(card._authoritativeFate)) return card._authoritativeFate;
   if(!_renderCalcCache || typeof getEffectiveFate !== 'function') {
     const value = getEffectiveFate(card, z);
     presentJimmyDynamicFateGain(card, value);
@@ -667,7 +667,7 @@ function getCachedBaseZoneScore(z, player) {
 function getCachedZoneScore(z, player) {
   // Hidden identities and effects are absent from the opponent's projection.
   // Use the complete authority total before consulting any local render cache.
-  if(Number.isFinite(G?._phase7ZoneScores?.[z]?.[player])) return G._phase7ZoneScores[z][player];
+  if(G?._phase7CurrentMultiplayer === true && Number.isFinite(G?._phase7ZoneScores?.[z]?.[player])) return G._phase7ZoneScores[z][player];
   if(!_renderCalcCache || typeof getZoneScore !== 'function') return getZoneScore(z, player);
   const key = z + ':' + player;
   if(_renderCalcCache.zoneScores.has(key)) return _renderCalcCache.zoneScores.get(key);
@@ -2164,7 +2164,7 @@ function showLandscapeChoiceModal(page, onChoose, promptState) {
   const selectActionStart = currentPage > 0 ? 1 : 0;
   const body = '<div class="landscape-choice-grid">' + shown.map(function(entry, idx){
     const landscape = entry.landscape || {};
-    const blockReason = choiceState.sourceCard && String(choiceState.sourceCard.id || '') === '82' && typeof getFelicitaLandscapeChangeBlockReason === 'function'
+    const blockReason = choiceState.ignoreRestrictions !== true && typeof getFelicitaLandscapeChangeBlockReason === 'function'
       ? getFelicitaLandscapeChangeBlockReason(entry.id)
       : '';
     return '<button type="button" class="landscape-choice-card' + (blockReason ? ' is-blocked' : '') + '" data-landscape-action-index="' + (selectActionStart + idx) + '" data-landscape-id="' + escapeHtml(entry.id) + '" data-landscape-block-reason="' + escapeHtml(blockReason) + '">' +
@@ -2173,7 +2173,7 @@ function showLandscapeChoiceModal(page, onChoose, promptState) {
         '<div class="landscape-choice-kicker">Landscape ' + entry.num + '</div>' +
         '<div class="landscape-choice-title">' + escapeHtml(landscape.name || ('Landscape ' + entry.num)).replace(/:\s+/, ':<br>') + '</div>' +
         '<div class="landscape-choice-desc">' + escapeHtml(landscape.description || '') + '</div>' +
-        (blockReason ? '<div class="landscape-choice-blocked">Unavailable during the final four turns</div>' : '') +
+        (blockReason ? '<div class="landscape-choice-blocked">' + escapeHtml(blockReason) + '</div>' : '') +
       '</div>' +
     '</button>';
   }).join('') + '</div>' +
@@ -2183,7 +2183,7 @@ function showLandscapeChoiceModal(page, onChoose, promptState) {
   shown.forEach(function(entry){
     actions.push({label:'Choose ' + (entry.landscape && entry.landscape.shortName ? entry.landscape.shortName : ('Landscape ' + entry.num)), pri:true, hidden:true, action:function(){
       if(choiceState.committed) return;
-      if(choiceState.sourceCard && String(choiceState.sourceCard.id || '') === '82' && typeof getFelicitaLandscapeChangeBlockReason === 'function') {
+      if(choiceState.ignoreRestrictions !== true && typeof getFelicitaLandscapeChangeBlockReason === 'function') {
         const blockReason = getFelicitaLandscapeChangeBlockReason(entry.id);
         if(blockReason) {
           if(typeof showFelicitaLandscapeChangeBlockedBanner === 'function') showFelicitaLandscapeChangeBlockedBanner(blockReason);
@@ -4245,15 +4245,15 @@ function getCardVisualData(card, viewerP = getPerspectivePlayerIndex(), options 
   return {
     card,
     isHidden: true,
-    name: 'Face-Down Card',
-    ability: 'Hidden',
-    effect: 'This card is face down. Its effect is inactive and its Fate is not counted until it is flipped face up.',
-    type: 'Face Down',
-    aff: 'hidden',
-    rarity: 'hidden',
-    fate: 0,
+    name: '?',
+    ability: '?',
+    effect: '?',
+    type: '?',
+    aff: '?',
+    rarity: '?',
+    fate: '?',
     currentFate: 0,
-    displayFate: '—',
+    displayFate: '?',
     img: 'back.png',
     runtimeImg: 'back.png',
     cost: 0,
@@ -4598,7 +4598,8 @@ function renderHand() {
   const cp = getPerspectivePlayerIndex();
   const canActFromHand = (cp === G.currentPlayer) && !window.isFourPlayerHandReadOnly?.();
   const canInspectHand = !G._isSpectator || G._onlineRole === 'spectator';
-  const hand = (((G._fourPlayerOnline?window.getLiveFourPlayerVisiblePlayer?.(cp):G._fourPlayer && window.getFourPlayerVisiblePlayer?.(cp))) || G.players[cp]).hand.filter(function(card){ return !(card && card._drawPresentationPending) && !window.isSebastianFishHidden?.(card); });
+  const visibleHandPlayer = ((G._fourPlayerOnline?window.getLiveFourPlayerVisiblePlayer?.(cp):G._fourPlayer && window.getFourPlayerVisiblePlayer?.(cp))) || G.players[cp];
+  const hand = visibleHandPlayer.hand.filter(function(card){ return !(card && card._drawPresentationPending) && !window.isSebastianFishHidden?.(card); });
   const hc = document.getElementById('hand-cards');
   if(!hc) return;
   if(window.FateMatchRendererAdapter && typeof window.FateMatchRendererAdapter.ownsHand === 'function' && window.FateMatchRendererAdapter.ownsHand()){
@@ -4609,7 +4610,7 @@ function renderHand() {
     const lblEl = document.getElementById('hand-lbl');
     if(lblEl) {
       const showAiThinking = !canActFromHand && G.aiEnabled && cp === G.aiPlayer;
-      const nameStr = canActFromHand ? G.players[cp].name+'\'s Hand' : G.players[cp].name+'\'s Hand' + (showAiThinking ? ' (AI thinking)' : '');
+      const nameStr = canActFromHand ? visibleHandPlayer.name+'\'s Hand' : visibleHandPlayer.name+'\'s Hand' + (showAiThinking ? ' (AI thinking)' : '');
       const labelSig = [nameStr, countText].join('|');
       if(labelSig !== _lastHandLabelSignature) {
         _lastHandLabelSignature = labelSig;
@@ -4714,7 +4715,7 @@ function renderHand() {
   const lblEl = document.getElementById('hand-lbl');
   if(lblEl) {
     const showAiThinking = !canActFromHand && G.aiEnabled && cp === G.aiPlayer;
-    const nameStr = canActFromHand ? G.players[cp].name+'\'s Hand' : G.players[cp].name+'\'s Hand' + (showAiThinking ? ' (AI thinking)' : '');
+    const nameStr = canActFromHand ? visibleHandPlayer.name+'\'s Hand' : visibleHandPlayer.name+'\'s Hand' + (showAiThinking ? ' (AI thinking)' : '');
     const labelSig = [nameStr, countText].join('|');
     if(labelSig !== _lastHandLabelSignature) {
       _lastHandLabelSignature = labelSig;
@@ -5013,7 +5014,8 @@ function renderZoneScores() {
     if(el){
       const scoreTip = getZoneScoreTooltip(z, s0, s1);
       const sig = [s0, s1, visibleCtrl, scoreTip, concealed?1:0].join('|');
-      if(G._zoneScoreRenderSigs[z] !== sig) {
+      if(el.dataset.zoneScoreSignature !== sig) {
+        el.dataset.zoneScoreSignature = sig;
         G._zoneScoreRenderSigs[z] = sig;
         el.className='zone-score-card'+(visibleCtrl>=0?' ctrl':'');
         el.removeAttribute('title');
@@ -5879,6 +5881,7 @@ function renderTopbarEffects() {
   if(typeof normalizeRiveraEffects === 'function') normalizeRiveraEffects();
   const allEffects = [];
   allEffects.push(...getMerchantStatusBanners(G));
+  allEffects.push(...(window.getYachimataBanners?.()||[]));
   if(G._fourPlayer && G.players[0]?._emeraldDrawPhaseLocked)allEffects.push({icon:getStatusEffectIcon('emerald-draw-lock'),label:'Draw Phase Locked',cardName:'The Children with Emerald Eyes',cardAbility:'Draw Phase Locked',cardEffect:'This ally cannot draw during their Draw Phase. Other card effects can still draw cards.',owner:0,extraClass:'effect-pill-chaparral'});
   const saboteurBanner=getSaboteurStatusBanner(G);
   if(saboteurBanner)allEffects.push(saboteurBanner);
@@ -5955,11 +5958,11 @@ function renderTopbarEffects() {
       const redirect = status.characterRedirected ? 'Its Character redirect has already been used.' : 'The next revealed Character is sent to the bottom of the deck.';
       add('71', 'fort_calvin', 'Fort Calvin Watcher', 'All Eyes on the I-15', 'Reveals the next ' + remaining + ' eligible opponent Draw Phase card' + (remaining === 1 ? '' : 's') + '. ' + redirect, 'effect-pill-fort-calvin');
     }else if(type === 'SUPPORTER_EFFECTS_BLOCKED' && remaining > 0){
-      add('18', 'semper', '1st US Marines', 'Semper Fidelis', 'The affected player cannot activate Supporter effects this turn.', 'effect-pill-semper');
+      add('18', 'semper', '1st US Marines', 'Semper Fidelis', 'All affected opposing Supporter effects are suppressed until the end of their next turn, including ongoing effects.', 'effect-pill-semper');
     }else if(type === 'MORALE_DAMAGE_INFLICTED_ZERO' && remaining > 0){
       const activeNow = Number(status.activeFromTurn) <= Number(G.turn);
       add('20', 'shield_wall', 'South Wind Spearman', 'Shield Wall', activeNow
-        ? 'The affected opponent inflicts 0 Morale Damage during this turn.'
+        ? 'Immune to Morale Damage through the end of the opponent’s next turn. Morale payments and Desperate Reinforcement still apply.'
         : "During the affected opponent's next turn, they inflict 0 Morale Damage.", 'effect-pill-shield-wall');
     }else if(type === 'ZONE_ACTIONS_BLOCKED' && remaining > 0){
       const zone = Number.isInteger(Number(status.zone)) ? 'Zone ' + (Number(status.zone) + 1) : 'The selected zone';
@@ -6005,7 +6008,7 @@ function renderTopbarEffects() {
         'guerilla',
         'Wine Country Guerilla',
         'A Gun Behind Every Grapevine',
-        'Wine Country Guerilla is infiltrating the opposing hand. At the start of that player\'s turn, it reduces a random eligible hand card by 2 Fate. ' + remaining + ' turn' + (remaining === 1 ? '' : 's') + ' remaining.',
+        'Wine Country Guerilla is infiltrating the opposing hand. At the start of that player\'s turn, it reduces a random eligible hand card by 3 Fate. ' + remaining + ' turn' + (remaining === 1 ? '' : 's') + ' remaining.',
         'effect-pill-guerilla'
       );
     }else if(type === 'PERMANENT_DRAW_PHASE_LOCK'){
@@ -6081,8 +6084,7 @@ function renderTopbarEffects() {
       statusInstanceKey:'south-wind-fortified:' + owner
     });
   });
-  if(pressureCardReworks && G._phase7CurrentMultiplayer !== true && G._southWindMoraleBlock){
-    const block=G._southWindMoraleBlock;
+  for(const block of (G._phase7CurrentMultiplayer ? [] : G._southWindMoraleBlocks || (G._southWindMoraleBlock?[G._southWindMoraleBlock]:[]))){
     const owner=Number(block.sourcePlayer);
     const activeNow=Number(block.activeFromTurn)<=Number(G.turn);
     allEffects.push({
@@ -6091,7 +6093,7 @@ function renderTopbarEffects() {
       cardName:'South Wind Spearman',
       cardAbility:'Shield Wall',
       cardEffect:activeNow
-        ? 'Your opponent inflicts 0 Morale Damage during this turn.'
+        ? 'Immune to Morale Damage through the end of the opponent’s next turn. Morale payments and Desperate Reinforcement still apply.'
         : "During your opponent's next turn, they inflict 0 Morale Damage.",
       owner:owner===0||owner===1?owner:myP,
       turnsLeft:1,
@@ -6297,7 +6299,7 @@ function renderTopbarEffects() {
         label:'A Gun Behind Every Grapevine',
         cardName:wineCountryCard ? wineCountryCard.name : 'Wine Country Guerilla',
         cardAbility:wineCountryCard ? wineCountryCard.ability : 'A Gun Behind Every Grapevine',
-        cardEffect:'Wine Country Guerilla is infiltrating the opposing hand. At the start of that opponent\'s turn, it reduces a random eligible card in their hand by 2 Fate. ' + turns + ' turn' + (turns === 1 ? '' : 's') + ' remaining.',
+        cardEffect:'Wine Country Guerilla is infiltrating the opposing hand. At the start of that opponent\'s turn, it reduces a random eligible card in their hand by 3 Fate. ' + turns + ' turn' + (turns === 1 ? '' : 's') + ' remaining.',
         owner:sourceOwner,
         extraClass:'effect-pill-guerilla',
         effectInstanceCount:count,
@@ -7717,7 +7719,7 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
   }
   if(typeof resetModalChrome === 'function') resetModalChrome();
   const viewerP = getPerspectivePlayerIndex();
-  const hideCard = !!(fromBoard && isFaceDownCard(card) && card.owner !== viewerP);
+  const hideCard = !!((fromBoard||getBoardCardPosition(card)) && ((isFaceDownCard(card)&&card.owner!==viewerP)||(Number(card.owner)!==Number(viewerP)&&window.FateSaboteurClouds?.veilKey(G,viewerP))));
   const aff=AFF_COLOR[card.aff]||'#2a2a3a';
   const body=document.getElementById('modal-body');
   if(!body) return;
@@ -7740,7 +7742,7 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
   const voiceButton = (!hideCard && visual.type !== 'Supporter' && !isAdaptiveTacticsToken)
     ? `<button type="button" class="card-voice-btn" aria-label="Play next card voice" onclick="event.stopPropagation(); if(typeof playCardInformationAudio==='function') playCardInformationAudio('${escapeHtml(card.id)}',this);">♪</button>`
     : '';
-  const trackerHtml = buildCardDetailTrackerHTML(card, viewerP, hideCard);
+  const trackerHtml = hideCard ? '<div class="cd-live-tracker">?</div>' : buildCardDetailTrackerHTML(card, viewerP, false);
   const lowMoraleExpiryBanner = !hideCard ? buildLowMoraleSupporterWarningHTML(card) : '';
   const moscowTenureBanner = !hideCard ? buildMoscowSupporterTenureHTML(card) : '';
   const copiedPassiveName = (!hideCard && String(card.id || '') === '37') ? (card._copiedPassiveName || card.copiedPassiveName || '') : '';
@@ -7771,7 +7773,7 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
         <div class="cd-pills" data-card-affiliation="${escapeHtml(visual.aff || 'neutral')}">
           <span class="pill type">${visual.type}${visual.cost>0?` (${visual.xCost?'X':visual.cost})`:''}</span>
            <span class="pill fate">${visual.fate} Fate</span>
-          ${typeof window.getCardPressurePillHTML === 'function' ? window.getCardPressurePillHTML(card) : ''}
+          ${!hideCard && typeof window.getCardPressurePillHTML === 'function' ? window.getCardPressurePillHTML(card) : ''}
            <span class="pill affiliation">${AFF_LABEL[visual.aff]||visual.aff}</span>
           <span class="pill rarity">${rarityLabel}</span>
         </div>
@@ -7779,7 +7781,7 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
         ${copiedPassiveBanner}
         ${pierogiHandBanner}
         <div class="cd-eff">${escapeHtml(visual.effect)}</div>
-        ${!hideCard && card.flavor?`<div class="cd-flavor">${card.flavor}</div>`:''}
+        ${hideCard?'<div class="cd-flavor">?</div>':card.flavor?`<div class="cd-flavor">${card.flavor}</div>`:''}
       </div>
     </div>`;
   if(useCanvasArt) {
@@ -7805,6 +7807,7 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
     acts.appendChild(lore);
   }
   acts.appendChild(close);
+  if(!hideCard)window.appendArmyOrdersButton?.(card,fromHand,acts);
   if(typeof G !== 'undefined' && G && G._phase7CurrentMultiplayer === true
     && typeof window.fatePhase7PopulateCardActions === 'function'
     && window.fatePhase7PopulateCardActions(card, !!fromHand, !!fromBoard, acts)){
@@ -10736,20 +10739,20 @@ function showCardInfoOverlay(card) {
   var cardArt = visual.img
     ? (useCanvasArt ? '<canvas class="cd-img-canvas" aria-hidden="true"></canvas>' : '<img src="'+visual.img+'" alt="'+escapeHtml(visual.name)+'" decoding="async" loading="eager" fetchpriority="high">')
     : '<span class="cd-fallback">'+getAffIcon(visual.aff)+'</span>';
-  var voiceButton = (visual.type !== 'Supporter')
+  var voiceButton = (!visual.isHidden && visual.type !== 'Supporter')
     ? '<button type="button" class="card-voice-btn" aria-label="Play next card voice" onclick="event.stopPropagation(); if(typeof playCardInformationAudio===\'function\') playCardInformationAudio(\''+escapeHtml(card.id)+'\',this);">&#9835;</button>'
     : '';
-  var loreButton = (typeof window.hasCardLorePage === 'function' && window.hasCardLorePage(card))
+  var loreButton = (!visual.isHidden && typeof window.hasCardLorePage === 'function' && window.hasCardLorePage(card))
     ? '<button type="button" class="btn sm cio-lore">Lore</button>'
     : '';
   var affLabel = (typeof AFF_LABEL !== 'undefined' && AFF_LABEL[visual.aff]) ? AFF_LABEL[visual.aff] : visual.aff;
   var rarityLabel = getCardRarityLabel(visual.rarity);
   var copiedPassiveName = (String(card.id || '') === '37') ? (card._copiedPassiveName || card.copiedPassiveName || '') : '';
   var copiedPassiveEffect = (String(card.id || '') === '37') ? (card._copiedPassiveEffect || card.copiedPassiveEffect || '') : '';
-  var copiedPassiveBanner = buildFrenchFusiliersCopyBannerHTML(copiedPassiveName, copiedPassiveEffect, visual) + buildWhisperTokenCopyBannerHTML(card) + buildTaylorCopyBannerHTML(card, visual);
-  var trackerHtml = buildCardDetailTrackerHTML(card, typeof getPerspectivePlayerIndex === 'function' ? getPerspectivePlayerIndex() : 0, false);
-  var lowMoraleExpiryBanner = buildLowMoraleSupporterWarningHTML(card);
-  var moscowTenureBanner = buildMoscowSupporterTenureHTML(card);
+  var copiedPassiveBanner = visual.isHidden ? '' : buildFrenchFusiliersCopyBannerHTML(copiedPassiveName, copiedPassiveEffect, visual) + buildWhisperTokenCopyBannerHTML(card) + buildTaylorCopyBannerHTML(card, visual);
+  var trackerHtml = visual.isHidden ? '<div class="cd-live-tracker">?</div>' : buildCardDetailTrackerHTML(card, typeof getPerspectivePlayerIndex === 'function' ? getPerspectivePlayerIndex() : 0, false);
+  var lowMoraleExpiryBanner = visual.isHidden ? '' : buildLowMoraleSupporterWarningHTML(card);
+  var moscowTenureBanner = visual.isHidden ? '' : buildMoscowSupporterTenureHTML(card);
   var overlay = document.createElement('div');
   overlay.className = 'card-info-overlay';
   overlay.innerHTML =
@@ -10764,14 +10767,14 @@ function showCardInfoOverlay(card) {
           '<div class="cd-pills" data-card-affiliation="'+escapeHtml(visual.aff || 'neutral')+'">'+
              '<span class="pill type">'+visual.type+(visual.cost>0?' ('+(visual.xCost?'X':visual.cost)+')':'')+'</span>'+
               '<span class="pill fate">'+visual.fate+' Fate</span>'+
-            (typeof window.getCardPressurePillHTML === 'function' ? window.getCardPressurePillHTML(card) : '')+
+            (!visual.isHidden && typeof window.getCardPressurePillHTML === 'function' ? window.getCardPressurePillHTML(card) : '')+
              '<span class="pill affiliation">'+affLabel+'</span>'+
             '<span class="pill rarity">'+rarityLabel+'</span>'+
           '</div>'+
           trackerHtml+
           copiedPassiveBanner+
           '<div class="cd-eff">'+escapeHtml(visual.effect)+'</div>'+ 
-          (card.flavor ? '<div class="cd-flavor">'+card.flavor+'</div>' : '')+
+          (visual.isHidden ? '<div class="cd-flavor">?</div>' : card.flavor ? '<div class="cd-flavor">'+card.flavor+'</div>' : '')+
         '</div>'+
       '</div>'+
       '<div class="cio-acts">'+loreButton+'<button type="button" class="btn sm cio-close">Close</button></div>'+
@@ -10974,6 +10977,8 @@ function showMariaDiscardBadge(targetCard, count, z, r, c) {
 
 
 const CINEMATIC_VOICELINES = Object.freeze({
+  '131': 'Unlimited Pooooower!',
+  '132': 'The fucking bass is fucking raw',
   '128': 'I have no mouth but I must scream',
   '127': 'Systems. Online. Weapons. Opertional. Victory. Imminent',
   '126': 'Fire and Lightning, Cipher Storm!',
@@ -11241,6 +11246,7 @@ if(typeof window !== 'undefined' && !window.__fateLegacyConsolidationQueueCleanu
   window.__fateLegacyConsolidationQueueCleanupInstalled = true;
 }
 function showConsolidationCinematic(card, opts) {
+  if(card&&Number(card.owner)!==Number(getPerspectivePlayerIndex())&&window.FateSaboteurClouds?.veilKey(G,getPerspectivePlayerIndex()))return false;
   if(typeof G !== 'undefined' && G && G._aiAbort && !document.getElementById('s-game')?.classList.contains('active')) return false;
   if(!card) return false;
   if(String(card.rarity || '').toLowerCase() === 'circle') return false;
@@ -11720,6 +11726,7 @@ function queueEffectActivationCinematic(card, options, key) {
 }
 
 function showEffectActivationCinematic(card, opts) {
+  if(card&&Number(card.owner)!==Number(getPerspectivePlayerIndex())&&window.FateSaboteurClouds?.veilKey(G,getPerspectivePlayerIndex()))return false;
   // Reveal only the presentation copy to its controller. The live card stays
   // face down, and queued cinematics retain the same opponent visibility guard.
   const visibilitySource = card?._hiddenActivationSource || card;

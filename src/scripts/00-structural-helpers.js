@@ -595,6 +595,7 @@ function canApparitionDiscard(source, card, z, r, c, player) {
 
 function isOpponentEffectOnlyImmuneCard(card) {
   if(!card) return false;
+  if(typeof window !== 'undefined' && window.getCustardStatuses?.().some(s=>Number(s.playerIndex)===Number(card.controller ?? card.owner))) return true;
   if(String(card.id || '') === '124') return true;
   if(card._igb24OpponentEffectImmune === true || card._immuneByMakenna === true || card.opponentEffectImmune === true) return true;
   if(typeof G === 'undefined' || !G || !Array.isArray(G.board)) return false;
@@ -898,6 +899,9 @@ function getFelicitaLandscapeChangeBlockReason(targetId) {
   if(currentId === 'igb24' && turn >= 16 && (!nextId || nextId !== currentId)) {
     return 'The Moscow Protest cannot be changed away from once Turn 16 begins.';
   }
+  if(nextId === 'igb24' && turn >= 16 && turn <= 20) {
+    return 'Dawn of a Revolution cannot be entered on turns 16–20.';
+  }
   const currentResolutionTurn = getTimedLandscapeResolutionTurn(currentId);
   if(currentResolutionTurn && !resolvedTurns[currentId] && turn >= currentResolutionTurn - 4 && (!nextId || nextId !== currentId)) {
     const currentName = currentId === 'igb2' ? 'ALPINE Headquarters' : 'Qingdao';
@@ -1065,6 +1069,7 @@ function getHandCardEffectModifiers(card) {
     addRow({key:'wodny-potok-villager',name:'A Snowy Village',
       text:'Wodny Potok Villager: searched into hand; cost reduced by 2 (minimum 0).',costDelta:-reduction});
   }
+  if(Number(card.counters?.sandomanFate)>0)addRow({key:'lightning-charge',name:'Lightning Charge',text:'Permanently strengthened in the deck by Sandoman.',fateDelta:Number(card.counters.sandomanFate)});
   if (Array.isArray(card._handEffectModifiers)) card._handEffectModifiers.forEach(addRow);
   // Renderer snapshots and authoritative picker projections expose the same
   // rows without the legacy underscore. Accept both shapes so every picker
@@ -1135,7 +1140,7 @@ function activateUsMarinesSuppressionEffect(player, opponent, options) {
   options = options || {};
   G.oppSuppressedNextTurn = true;
   G.suppressTarget = opponent;
-  if (!options.silent && typeof toast === 'function') toast('Opponent Supporter effects suppressed next turn!');
+  if (!options.silent && typeof toast === 'function') toast('Opponent Supporter effects suppressed now and through their next turn!');
   if (typeof updateTopBar === 'function') updateTopBar();
   if (typeof refreshStatusEffectsNow === 'function') refreshStatusEffectsNow();
   return true;
@@ -1345,7 +1350,7 @@ function showWineCountryGuerillaSentBanner(options = {}) {
 
 function showWineCountryGuerillaFateBanner(cardName, options = {}) {
   const safeName = String(cardName || 'A card');
-  const message = safeName + ' lost 2 Fate from Wine Country Guerilla.';
+  const message = safeName + ' lost 3 Fate from Wine Country Guerilla.';
   if(typeof toast === 'function') toast(message, options.durationMs || 3600);
   return message;
 }
@@ -1375,7 +1380,8 @@ function fatePushDiscard(playerIndex, cardOrCards, options = {}) {
         delete card._stolenByRobo;
         delete card._roboOrigOwner;
         card.owner = originalOwner;
-        G.players[originalOwner].discard.push(card);
+        const originalSeat=G._fourPlayerState?.seats?.[card._fourPlayerSeat];
+        (G._fourPlayer && originalSeat?.side===originalOwner ? originalSeat.discard : G.players[originalOwner].discard).push(card);
         discarded.push(card);
         if(typeof toast === 'function') toast(card.name + ' returned to its original owner\'s discard.');
         return;
@@ -1391,7 +1397,9 @@ function fatePushDiscard(playerIndex, cardOrCards, options = {}) {
       if(typeof showWineCountryGuerillaSentBanner==='function') showWineCountryGuerillaSentBanner();
       return;
     }
-    G.players[playerIndex].discard.push(card);
+    const personalSeat=G._fourPlayerState?.seats?.[card._fourPlayerSeat];
+    const discardOwner=G._fourPlayer&&personalSeat?.side===Number(playerIndex)?personalSeat:G.players[playerIndex];
+    (discardOwner.discard||=[]).push(card);
     discarded.push(card);
   });
   try {
@@ -1524,6 +1532,7 @@ function resetMatchTransientState() {
   G.board = createEmptyBoard();
   // Projections and per-player effect counters belong only to the old match.
   G._phase7Statuses = [];
+  G._phase7ZoneScores = null;
   G._phase7Geometry = null;
   G._saboteurConcealment = null;
   G.players?.forEach(player=>{delete player._merchantDrawPhases;});
@@ -1575,6 +1584,9 @@ function resetMatchTransientState() {
   G._turnInputLockUntil = 0;
   G._aiTurnToken = 0;
   G._custardStatuses = [];
+  G._yachimataStatuses = [];
+  G._southWindMoraleBlocks = [];
+  G._southWindMoraleBlock = null;
   G._aiOpponentMemory = null;
   G._aiTurnPlan = null;
   G._aiOpponentHandModel = null;
@@ -1702,15 +1714,15 @@ function closeGameModal() {
 }
 
 function isHiddenEffectForViewer(card) {
-  if(!card?.faceDown) return false;
+  if(!card) return false;
   const viewer = typeof getPerspectivePlayerIndex === 'function' ? getPerspectivePlayerIndex() : 0;
-  return Number(card.controller ?? card.owner) !== Number(viewer);
+  return Number(card.controller ?? card.owner) !== Number(viewer) && (!!card.faceDown || !!window.FateSaboteurClouds?.veilKey(typeof G!=='undefined'?G:null,viewer));
 }
 window.isHiddenEffectForViewer = isHiddenEffectForViewer;
 
 // Keep target flashes from identifying a hidden source during asynchronous resolution.
 function beginHiddenEffectPresentation(card) {
-  if(!card?.faceDown || typeof G === 'undefined' || !G) return function(){};
+  if(!isHiddenEffectForViewer(card) || typeof G === 'undefined' || !G) return function(){};
   const match=G;
   const token={card};
   match._hiddenEffectPresentationSources ||= [];

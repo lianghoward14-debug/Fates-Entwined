@@ -441,7 +441,7 @@ function startHowardDevMode() {
   if(typeof showLandscapeChoiceModal === 'function') {
     showLandscapeChoiceModal(0, function(song){
       launchWithLandscape(song);
-    });
+    }, {ignoreRestrictions:true});
   } else {
     launchWithLandscape(null);
   }
@@ -2383,13 +2383,14 @@ function doCoinFlip() {
         G._coinWinner = heads ? 0 : 1;
         const winner = G.players[G._coinWinner]?.name || `Player ${G._coinWinner + 1}`;
         result.textContent = `${heads ? 'Heads' : 'Tails'}. ${winner} wins the flip!`;
+      window.renderJumpBallSubtitle?.(result);
         const four=G._fourPlayerOnline;
         const canChoose=four?four.seatId===(G._coinWinner===1?3:four.alliedCaptainSeat??0):G._coinWinner===G._onlinePlayerIndex;
         if(canChoose){
-          winnerText.textContent = `${winner}, choose your turn order:`;
+          winnerText.textContent = ''; 
           btns.style.display = 'block';
         }else{
-          winnerText.textContent = `Waiting for ${winner} to choose turn order.`;
+          winnerText.textContent = ''; 
           btns.style.display = 'none';
         }
       },1700);
@@ -2401,11 +2402,13 @@ function doCoinFlip() {
     coin.classList.add('spin');
     playSfx('coinFlip');
     setTimeout(()=>{
-      const heads = (typeof G._onlineRng === 'function' ? G._onlineRng() : Math.random())<.5;
+      const panda=window.pandaCoinResult?.();
+      const heads = panda?.winner!=null?panda.winner===0:(typeof G._onlineRng === 'function' ? G._onlineRng() : Math.random())<.5;
       coin.classList.remove('coin-pending');
       coin.innerHTML = renderCoinFace(heads);
       const winner = heads?G.players[0].name:G.players[1].name;
       result.textContent=`${heads ? 'Heads' : 'Tails'}. ${winner} wins the flip!`;
+      window.renderJumpBallSubtitle?.(result);
       // heads = player 1 won the flip
       G._coinWinner = heads ? 0 : 1;
       // If AI won the flip, choose based on personality preference
@@ -2420,11 +2423,11 @@ function doCoinFlip() {
           else if(prefersMixed) aiGoesFirst = (typeof G._onlineRng === 'function' ? G._onlineRng() : Math.random()) < 0.5;
           // else aggro/blitz/disruption styles prefer first (default true)
         }
-        winnerText.textContent=`${winner} chose to go ${aiGoesFirst?'first':'second'}.`;
+        winnerText.textContent = ''; 
         btns.style.display='none';
         setTimeout(()=>chooseTurn(aiGoesFirst),3200);
       } else {
-        winnerText.textContent=`${winner}, choose your turn order:`;
+        winnerText.textContent = ''; 
         btns.style.display='block';
       }
     },1700);

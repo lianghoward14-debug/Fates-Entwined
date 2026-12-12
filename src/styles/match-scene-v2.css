@@ -620,11 +620,11 @@ html.fate-match-renderer-v2-mode body #s-game.fate-renderer-v2 .landscape-panel 
 }
 
 html.fate-match-renderer-v2-mode body #modal.on {
-  z-index: 30000 !important;
+  z-index: 2147483500 !important;
 }
 
 html.fate-match-renderer-v2-mode body .card-info-overlay.on {
-  z-index: 30000 !important;
+  z-index: 2147483510 !important;
 }
 
 html.fate-match-renderer-v2-mode body #toast {

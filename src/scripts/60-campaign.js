@@ -27,9 +27,10 @@
   async function action(type,extra={}){run=await api(run.id+'/action',{method:'POST',body:{type,revision:run.revision,...extra}});render();}
   function seats(){return '<div class="campaign-party">'+run.party.map((p,i)=>'<article class="campaign-seat"><img src="'+esc(p?.photoURL||'blank.png')+'" alt=""><div><small>ALLY '+(i+1)+'</small><strong>'+esc(p?.name||'Empty seat')+'</strong>'+(p?renderRankBadge(p.rankElo,'sm'):'<span>Human players only</span>')+'<span>'+(!p?'':p.ready?'Ready':p.online?'In lobby':'Awaiting rejoin')+'</span></div></article>').join('')+'</div>';}
   function header(){return '<header class="campaign-header"><div><small>COOPERATIVE CAMPAIGN</small><h2>'+esc(run.name)+'</h2></div><div class="campaign-totals"><strong>'+run.score+'<small>CAMPAIGN SCORE</small></strong><strong>'+run.inventory.embers+'<small>EMBERS</small></strong></div></header><div class="campaign-code">PARTY CODE <b>'+esc(run.id)+'</b><span>Checkpoint saved automatically</span></div>';}
+  const atlasStages=new Map();
   function map(){
-    const lines=run.stages.slice(1).map((s,i)=>'<line x1="'+run.stages[i].x+'" y1="'+run.stages[i].y+'" x2="'+s.x+'" y2="'+s.y+'" class="'+(i<run.stage?'cleared':'')+'"/>').join('');
-    return '<div class="campaign-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="campaign-land" d="M3 55L9 33 24 25 32 40 45 15 53 21 58 7 70 12 76 29 94 10 98 34 87 53 93 70 77 83 60 73 50 92 31 78 14 87 5 74Z"/><path class="campaign-ridge" d="M18 64L27 48 37 59 48 28 61 42 69 22 83 35"/>'+lines+'</svg>'+run.stages.map((s,i)=>'<button class="campaign-node '+(i<run.stage?'cleared':i===run.stage?'current':'locked')+'" style="left:'+s.x+'%;top:'+s.y+'%" data-stage="'+i+'" aria-label="Stage '+(i+1)+': '+esc(s.name)+'"><b>'+(i<run.stage?'✓':i+1)+'</b><span>'+esc(s.name)+'</span></button>').join('')+'</div>';
+    const previous=atlasStages.get(run.id);atlasStages.set(run.id,run.stage);
+    return '<style>'+window.ExpeditionAtlas.style+'</style>'+window.ExpeditionAtlas.render(run.stage,previous);
   }
   function render(){
     if(!run)return;
@@ -48,14 +49,15 @@
       body+=map();
       if(run.phase==='complete')body+='<div class="campaign-result"><h3>Expedition complete</h3><p>Final score: '+run.score+'</p></div>';
       else if(stage){
-        body+='<div class="campaign-stage"><div><small>STAGE '+(run.stage+1)+'</small><h3>'+esc(stage.name)+'</h3><p><strong>'+esc(stage.bossName)+'</strong> — '+esc(stage.bossDescription)+'</p><p>'+stage.morale+' Headmaster Morale · ×1.25 base Zone Fate</p></div><div><strong>'+esc(stage.buff.name)+'</strong><p>'+esc(stage.buff.description)+'</p></div></div>';
+        body+='<div class="campaign-stage"><div><small>STAGE '+(run.stage+1)+'</small><h3>'+esc(window.ExpeditionAtlas.stops[Math.min(run.stage,7)][0])+'</h3><p><strong>'+esc(stage.bossName)+'</strong> — '+esc(stage.bossDescription)+'</p><p>'+stage.morale+' Headmaster Morale · ×1.25 base Zone Fate</p></div><div><strong>'+esc(stage.buff.name)+'</strong><p>'+esc(stage.buff.description)+'</p></div></div>';
         if(run.phase==='battle')controls.push(button('Enter Battle',enterBattle));
         else{controls.push(button('Campaign Deck',showDeck),button(ready?'Not Ready':'Ready',()=>action('ready')));if(run.isHost)controls.push(button('Start Stage',()=>action('start'),!allReady||run.party.filter(Boolean).some(p=>!p.online)));}
       }
     }
-    modal('Campaign',body,controls);
+    modal("Jeremiah’s Expedition",body,controls);
+    document.querySelectorAll('.atlas-stop').forEach(el=>el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
     document.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{cue();perform(()=>action('buy',{offerId:b.dataset.offer}));});
-    document.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{cue();const s=run.stages[Number(b.dataset.stage)];toast(s.name+': '+s.buff.description);});
+    document.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{cue();const s=run.stages[Number(b.dataset.stage)];toast(window.ExpeditionAtlas.stops[Number(b.dataset.stage)][0]+': '+s.buff.description);});
     poll();
   }
   function showDeck(){

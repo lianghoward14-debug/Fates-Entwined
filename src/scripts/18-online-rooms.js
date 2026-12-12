@@ -2645,6 +2645,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     if(g._onlineLastLocalEndTurnSfxKey === key) return false;
     g._onlineLastLocalEndTurnSfxKey = key;
     try{
+      if(g._fourPlayerOnline && Number(g._fourPlayerOnline.seatId)<3 && typeof window.playHeadmasterAllyReadyCue==='function'){window.playHeadmasterAllyReadyCue();return true;}
       const dedupeKey = 'end-turn:' + key;
       if(typeof window.playFateEndTurnInputCue === 'function') return window.playFateEndTurnInputCue(dedupeKey);
       if(typeof window.playSfx === 'function') {
@@ -3869,10 +3870,10 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     if(Array.isArray(networkView?.legalCommands)
       && Number(networkView.revision ?? networkView.state?.revision ?? -1)
         >= Number(phase7CurrentUiSession.view?.revision ?? phase7CurrentUiSession.view?.state?.revision ?? -1)){
-      return networkView.legalCommands;
+      return window.filterArmyOrdersCommands?.(networkView.legalCommands)||networkView.legalCommands;
     }
     return Array.isArray(phase7CurrentUiSession.view?.legalCommands)
-      ? phase7CurrentUiSession.view.legalCommands
+      ? (window.filterArmyOrdersCommands?.(phase7CurrentUiSession.view.legalCommands)||phase7CurrentUiSession.view.legalCommands)
       : [];
   }
   function phase7StableCommandValue(value){
@@ -4265,8 +4266,19 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     const state = phase7CurrentUiSession.view?.state;
     const playerIndex = Number(phase7CurrentUiSession.view?.playerIndex);
     closeModal();
-    pickCardFromAnyZone('Mass Snowball: select one opponent card for all available Snowball Fights.', target=>{
-      if(!target || Number(target.owner) === playerIndex) return;
+    const entries=[];
+    for(const [z,zone] of (gameState()?.board||[]).entries())for(const [r,row] of zone.entries())for(const [c,card] of row.entries()){
+      if(card && Number(card.controller ?? card.owner)!==playerIndex)entries.push({card,z,r,c});
+    }
+    if(!entries.length){toast('No valid targets');return;}
+    // This picker collects a batch preference, not an answer to a server
+    // prompt. Only the following ACTIVATE_EFFECT / ANSWER_PROMPT commands
+    // change the match; the retired PICK_ZONE transport must not intercept it.
+    window.showBoardTargetPicker({title:'Mass Snowball',prompt:'Select one opponent card for all available Snowball Fights.',
+      maxCount:1,confirmLabel:'Confirm',viewerPlayerIndex:playerIndex,zones:[0,1,2],entries,
+      onlineClientOwnedChoice:true}, chosen=>{
+      const target=chosen?.[0]?.card;
+      if(!target || Number(target.controller ?? target.owner) === playerIndex) return;
       phase7MassSnowball = {
         matchId:String(state.matchId), turn:Number(state.turn), playerIndex,
         targetIid:String(target.iid),
@@ -4274,11 +4286,11 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
         nextIndex:0, activeSourceIid:'', pending:false, lastRevision:-1
       };
       phase7AdvanceMassSnowball();
-    }, cell=>cell && Number(cell.owner) !== playerIndex);
+    });
   }
   function phase7ChooseCommand(matches, label, options){
     const choices = Array.isArray(matches) ? matches.filter(Boolean) : [];
-    const blackRoseFaceUp=choices.find(command=>String(command?.type||'')==='SET_CARD'&&command?.payload?.faceDown!==true&&['102','104','105','107'].includes(String(phase7FindAnyCard(command?.payload?.cardIid)?.id||'')));
+    const blackRoseFaceUp=choices.find(command=>String(command?.type||'')==='SET_CARD'&&command?.payload?.faceDown!==true&&choices.some(c=>c.type==='SET_CARD'&&c.payload?.faceDown===true&&c.payload.cardIid===command.payload.cardIid));
     const blackRoseFaceDown=choices.find(command=>String(command?.type||'')==='SET_CARD'&&command?.payload?.faceDown===true&&String(command?.payload?.cardIid||'')===String(blackRoseFaceUp?.payload?.cardIid||''));
     if(blackRoseFaceUp&&blackRoseFaceDown){
       window.showFaceDownPlacementChoice(phase7FindAnyCard(blackRoseFaceUp.payload.cardIid),choices=>phase7SubmitCommand({...blackRoseFaceUp,payload:{...blackRoseFaceUp.payload,...choices}},options),choices=>phase7SubmitCommand({...blackRoseFaceDown,payload:{...blackRoseFaceDown.payload,...choices}},options));
@@ -4700,10 +4712,10 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     return {state:phase7CurrentUiSession.view?.state,
       commands:phase7CurrentCommands().filter(command=>command?.type === 'SUPPORT_COMPANY')};
   };
-  window.fatePhase7UseSupportCompany = function(ability, cardId, category){
+  window.fatePhase7UseSupportCompany = function(ability, cardId, category, reroll=false){
     if(!phase7CurrentUiActive()) return Promise.resolve(false);
     const command = phase7CurrentCommands().find(candidate=>candidate?.type === 'SUPPORT_COMPANY'
-      && candidate.payload.ability === ability && candidate.payload.cardId === cardId && candidate.payload.category === category);
+      && candidate.payload.ability === ability && candidate.payload.cardId === cardId && candidate.payload.category === category && !!candidate.payload.reroll===reroll);
     if(!command) return Promise.resolve(false);
     if(typeof closeModal === 'function') closeModal();
     return phase7SubmitCommand(command);
@@ -5103,6 +5115,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       window.pickCardsVisual(cards, {
         title:title,
         promptKey:key,
+        onReroll:openingPrompt?.allowReroll?()=>{const cmd=openingCommands.find(c=>c.payload?.choice==='REROLL');if(cmd){phase7CurrentUiSession.pickerKey='';return phase7SubmitCommand(cmd);}}:null,
         subtitle:minimum === maximum
           ? 'Select exactly ' + minimum
           : 'Select ' + minimum + ' to ' + maximum,
@@ -5492,6 +5505,9 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       if(window.toast) toast('That choice is no longer legal.');
       return false;
     };
+    if(prompt?.type==='MODAL_CHOICE' && prompt.title==='Magic Steak' && window.showMagicSteakPicker){
+      window.showMagicSteakPicker(prompt.options,value=>submitChoice(value));return;
+    }
     if(prompt?.type==='MODAL_CHOICE' && sourceId==='103' && prompt.local==='moralePayment' && typeof window.showSangrePorVictoriaMoralePicker==='function'){
       withOnlinePromptBypass(gameState(),function(){
         window.showSangrePorVictoriaMoralePicker(prompt.playerIndex,amount=>submitChoice(String(amount),'choice'),()=>submitChoice('0','choice'),{promptId,maximum:Math.max(...prompt.options.map(option=>Number(option.value)))});
@@ -6319,8 +6335,13 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
   }
   function phase7NextFrame(){
     return new Promise(function(resolve){
-      if(typeof requestAnimationFrame === 'function') requestAnimationFrame(function(){ resolve(); });
-      else setTimeout(resolve, 16);
+      // Headmaster snapshots must not wait indefinitely for a throttled frame.
+      const headmaster=!!gameState()?._fourPlayerOnline;
+      let done=false,frame,timer;
+      const finish=function(){if(done)return;done=true;clearTimeout(timer);if(frame && typeof cancelAnimationFrame==='function')cancelAnimationFrame(frame);resolve();};
+      if(headmaster)timer=setTimeout(finish,100);
+      if(typeof requestAnimationFrame === 'function')frame=requestAnimationFrame(finish);
+      else timer=setTimeout(finish,16);
     });
   }
   function phase7FastPresentationMode(){
@@ -6333,13 +6354,16 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     const opts = options || {};
     const fast = phase7FastPresentationMode();
     if(fast) return;
+    // One Headmaster deadline prevents a stale banner from blocking snapshots forever.
+    const headmaster=!!gameState()?._fourPlayerOnline;
+    const deadline=headmaster?Date.now()+Math.max(500,Number(opts.timeoutMs)||9000):Infinity;
     const presenter = window.FateActionPresentation;
     if(presenter && typeof presenter.waitForIdle === 'function'){
       try{ await presenter.waitForIdle({minQuietMs:Number(opts.minQuietMs) || 90, timeoutMs:Number(opts.timeoutMs) || 9000}); }catch(e){}
     }
     const started = Date.now();
     const timeout = Math.max(500, Number(opts.timeoutMs) || 9000);
-    while(Date.now() - started < timeout){
+    while(Date.now() - started < timeout && Date.now()<deadline){
       const g = gameState();
       const locked = Math.max(0, Number(g?._cinematicUiLockUntil) || 0) > Date.now();
       const overlay = !!document.querySelector('.effect-activation-cinematic,.consolidation-cinematic-overlay,.cc-overlay-v2,.fate-v2-motion-card,.draw-fly-card');
@@ -6355,7 +6379,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     // elapsed while the post-consolidation signature/banner was still running.
     const match=gameState();
     if(window.waitForSupportCompanyPresentation){
-      await window.waitForSupportCompanyPresentation(()=>gameState()===match);
+      await window.waitForSupportCompanyPresentation(()=>gameState()===match && Date.now()<deadline);
     }
     await phase7NextFrame();
   }
@@ -6922,6 +6946,11 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     // synchronous loop caused the VFX director to collapse Kazumi's three draws.
     const drawEvents = events.map(function(event, eventIndex){ return {event, eventIndex}; }).filter(function(entry){
       const event = entry.event || {};
+      const four=view?.state?.fourPlayer;
+      if(four && four.seatId<3 && Number(event.playerIndex)===0){
+        const recipient=event.seatId ?? four.seats.find(seat=>seat.hand?.some(card=>card.iid===event.cardIid))?.seatId;
+        if(recipient!==four.seatId)return false;
+      }
       const type = String(event.type || '').toUpperCase();
       // Queue searches alongside draws so every selected card finishes its
       // own animation before the authoritative hand snapshot is committed.
@@ -8187,7 +8216,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
           faceDown:event.faceDown === true,
           target:targetRect || cloneOnlinePlain(destination),
           commit:function(){ commit(); },
-          onFinished:function(transaction){ finish(false, transaction); },
+          onFinished:function(transaction){ finish(transaction?.status==='failed', transaction); },
           rollback:function(transaction){ finish(true, transaction); }
           });
         }catch(error){

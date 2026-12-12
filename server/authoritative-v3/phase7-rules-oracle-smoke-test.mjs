@@ -501,7 +501,7 @@ audit = auditRuleOraclePresentationBatch(guerillaHandView, {
   id:'guerilla-targets-opponent-hand-container-not-printed-owner',
   events:[{
     type:'FATE_CHANGED',sourceIid:'infiltrating-guerilla',cardIid:'transferred-hand-target',
-    reason:'WINE_COUNTRY_GUERILLA',before:4,after:2,amount:-2
+    reason:'WINE_COUNTRY_GUERILLA',before:4,after:1,amount:-3
   }]
 });
 assert.equal(audit.violations.some(item=>item.code === 'ILLEGAL_ORACLE_TARGET_RELATION'), false, JSON.stringify(audit.violations));
@@ -553,7 +553,7 @@ audit = auditRuleOraclePresentationBatch(compositeView, {
   id:'composite-source-and-opponent-clauses',
   events:[
     {type:'CARD_MOVED',sourceIid:'berkeley-source',cardIid:'berkeley-source',from:{z:0,r:1,c:0},to:{z:0,r:0,c:0}},
-    {type:'FATE_CHANGED',sourceIid:'guerilla-source',cardIid:'opponent-hand-card',reason:'WINE_COUNTRY_GUERILLA',before:4,after:2,amount:-2}
+    {type:'FATE_CHANGED',sourceIid:'guerilla-source',cardIid:'opponent-hand-card',reason:'WINE_COUNTRY_GUERILLA',before:4,after:1,amount:-3}
   ]
 });
 assert.equal(

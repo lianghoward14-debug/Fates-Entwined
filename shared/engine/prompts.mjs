@@ -1,3 +1,4 @@
+import {clearableStatusChoices} from './cards/yachimata.mjs';
 import {
   boardEntries,
   controllerOf,
@@ -72,6 +73,7 @@ export function openingProgramChoiceAvailable(state, frame, program){
     }else if(instruction.kind === 'SELECT_ZONE'){
       eligibleCount = eligibleZones(state, copiedFrame, instruction.filter).length;
     }else if(instruction.kind === 'CHOOSE_OPTION'){
+      if(instruction.statusChoices)return true; // Magic Steak still heals without a status.
       return Array.isArray(instruction.options) && instruction.options.length > 0;
     }else if(instruction.kind === 'OPERATION'){
       if(referencesUnavailableLocal(instruction.operation, unavailableLocals)) continue;
@@ -289,7 +291,6 @@ export function eligibleDestinations(state, frame, filter = {}){
       if(nextInstruction.countsAsConsolidation === true && !['Supporter', 'Counter'].includes(effectiveCardType(state, freeSetCard))
         && !consolidationPlacementCheck(state, freeSetCard, Number(frame.controller), destination).ok) return false;
       if(squareStatuses(state, destination, 'PERMANENTLY_BLOCKED').length) return false;
-      if(state.gameSettings?.pressureCardReworks !== true && String(freeSetCard.id || '') === '65' && Number(destination.r) !== 1) return false;
       if(String(freeSetCard.type || '') === 'Supporter'){
         const blockedByAlondra = boardEntries(state).some(entry=>
           entry.z === Number(destination.z)

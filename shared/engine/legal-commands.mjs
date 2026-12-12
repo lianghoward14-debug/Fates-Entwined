@@ -1,3 +1,4 @@
+import {supporterFaceDownAllowed} from './cards/yachimata.mjs';
 import {supporterAllowance} from './four-player-seats.mjs';
 import {emeraldChildrenEligible,emeraldChildrenFreeSet} from './emerald-children.mjs';
 import {havanoDestinations} from './havano-destinations.mjs';
@@ -140,6 +141,22 @@ export function legalCommandTemplates(state, playerIndex){
     if(Number(state.pendingHandLimit.playerIndex) !== player) return [];
     const eligible = state.players[player].hand.filter(card=>!isProtectedHandLimitCard(card, player));
     const required = Number(state.pendingHandLimit.required);
+    // AI hands can exceed the cap by many cards after a mass draw. Enumerating
+    // every subset (24 choose 12 = 2,704,156) blocks the server before the
+    // decision worker even starts. Keep bounded, legal alternatives for bots.
+    const seat=state.fourPlayer?.seats?.[state.fourPlayer.boundSeats[player]];
+    if(seat?.kind==='ai' && required>0 && required<=eligible.length){
+      const ranked=eligible.slice().sort((a,b)=>
+        Number(a.currentFate??a.fate??a.baseFate??0)-Number(b.currentFate??b.fate??b.baseFate??0));
+      const base=ranked.slice(0,required).map(card=>card.iid);
+      const choices=[base];
+      for(let i=required;i<ranked.length && choices.length<64;i++){
+        for(let j=0;j<required && choices.length<64;j++){
+          const alternative=base.slice();alternative[j]=ranked[i].iid;choices.push(alternative);
+        }
+      }
+      return choices.map(discardedIids=>({type:'DISCARD_TO_HAND_LIMIT',payload:{discardedIids}}));
+    }
     const combinations = [];
     function choose(start, selected){
       if(selected.length === required){
@@ -159,6 +176,7 @@ export function legalCommandTemplates(state, playerIndex){
   const prompt = state.pendingPrompt;
   if(prompt){
     if(Number(prompt.playerIndex) !== player) return [];
+    if(prompt.allowReroll)commands.push({type:'ANSWER_PROMPT',payload:{promptId:prompt.promptId,choice:'REROLL'}});
     if(prompt.type === 'REACTION'){
       commands.push({type:'ANSWER_PROMPT', payload:{promptId:prompt.promptId, choice:'DECLINE'}});
       for(const option of prompt.options || []){
@@ -352,7 +370,7 @@ export function legalCommandTemplates(state, playerIndex){
       const preview = placementPreview(state, player, card, destination);
       if(!openingChoiceAvailable(preview.state, preview.card, player, 'WHEN_SET')) continue;
       commands.push({type:'SET_CARD', payload:{cardIid:card.iid, destination}});
-      if(['102','104','105','107'].includes(String(card.id||''))) commands.push({type:'SET_CARD',payload:{cardIid:card.iid,destination,faceDown:true}});
+      if(supporterFaceDownAllowed(state,playerIndex,card)||['102','104','105','107'].includes(String(card.id||''))) commands.push({type:'SET_CARD',payload:{cardIid:card.iid,destination,faceDown:true}});
     }
   }
   const moraleAllowsConsolidation = moraleConsolidationsUsed(state, player) < moraleConsolidationLimit(state, player);

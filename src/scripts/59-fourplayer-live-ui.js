@@ -1,6 +1,31 @@
 /* Presentation only: all match actions stay on the authoritative connection. */
 (()=>{
  const state=()=>typeof G!=='undefined'&&G._phase7CurrentMultiplayer?G._fourPlayerOnline:null;
+ // F8 captures the received authority state separately from what is painted.
+ // Never export credentials, account storage, or transport authentication.
+ window.exportHeadmasterStallReport=async function(){
+  if(!state())return false;
+  const capture=()=>{
+   const received=window.fateAuthorityV3Beta?.report?.();
+   const game=typeof G!=='undefined'?G:null;
+   return {at:new Date().toISOString(),connected:received?.connected,
+    receivedRevision:received?.revision,state:received?.state,
+    presentationBatch:received?.presentationBatch,fatalError:received?.fatalError,
+    displayed:window.FatePhase7CurrentMultiplayerUi?.report?.(),
+    action:window.FateActionPresentation?.report?.(),
+    locks:Object.fromEntries(['_actionPresentationLockUntil','_cinematicUiLockUntil','_placementUiLockUntil','_effectActivationPresentationLockUntil','_coordinatorSignatureUntil'].map(key=>[key,game?.[key]||0])),
+    overlays:Array.from(document.querySelectorAll('.cc-overlay-v2,.effect-activation-cinematic,.support-company-cinematic,#modal.on')).map(el=>({classes:el.className,text:(el.textContent||'').slice(0,160)}))};
+  };
+  const samples=[capture()];
+  if(typeof toast==='function')toast('Capturing Headmaster diagnostics…');
+  await new Promise(resolve=>setTimeout(resolve,2000));samples.push(capture());
+  const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,samples},null,2)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='headmaster-stall-'+Date.now()+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  if(typeof toast==='function')toast('Headmaster diagnostic report saved');return true;
+ };
+ document.addEventListener('keydown',event=>{if(event.key==='F8'&&!event.repeat&&state()){event.preventDefault();void window.exportHeadmasterStallReport();}},true);
+
+ const fourOpponentSide=()=>state()?.seatId===3?0:1;
  let displaySeat=null,focusState=null,focusSeat=null,focusManual=false,focusEnded=false;
  window.getHeadmasterOpponentProfile=()=>{
   const game=typeof G!=='undefined'?G:null;if(!game)return null;
@@ -57,13 +82,17 @@
   const allies=four.seats.filter(s=>s.side===0&&s.kind!=='empty');
   const index=allies.findIndex(s=>s.seatId===(displaySeat??four.seatId));
   displaySeat=allies[(index+1)%allies.length].seatId;
-  if(typeof playSfx==='function')playSfx('tabSwitch');window.invalidateFateRenderCaches?.();renderGame();
+  if(typeof playSfx==='function')playSfx('tabSwitch');
+  G.selectedHandCard=null;G.selectedBoardCard=null;G.placing=false;clearPlaceHighlights();
+  window.invalidateFateRenderCaches?.();
+  renderGameImmediate({hand:true,piles:true,topbar:true});
+  window.FateMatchRendererAdapter?.renderFromGameState({source:'allied-hand-switch'});window.FateCodexUi?.update();
  }
  document.addEventListener('keydown',event=>{if(state()&&event.target.closest('#my-pic,[data-art="my-pic"]')&&['Enter',' '].includes(event.key)){event.preventDefault();cycleHand();}},true);
  document.addEventListener('click',event=>{
   if(!state())return;
   if(event.target.closest('#my-pic,[data-art="my-pic"]')){event.preventDefault();event.stopImmediatePropagation();cycleHand();}
-  else if(event.target.closest('#opp-hand-count,[data-hand-player="rival"],[data-action="opp-hand"],[data-text="opp-hand-count"]')){event.preventDefault();event.stopImmediatePropagation();hands(true);}
+  else if(event.target.closest('#opp-hand-count,[data-hand-player="rival"],[data-action="opp-hand"],[data-text="opp-hand-count"]')){event.preventDefault();event.stopImmediatePropagation();window.showPlayerHandWindow(fourOpponentSide());}
  },true);
   function fitTeamBoard(){
     if(!state())return;

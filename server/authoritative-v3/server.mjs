@@ -767,13 +767,13 @@ const fourPlayerLobbies=new FourPlayerLobbies({
   validateDeck:ids=>{manager.validateDeckIds(ids);return true;},
   async startMatch(room){
     const matchId='HEADMASTER_'+Date.now().toString(36)+'_'+crypto.randomBytes(5).toString('hex');
-    const players=room.seats.map((seat,index)=>({id:seat.playerId,kind:seat.kind,name:seat.name,
+    const players=room.seats.map((seat,index)=>!seat?{id:matchId+':empty:'+index,kind:'empty',name:'Empty seat',deckIds:[]}:({id:seat.playerId,kind:seat.kind,name:seat.name,
       photoURL:seat.photoURL,rankElo:seat.rankElo,
       deckIds:room.randomized?campaignDeck():(seat.kind==='ai'?warfrontAiDeck({id:matchId+':'+index,elo:seat.rankElo}):seat.deckIds)}));
     const settings=resolvePhase7GameSettings({},matchId);
     const result=manager.createMatch({matchId,seed:matchId,mode:'headmasters-challenge',players,requireTurnChoice:true,hostId:room.hostId,doubleHeadmasterDeck:true,
       landscapeId:settings.resolvedLandscapeId,gameSettings:settings,turnTimerSeconds:settings.turnTimerSeconds});
-    for(const player of players)if(player.kind!=='ai'){
+    for(const player of players)if(player.kind==='human'){
       const credential=betaCredentialFor(result,player.id);
       betaDeliveries.set(player.id,credential);store.upsertBetaMatchmakingDelivery(player.id,credential);
     }
@@ -839,7 +839,7 @@ const server = http.createServer(async (req, res)=>{
       const tail=url.pathname.slice('/v3/beta/four-player/lobbies'.length).split('/').filter(Boolean);
       try{
         let result;
-        if(req.method==='GET' && !tail.length)result={rooms:fourPlayerLobbies.list(identity.uid,url.searchParams.get('randomized')==='true')};
+        if(req.method==='GET' && !tail.length)result={rooms:fourPlayerLobbies.list(identity.uid,url.searchParams.has('randomized')?url.searchParams.get('randomized')==='true':undefined)};
         else if(req.method==='GET' && tail.length===1)result=fourPlayerLobbies.get(identity.uid,tail[0]);
         else if(req.method==='POST'){
           const body=await readBody(req,65536);

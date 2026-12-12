@@ -106,7 +106,7 @@ function aiMoraleCalculationIsNear(){
 
 function aiShouldActivateSouthWind(player){
   if(player !== G.aiPlayer) return false;
-  const block = G._southWindMoraleBlock;
+  const block = (G._southWindMoraleBlocks || [G._southWindMoraleBlock]).find(b=>b&&Number(b.sourcePlayer)===player);
   if(block && Number(block.sourcePlayer) === player && Number(block.remainingTargetTurns || 1) > 0) return false;
   const projection = aiProjectedZoneMoraleDamage(player);
   const morale = Number(G._moralePressure?.morale?.[player] ?? 200);
@@ -4318,6 +4318,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     window.recordLegacyMoralePressureCardSet(inst, {resolveWhenSetEffects:true});
   }
 
+  if(['129','131','132','135','139'].includes(id)) return window.resolveYachimataCard(inst,cp);
   switch(id) {
     case '130': { // Choose affiliations from cards the AI can actually play soon.
       const weights=new Map(Object.keys(AFF_LABEL).map(aff=>[aff,0]));

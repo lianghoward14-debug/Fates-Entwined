@@ -33,7 +33,7 @@ export class FourPlayerLobbies {
       selfId:uid,...(room.phase==='playing'?{credential:room.match?.players?.find(p=>p.playerId===uid)?{matchId:room.match.matchId,...room.match.players.find(p=>p.playerId===uid),queueMode:'freeplay'}:null}:{}),canStart:!!this.startMatch,seats:room.seats.map(s=>s?{playerId:s.playerId,name:s.name,photoURL:s.photoURL,rankElo:s.rankElo,kind:s.kind,ready:s.ready}:null)};
   }
   list(uid,randomized){
-    this.prune();return [...this.rooms.values()].filter(r=>r.phase==='lobby'&&r.randomized===randomized)
+    this.prune();return [...this.rooms.values()].filter(r=>r.phase==='lobby'&&(typeof randomized!=='boolean'||r.randomized===randomized))
       .map(r=>this.view(r,uid));
   }
   profile(uid,input={}){
@@ -96,7 +96,7 @@ export class FourPlayerLobbies {
       }
     }else if(input.type==='start'){
       if(uid!==room.hostId)throw new Error('Only the host can start.');
-      if(room.seats.some(s=>!s||!s.ready))throw new Error('All four seats must be filled and ready.');
+      if(!room.seats[3] || room.seats.slice(0,3).filter(Boolean).length<2 || room.seats.some(s=>s&&!s.ready))throw new Error('The Headmaster and at least two allies must be seated and ready.');
       if(!this.startMatch)throw new Error('Four-player online matches are not enabled on this server yet.');
       room.phase='starting';
       try{room.match=await this.startMatch(room);room.phase='playing';}catch(error){room.phase='lobby';throw error;}

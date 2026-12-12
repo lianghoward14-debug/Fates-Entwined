@@ -404,6 +404,7 @@ const TITLE_BG_PATH = n => FATE_BACKGROUND_URL(`optimized/backgrounds/titlscreen
 const INGAME_BG_PATH = n => FATE_BACKGROUND_URL(Number(n) === 1 ? 'ingamebackgrouds/igb1.png?v=bg20260705' : ([15,18,21,22,23,24].includes(Number(n)) ? `ingamebackgrouds/igb${n}.png` : `optimized/backgrounds/ingamebackgrouds_igb${n}.jpg`));
 const PFP_PATH = (n, shape='circle') => {
   const id = Math.max(1, parseInt(n, 10) || 1);
+  if(id >= 154 && id <= 159) return `pfp/pfp${id}.png?v=20261211`;
   if(id >= 146 && id <= 153) return `pfp/pfp${id}.png?v=${id===151?'20261122-art-refresh':'20261122-new-cards'}`;
   if([126, 127, 133, 134, 135, 136, 137, 138, 139, 140, 143].includes(id)) return `pfp/pfp${id}.png?v=20261025-clean-crops`;
   if(id===128)return 'pfp/pfp128.png?v=20261023-tight-crop';
@@ -427,7 +428,7 @@ const SET_VOICELINE_PATH = name => {
   const path = `setvoicelines/${key}.${ext}`;
   return key === 'board22' ? path + '?v=audio20260831-mexico' : path;
 };
-const PFP_CATALOG_SIZE = 153;
+const PFP_CATALOG_SIZE = 159;
 const ALL_PFP_IDS = Array.from({length:PFP_CATALOG_SIZE}, (_,i)=>i+1);
 const DEFAULT_PROFILE_IMG = 'blank.png';
 
@@ -1470,6 +1471,7 @@ function recordGameResult(didWin, opponentElo=1000) {
 }
 
 function getCardOrderNumber(card){
+  if(String(card?.id)==='129')return getCardOrderNumber({id:'130',img:'130.png',set:card.set})+0.5;
   const id = String(card?.id || '');
   const img = String(card?.img || '');
   const isBraveHorizons = String(card?.set || '') === 'brave_horizons' || /^bh\d+/i.test(id) || /(?:^|\/)bh\d+\./i.test(img);

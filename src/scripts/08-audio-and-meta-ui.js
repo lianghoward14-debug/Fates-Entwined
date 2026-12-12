@@ -2469,6 +2469,7 @@ const CARD_SOUNDS = {
   '84': '../new voices/84set', '85': '../new voices/85set', '86': '../new voices/86set',
   '87': '../new voices/87set', '88': '../new voices/88set', '89': '../new voices/89set',
   '90': '../new voices/90set', '99': '../new voices/99set', '100': '../new voices/100set',
+  '131':'131', '132':'tanaka',
   '121': '121set', '122':'122set', '123':'123set', '124':'124set', '125':'125set', '126':'126set', '127':'127set', '128':'128', '130':'130set',
   'bh01': 'bh-anicka-20261127', 'bh02': 'bh2', 'bh03': 'bh3', 'bh04': 'selva-anicka-20261127', 'bh05': 'bh5', 'bh06': 'bh6', 'bh07': 'bh7', 'bh08': 'bh8', 'bh09': 'bh9', 'bh10': 'bh10', 'bh11': 'bh11', 'bh12': 'bh12', 'bh13': 'bh13', 'bh14': 'bh14', 'bh15': 'bh15', 'bh16': 'bh16', 'bh17': 'bh17', 'bh18': 'bh18', 'bh19': 'bh19', 'bh20': 'bh20', 'bh25': 'bh25set'
 };
@@ -2484,6 +2485,7 @@ const IGB17_BACKGROUND_FILES = Object.freeze([
   'igb17/9.png','igb17/10.png'
 ]);
 const AVAILABLE_CARD_SOUND_FILES = new Set([
+  '131','tanaka',
   '121set','122set','123set','124set','125set','126set','127set','128','130set',
   '110',
   '109',
@@ -2761,6 +2763,7 @@ function transitionGameLandscape(song, opts = {}) {
   }
   if(typeof G !== 'undefined' && G) {
     const previousId = G.landscapeId;
+    const consolidations = G._landscapeState?.consolidations?.slice() || [0, 0];
     if(!opts.remote){
       G._landscapeReturnId ||= previousId;
       G._landscapeHistory ||= {};
@@ -2783,6 +2786,7 @@ function transitionGameLandscape(song, opts = {}) {
     }
     G._onlineGameSong = pickedSong;
     if(!opts.remote && typeof initLandscapeForSong === 'function') initLandscapeForSong(pickedSong);
+    if(!opts.remote && G._landscapeState) G._landscapeState.consolidations = consolidations;
     if(!opts.remote && typeof ignoreBattleOfPellaThresholdsReachedBeforeEntry==='function') ignoreBattleOfPellaThresholdsReachedBeforeEntry(previousId);
     if(typeof syncTurnTimerToCurrentLimit === 'function') syncTurnTimerToCurrentLimit();
   }
@@ -2801,7 +2805,7 @@ window.transitionGameLandscape = transitionGameLandscape;
 // Quiet cinematic recordings need extra gain before playback. Keep voice/master
 // volume on the audio element and limit peaks without using the SFX/reverb bus.
 function applyCardVoiceGain(audio, cardId) {
-  const gainLevel = ({'17':2.5,'83':2.2,'124':1.8,'127':2.2})[String(cardId)];
+  const gainLevel = ({'17':2.5,'83':2.2,'124':1.8,'127':2.2,'132':2.2})[String(cardId)];
   if(!gainLevel) return;
   try {
     const ctx = getAudioCtx();
@@ -2833,7 +2837,7 @@ function playCardSound(cardId) {
   if(!soundFile) return;
   if(AVAILABLE_CARD_SOUND_FILES && !AVAILABLE_CARD_SOUND_FILES.has(soundFile)) return;
   try {
-    let src = SET_VOICELINE_PATH(soundFile);
+    let src = String(cardId)==='131'?'Voice%20Folder/131.mp3':String(cardId)==='132'?'tanaka.mp3':SET_VOICELINE_PATH(soundFile);
     const updatedSetVoices = new Set(['2set','11set','14set','15set','17set','alexander-consolidation-20261107','40set','61set','bh8']);
     if(updatedSetVoices.has(soundFile)) src += (src.indexOf('?') >= 0 ? '&' : '?') + (soundFile === '2set' ? 'v=20261008-anicka-replacement' : soundFile === 'bh8' ? 'v=20260723a' : 'v=20260615a');
     const audio = new Audio(src);

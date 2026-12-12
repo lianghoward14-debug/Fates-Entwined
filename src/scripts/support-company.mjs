@@ -1,8 +1,8 @@
-import {headmasterRecruitmentBudget} from '../../shared/ai/headmaster-recruitment.mjs';
-import {pickRoyalSeal} from './support-company-royal-seal.mjs?v=20261011-presentation-order';
+import {headmasterRecruitmentBudget,allowAlliedDesperateReinforcement} from '../../shared/ai/headmaster-recruitment.mjs?v=20261207-allied-emergency';
+import {pickRoyalSeal} from './support-company-royal-seal.mjs?v=20261211-docile3';
 import {callToArmsReserveValue,recruitmentDeckFit,assessRecruitment} from '../../shared/ai/recruitment-timing.mjs';
 window.FateAIRecruitmentTiming={callToArmsReserveValue,recruitmentDeckFit,assessRecruitment};
-import {SUPPORT_COMPANY_NAMES, supportCompanyCardEligible, supportCompanyAvailability, createSupportCompanyPool, SUPPORT_COMPANY_CATEGORIES, supportCompanyOffers} from '../../shared/support-company.mjs?v=20261122-utility-category';
+import {headmasterCallToArmsUses,SUPPORT_COMPANY_NAMES, supportCompanyCardEligible, supportCompanyAvailability, createSupportCompanyPool, SUPPORT_COMPANY_CATEGORIES, supportCompanyOffers} from '../../shared/support-company.mjs?v=20261211-yachimata';
 import {playSupportCompanyAnimation} from './support-company-animation.mjs?v=20261008-selected-title';
 
 const escape = value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10,8 +10,13 @@ window.fateSupportCompanyCategories = SUPPORT_COMPANY_CATEGORIES;
 const categoryPaths={"power": "M12 3v18M3 12h18M6 6l12 12M6 18L18 6", "weaken": "M4 5l8 14 8-14M6 5h12M8 12h8", "remove": "M5 5l14 14M19 5L5 19M4 9V4h5M15 20h5v-5", "disrupt": "M14 2L5 14h7l-2 8 9-13h-7z", "protect": "M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6zM8 12h8M12 8v8", "draw": "M4 5h11v15H4zM9 2h11v15M7 10h5M7 14h5", "search": "M16.5 10a6.5 6.5 0 1 1-13 0a6.5 6.5 0 0 1 13 0ZM14.8 14.8 21 21M7 10h6M10 7v6", "recycle": "M4 10a8 8 0 0114-4l2 3M20 3v6h-6M20 14a8 8 0 01-14 4l-2-3M4 21v-6h6", "deploy": "M12 20V4M6 10l6-6 6 6M3 17v4h18v-4", "position": "M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4", "morale": "M12 21S2 15 2 8a5 5 0 0110-2A5 5 0 0122 8c0 7-10 13-10 13M5 12h4l2-4 3 8 2-4h3", "tactics": "M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"};
 Object.assign(categoryPaths, {
  power: 'M12 2l4 7-2 5h4l-6 8-6-8h4L8 9z',
- empower: 'M12 3v12M8 7l4-4 4 4M3 17h6v4H3zM15 17h6v4h-6zM12 12l-6 5M12 12l6 5',
- utility: 'M6 4h12v16H6zM9 8h6M9 12h6M9 16h3M17 3v5M14.5 5.5h5',
+ growth: 'M3 21V15h4v6zM10 21V10h4v11zM17 21V4h4v17z',
+ bolster: 'M12 2l8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5zM8 12l4-4 4 4M12 8v9',
+ auras: 'M12 8a4 4 0 110 8 4 4 0 010-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
+ synergy: 'M7 3l5 5-5 5-5-5zM17 11l5 5-5 5-5-5zM9 10l6 4',
+ hand_disruption: 'M5 5L2 6l4 14 3-1M9 3H6v17h3M13 3h8v17h-8l3-6-4-3 4-4z',
+ reinforcement: 'M3 7l9-5 9 5M3 13l9-5 9 5M3 19l9-5 9 5',
+ deploy: 'M8 2h8v10H8zM12 13v6M8 15l4 4 4-4M3 18v4h18v-4',
  lockdown: 'M5 10h14v11H5zM8 10V7a4 4 0 018 0v3M12 14v3',
  sabotage: 'M14 2L5 14h7l-2 8 9-13h-7z',
  intelligence: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M15 12a3 3 0 11-6 0 3 3 0 016 0',
@@ -131,7 +136,7 @@ function context(player){
     : game.currentPlayer === player && game.phase === 'main' && !game._endgameResolved && !game._reactionPending
       && !game.pendingEffect && !game._consolidating && !game._handLimitDiscard && !game._whenSetEffectsResolving;
   const commands = authority?.commands || view?.legalCommands;
-  const available = supportCompanyAvailability(uses[player], morale, enabled, game._fourPlayer && player === 1 ? 6 : 1);
+  const available = supportCompanyAvailability(uses[player], morale, enabled, (game._fourPlayer || game._fourPlayerOnline) && player === 1 ? headmasterCallToArmsUses((game._fourPlayerOnline||game._fourPlayerState).seats) : 1);
   const browseAvailable = {...available};
   if(commands){
     available.call = commands.some(c=>c.type==='SUPPORT_COMPANY' && c.payload.ability==='call');
@@ -146,7 +151,7 @@ window.buildSupportCompanyPanel = function(player){
     const disabled=!c.own || !c.browseAvailable[ability] || busy;
     const desperate=ability==='desperate';
     const icon=desperate?'<path d="M23 39h18l-3 8H26zM28 47v10h8V47M32 7c3 10 14 13 14 23a14 14 0 0 1-28 0c0-7 5-12 8-16-1 9 3 10 5 11 4-5 3-12 1-18zM31 28c-5 5-6 9 1 11 7-2 6-6 2-10M13 10l-5-5m43 5 5-5M9 25H3m52 0h6"/>':'<path d="M12 29h11L47 17v30L23 35H12zM12 26v12M47 14v36M22 35l5 15h8l-6-12M53 24l6-4m-6 12h8m-8 8 6 4"/>';
-    const description=desperate?'Once per game, after using Call to Arms, choose a category and take one of three non-Star cards by paying half your Morale.':((c.game._fourPlayer||c.game._fourPlayerOnline)&&Number(player)===1?'Choose a category, then take one of three random non-Star cards. As Headmaster, you have six free uses per game.':'Choose a category, then take one of three random non-Star cards. Free once per game.');
+    const description=desperate?'Once per game, after using Call to Arms, choose a category and take one of three non-Star cards by paying half your Morale.':((c.game._fourPlayer||c.game._fourPlayerOnline)&&Number(player)===1?'Choose a category, then take one of three random non-Star cards. As Headmaster, you have '+headmasterCallToArmsUses((c.game._fourPlayerOnline||c.game._fourPlayerState).seats)+' free uses per game.':'Choose a category, then take one of three random non-Star cards. Free once per game.');
     return `<button type="button" class="sc-order ${desperate?'sc-desperate':'sc-call'}" ${disabled?'disabled':''} onclick="openSupportCompany('${ability}',${Number(player)})"><span class="sc-mini" aria-hidden="true"><svg viewBox="0 0 64 64">${icon}</svg></span><span class="sc-order-content"><strong>${SUPPORT_COMPANY_NAMES[ability]}</strong><span class="sc-description">${description}</span></span></button>`;
   };
   return `<section class="sc-panel" aria-label="Support Company"><div class="sc-heading"><h2>Support Company</h2></div><div class="sc-orders">${button('call')}${button('desperate')}</div></section>`;
@@ -229,7 +234,7 @@ window.openSupportCompany = function(ability,player,category){
           command?.type==='SUPPORT_COMPANY' && command.payload?.ability===ability
           && command.payload?.category===item.id))
       : SUPPORT_COMPANY_CATEGORIES;
-    window.showSupportCompanyCategoryWindow({ability,cost:original.available.cost,categories:offeredCategories,
+    window.showSupportCompanyCategoryWindow({ability,cost:original.available.cost,categories:offeredCategories.length?offeredCategories:SUPPORT_COMPANY_CATEGORIES,
       onSelect:category=>window.openSupportCompany(ability,player,category)});
     return;
   }
@@ -244,14 +249,20 @@ window.openSupportCompany = function(ability,player,category){
   // will reject, even though the artwork and category look valid.
   const offerIds=original.authority
     ? (original.commands || []).filter(command=>command?.type==='SUPPORT_COMPANY'
-        && command.payload?.ability===ability && command.payload?.category===category)
+        && !command.payload?.reroll && command.payload?.ability===ability && command.payload?.category===category)
         .map(command=>String(command.payload.cardId))
-    : supportCompanyOffers(typeof CARDS!=='undefined'?CARDS:[],ability==='desperate'?`${offerSeed}:desperate`:offerSeed,player,category);
+    : supportCompanyOffers(typeof CARDS!=='undefined'?CARDS:[],ability==='desperate'?`${offerSeed}:desperate`:offerSeed,player,category,game.players[player]._docileOfferIndex||0);
   const cards=offerIds.map(id=>(typeof CARDS!=='undefined'?CARDS:[]).find(card=>String(card.id)===id)).filter(supportCompanyCardEligible);
   if(!cards.length)return;
   if(typeof playSfx === 'function')playSfx('cardSelect');
   const cost=ability==='desperate'?original.available.cost:0;
   pickRoyalSeal(cards,{
+    onReroll:((original.authority||original.local)?(original.commands||[]).some(c=>c.type==='SUPPORT_COMPANY'&&c.payload?.reroll&&c.payload.category===category):!!window.getYachimataStatus?.('DOCILE_TEMPERAMENT',player))?async()=>{
+      if(original.local){const cmd=original.commands.find(c=>c.type==='SUPPORT_COMPANY'&&c.payload?.ability===ability&&c.payload?.reroll&&c.payload.category===category);if(cmd)await original.local.submit(cmd);}
+      else if(original.authority){const cmd=original.commands.find(c=>c.type==='SUPPORT_COMPANY'&&c.payload?.reroll&&c.payload.category===category);await window.fatePhase7UseSupportCompany(ability,cmd.payload.cardId,category,true);}
+      else{window.consumeDocileTemperament(player);game.players[player]._docileOfferIndex=(game.players[player]._docileOfferIndex||0)+1;}
+      window.openSupportCompany(ability,player,category);
+    }:null,
     abilityName:SUPPORT_COMPANY_NAMES[ability],
     categoryLabel:categoryInfo?.name,isCurrent:()=>typeof G!=='undefined'&&G===game,
     title:SUPPORT_COMPANY_NAMES[ability] + (categoryInfo ? ` — ${categoryInfo.name}` : ''),
@@ -279,9 +290,11 @@ window.openSupportCompany = function(ability,player,category){
         return;
       }
       if(game._onlineRoomCode)return;
+      window.consumeDocileTemperament?.(player);
       const instance=createCardInstance(card,player);
       game._supportCompanyUses ||= [0,0];
-      game._supportCompanyUses[player]++;
+      window.consumeDocileTemperament?.(player);
+    game._supportCompanyUses[player]++;
       if(cost)game._moralePressure.morale[player]-=cost;
       // This is a reserve arrival, not a search or draw; do not expose the card.
       addCardToHand(player,instance,{arrivalKind:'support-company',announce:false,animate:false,skipHandLimit:true});
@@ -307,6 +320,16 @@ window.tryAiSupportCompany = async function(player){
   const ability=c.available.call?'call':c.available.desperate?'desperate':null;
   if(!ability)return false;
   const game=c.game;
+  if(game._fourPlayer && player===0 && ability==='desperate'){
+    const playable=typeof aiGenerateAllMoves==='function' && aiGenerateAllMoves().length>0;
+    const losing=[0,1,2].filter(z=>typeof getZoneScore==='function' && getZoneScore(z,0)<getZoneScore(z,1)).length;
+    if(!allowAlliedDesperateReinforcement({turn:game.turn,handCount:game.players[0].hand.length,hasPlayableAction:playable,morale:c.morale,losingZones:losing}))return false;
+  }
+  if(game._fourPlayer && player===1){
+    const turn=game.turnNumber??game.turn;
+    if(game._headmasterRecruitmentTurn!==turn){game._headmasterRecruitmentTurn=turn;game._headmasterRecruitmentsThisTurn=0;}
+    if((game._headmasterRecruitmentsThisTurn||0)>=headmasterRecruitmentBudget({morale:c.morale,handCount:game.players[player].hand.length}))return false;
+  }
   game._supportCompanyOfferSeed ||= `${Date.now()}:${Math.random()}`;
   const seed=ability==='desperate'?`${game._supportCompanyOfferSeed}:desperate`:game._supportCompanyOfferSeed;
   const offers=SUPPORT_COMPANY_CATEGORIES.flatMap(category=>supportCompanyOffers(CARDS,seed,player,category.id)
@@ -315,11 +338,13 @@ window.tryAiSupportCompany = async function(player){
   const best=aiRankSupportCompanyOffers(offers,ability,cost)[0];
   // Save a limited use when no offered card improves the current turn.
   if(!best || !(best.score>0))return false;
+  if(game._fourPlayer && player===1)game._headmasterRecruitmentsThisTurn=(game._headmasterRecruitmentsThisTurn||0)+1;
   busy=true;
   try{
     game._supportCompanyUses ||= [0,0];
     game._supportCompanyUses[player]++;
     if(cost)game._moralePressure.morale[player]-=cost;
+    window.consumeDocileTemperament?.(player);
     addCardToHand(player,createCardInstance(best.card,player),{arrivalKind:'support-company',announce:false,animate:false,skipHandLimit:true});
     if(typeof log==='function')log('sys',`${game.players[player].name} used ${SUPPORT_COMPANY_NAMES[ability]}.`);
     await window.presentSupportCompanyUse({ability,playerIndex:player,category:best.category});
@@ -354,6 +379,7 @@ window.resolveHopliteCallToArms = async function(source,player,options={}){
   if(!cards.length)return false;
   const add=async card=>{
     if(G!==game || !cards.includes(card))return false;
+    window.consumeDocileTemperament?.(player);
     addCardToHand(player,createCardInstance(card,player),{arrivalKind:'support-company',announce:false,animate:false,skipHandLimit:true});
     await window.presentSupportCompanyUse({ability:'call',playerIndex:player,category});
     renderEffectResolutionForPlayer(player,{bothHands:true,piles:true,scores:true});
@@ -361,6 +387,7 @@ window.resolveHopliteCallToArms = async function(source,player,options={}){
   };
   if(ai)return add(ranked[0]?.card || cards.slice().sort((a,b)=>Number(b.fate||0)-Number(a.fate||0))[0]);
   return new Promise(resolve=>pickRoyalSeal(cards,{
+    onReroll:window.getYachimataStatus?.('DOCILE_TEMPERAMENT',player)?async()=>{window.consumeDocileTemperament(player);resolve(await window.resolveHopliteCallToArms(source,player,options));}:null,
     abilityName:'Call to Arms',categoryLabel:categories.find(item=>item.id===category)?.name,isCurrent:()=>G===game,
     sourceCard:source,title:'Call to Arms',subtitle:'Choose one of these three cards for free.',
     minCount:1,maxCount:1,allowCancel:options.cancellable===true,onCancel:()=>resolve(false),confirmLabel:'Call to Arms',viewerPlayerIndex:player,immediate:true

@@ -264,7 +264,10 @@
     if(!game.classList.contains('match-ui-v19-live'))game.classList.add('match-ui-v19-live');
     if(!game.classList.contains('svg-board-v20-live'))game.classList.add('svg-board-v20-live');
     ['my-name','opp-name','turn-hud-turn','turn-hud-timer','turn-hud-player','my-deck-count','my-discard-count','act-hint'].forEach(k=>copyText(root,k));
-    const visibleAlly=window.getLiveFourPlayerVisiblePlayer?.(Number((invoke('getFateGameState')||window.FATE_GAME_STATE)?._onlinePlayerIndex));
+    const handState=invoke('getFateGameState')||window.FATE_GAME_STATE;
+    const visibleAlly=handState?._fourPlayer
+      ? window.getFourPlayerVisiblePlayer?.(handState._fourPlayerLocalSeat===3?1:0)
+      : window.getLiveFourPlayerVisiblePlayer?.(Number(handState?._onlinePlayerIndex));
     if(visibleAlly){const name=root.querySelector('[data-text="my-name"]');if(name)name.textContent=visibleAlly.name;}
     const headmaster=(invoke('getFateGameState')||window.FATE_GAME_STATE)?._fourPlayerOnline;
     if(headmaster?.seatId<3){const boss=headmaster.seats.find(s=>s.side===1),name=root.querySelector('[data-text="opp-name"]');if(boss&&name)name.textContent=boss.name;}
@@ -283,7 +286,8 @@
         playTurnStartCue('turn-start:'+turnNumber+':'+activePlayer);
       }
     }
-    const selfProjected=authorityView?.state?.players?.[self],rivalProjected=authorityView?.state?.players?.[rival];
+    const headmasterView=!!(window.G?._fourPlayer||window.G?._fourPlayerOnline||invoke('getFateGameState')?._fourPlayer||invoke('getFateGameState')?._fourPlayerOnline);
+    const selfProjected=headmasterView?null:authorityView?.state?.players?.[self],rivalProjected=headmasterView?null:authorityView?.state?.players?.[rival];
     const selfHand=Number.isFinite(Number(selfProjected?.handCount))?Number(selfProjected.handCount):(Number(invoke('getPlayerHandCount',self))||0),rivalHand=Number.isFinite(Number(rivalProjected?.handCount))?Number(rivalProjected.handCount):(Number(invoke('getPlayerHandCount',rival))||0);
     const bh21Concealed=typeof window.isBh21ViewerConcealed==='function'&&window.isBh21ViewerConcealed(self);
     setText(root.querySelector('[data-hand-count="self"]'),bh21Concealed?'?':String(selfHand));setText(root.querySelector('[data-hand-count="rival"]'),bh21Concealed?'?':String(rivalHand));

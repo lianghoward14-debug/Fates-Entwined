@@ -5,12 +5,26 @@
   if(document.getElementById('fourplayer-panel')) return;
   window.FATE_FOUR_PLAYER_MODE = true;
   let team = null;
-  let busy = false;
+  let busy = 0;
+  // Each async effect owns a lock. Restoring a captured boolean can resurrect
+  // a finished outer action when a picker callback completes out of order.
+  function holdAlliedAction(){
+    const session=team;
+    busy++;
+    let released=false;
+    return function(){
+      if(released)return;
+      released=true;
+      if(team===session)busy=Math.max(0,busy-1);
+    };
+  }
+  const allySeats=()=>team.seats.filter(s=>s.controller!=='empty');
+  const allyLimit=()=>allySeats().length===2?2:1;
   const active = () => !!(team && G._fourPlayer);
   function cleanupFourPlayerMatch(){
     if(!team && !G._fourPlayer)return;
     // Materialize seat-backed properties before releasing their actor closure.
-    for(const [object,keys] of [[G,['supportsPlacedThisTurn','extraSupportsThisTurn','majaEffectThisTurn','maxSupportsPerTurn']],...(G.players||[]).map(p=>[p,['hand','deck','name','originalDeckIds','_merchantDrawPhases','_emeraldDrawPhaseLocked']]),[G.erbsActive,['0','1']]]){
+    for(const [object,keys] of [[G,['supportsPlacedThisTurn','extraSupportsThisTurn','majaEffectThisTurn','maxSupportsPerTurn']],...(G.players||[]).map(p=>[p,['hand','deck','discard','name','originalDeckIds','_merchantDrawPhases','_emeraldDrawPhaseLocked']]),[G.erbsActive,['0','1']]]){
       if(!object)continue;
       for(const key of keys){
         const d=Object.getOwnPropertyDescriptor(object,key);
@@ -22,7 +36,7 @@
     clearTimeout(G._aiKickoffTimer);clearInterval(G._aiRecoveryTimer);
     G._aiKickoffTimer=null;G._aiRecoveryTimer=null;
     window.FATE_MATCH_EPOCH=(window.FATE_MATCH_EPOCH||0)+1;
-    team=null;busy=false;
+    team=null;busy=0;
     G._fourPlayer=false;delete G._fourPlayerState;delete G._fourPlayerLocalSeat;
     delete G._fourPlayerLandscapeActor;
     window.FATE_FOUR_PLAYER_MODE=false;window.FATE_RUNTIME_FORCE_DOM_BOARD=false;
@@ -63,7 +77,14 @@
     if(!active())return;
     if(!internal){
       team.displaySeat=index;if(typeof playSfx==='function')playSfx('tabSwitch');
-      window.invalidateFateRenderCaches?.();renderGame();paint();return;
+      // Changing the inspected hand is presentation-only; do not queue it
+      // behind an AI move, cinematic or pending board render.
+      G.selectedHandCard=null;G.selectedBoardCard=null;G.placing=false;
+      clearPlaceHighlights();
+      window.invalidateFateRenderCaches?.();
+      renderGameImmediate({hand:true,piles:true,topbar:true});
+      window.FateMatchRendererAdapter?.renderFromGameState({source:'local-allied-hand-switch'});
+      paint();window.FateCodexUi?.update();return;
     }
     if(internal) team.view = index;
     else {team.displaySeat = index;if(typeof playSfx==='function')playSfx('tabSwitch');}
@@ -107,13 +128,13 @@
     });
   }
   function paint(){
-    if(!active() || busy) return;
-    fitTeamBoard();
+    if(!active()) return;
+    if(!busy) fitTeamBoard();
     const endButton=document.querySelector('#fate-codex-ui-v19 [data-end]') || document.querySelector('[data-end]');
     if(endButton){
       let count=document.getElementById('fourplayer-ended-count');
       if(!count){count=document.createElement('div');count.id='fourplayer-ended-count';document.body.append(count);}
-      count.textContent=team.ended.filter(Boolean).length+'/3';
+      count.textContent=team.seats.filter((s,i)=>s.controller!=='empty'&&team.ended[i]).length+'/'+allySeats().length;
       count.hidden=(team.localSeat===3 && G.currentPlayer===1)||!document.getElementById('s-game')?.classList.contains('active')||endButton.getBoundingClientRect().width===0;
       const bounds=endButton.getBoundingClientRect();
       count.style.cssText='position:fixed;z-index:12001;left:'+bounds.left+'px;top:'+(bounds.bottom+7)+'px;width:'+bounds.width+'px;bottom:auto;right:auto;font:700 10px system-ui;text-align:center;color:#efd18b;white-space:nowrap;pointer-events:none';
@@ -123,7 +144,7 @@
     const hud = document.getElementById('fourplayer-status');
     if(hud){
       const s = team.seats[team.view];
-      hud.textContent = `${busy ? 'Allies are playing · ' : ''}${s.name} · Supporter ${s.used}/1 · Team ${G._moralePressure?.morale?.[0] ?? 200} / Headmaster ${G._moralePressure?.morale?.[1] ?? 400} Morale · Headmaster Call to Arms ${Math.max(0,6-(G._supportCompanyUses?.[1] || 0))}/6 remaining`;
+      hud.textContent = `${busy ? 'Allies are playing · ' : ''}${s.name} · Supporter ${s.used}/${allyLimit()} · Team ${G._moralePressure?.morale?.[0] ?? 200} / Headmaster ${G._moralePressure?.morale?.[1] ?? 400} Morale · Headmaster Call to Arms ${Math.max(0,(allySeats().length===2?4:6)-(G._supportCompanyUses?.[1] || 0))}/${allySeats().length===2?4:6} remaining`;
     }
     if(team.localSeat===3)return;
     const visiblePic = document.querySelector('[data-art="my-pic"]');
@@ -147,7 +168,7 @@
     const seat = team.seats[team.displaySeat];
     // Active arrays may be replaced by discard/search effects. Keep the selected seat live.
     if(team.view === team.displaySeat) save();
-    return {...G.players[0], name:seat.name, img:seat.img || null, hand:seat.hand, deck:seat.deck};
+    return {...G.players[0], name:seat.name, img:seat.img || null, hand:seat.hand, deck:seat.deck, discard:seat.discard};
   };
   const originalInit = initGameState;
   initGameState = function(...args){
@@ -176,6 +197,7 @@
     const localSeat=lobby.seats.findIndex(s=>s.occupant?.playerId===lobby.hostId);
     G._fourPlayerLocalSeat=localSeat;G.humanPlayer=localSeat===3?1:0;G.aiPlayer=1-G.humanPlayer;
     const participants=lobby.seats.map((seat,id)=>{
+      if(!seat.occupant)return {controller:'empty',kind:'empty',name:'Empty seat',hand:[],deck:[],used:0};
       const p=seat.occupant,human=p.kind==='human';
       const base=human?G.players[0]:id===3?G.players[1]:null;
       const deck=base?base.deck:shuffle(lobby.randomized===false?getPlayableAIDeck(p.profile):buildFreePlayRandomDeck()).map(id=>CARDS.find(c=>c.id===id)).filter(Boolean).map(c=>createCardInstance(c,0));
@@ -184,17 +206,18 @@
       [...hand,...deck].forEach(c=>{c._fourPlayerSeat=id;c.owner=id===3?1:0;if(c.controller!==undefined)c.controller=c.owner;});
       return {...base,name:p.name,rankElo:human?(USER_PROFILE.elo||600):(p.profile.elo||600),controller:p.kind,hand,deck,used:0,originalDeckIds:base?.originalDeckIds||[...hand,...deck].map(c=>c.id),img:human?getProfileImgSrc():getAIProfileImg(p.profile,'circle')};
     });
-    team={localSeat,view:localSeat===3?0:localSeat,displaySeat:localSeat===3?0:localSeat,ended:[false,false,false],aiActions:[0,0,0],seats:participants.slice(0,3)};
+    team={localSeat,view:localSeat===3?participants.findIndex(s=>s.controller!=='empty'):localSeat,displaySeat:localSeat===3?participants.findIndex(s=>s.controller!=='empty'):localSeat,ended:[false,false,false],aiActions:[0,0,0],seats:participants.slice(0,3)};
     const roster=window.FateFourPlayerState.create(team.seats,participants[3]);
     G._fourPlayerState=roster;
     team.seats=roster.seats.slice(0,3);
     team.ended=roster.ended;
+    if(G._moralePressure){G._moralePressure.morale=[200,allySeats().length===2?300:400];G._moralePressure.maxMoraleByPlayer=[...G._moralePressure.morale];}
     for(const [field,key] of [['supportsPlacedThisTurn','used'],['extraSupportsThisTurn','extraSets'],['majaEffectThisTurn','majaFree']]){
       const bossInitial=G[field];roster.seats[3][key]=bossInitial;
       Object.defineProperty(G,field,{configurable:true,enumerable:true,get(){return roster.seats[G.currentPlayer===1?3:team.view][key]||0;},set(value){roster.seats[G.currentPlayer===1?3:team.view][key]=value;}});
     }
     let normalBossLimit=3;
-    Object.defineProperty(G,'maxSupportsPerTurn',{configurable:true,enumerable:true,get(){return G.currentPlayer===0?1:normalBossLimit;},set(value){if(G.currentPlayer===1)normalBossLimit=value;}});
+    Object.defineProperty(G,'maxSupportsPerTurn',{configurable:true,enumerable:true,get(){return G.currentPlayer===0?allyLimit():normalBossLimit;},set(value){if(G.currentPlayer===1)normalBossLimit=value;}});
     window.FateFourPlayerState.bindSide(roster,G.players[0],0,()=>team.view);
     window.FateFourPlayerState.bindSide(roster,G.players[1],1,()=>3);
     // The next-draw buff belongs to its activating seat, not the shared side.
@@ -204,10 +227,11 @@
     window.FATE_RUNTIME_FORCE_DOM_BOARD = true;
     document.documentElement.classList.add('fourplayer-mode');
   };
+  window.getFourPlayerActingSeat = ()=>active()?team.view:null;
   window.getFourPlayerSupporterLimit = player=>{
     if(!active() || player!==0)return null;
     const id=busy?team.view:team.displaySeat;
-    return {used:team.seats[id].used,max:1+(team.seats[id].extraSets||0),reached:team.seats[id].used>=1+(team.seats[id].extraSets||0)};
+    return {used:team.seats[id].used,max:allyLimit()+(team.seats[id].extraSets||0),reached:team.seats[id].used>=allyLimit()+(team.seats[id].extraSets||0)};
   };
   const originalCap = isSupporterHardCapReached;
   isSupporterHardCapReached = function(player){
@@ -249,16 +273,55 @@
   window.withFourPlayerSeat = async function(id,action){
     if(!active())return action();
     const session=team;
-    const previous=team.view,wasBusy=busy,previousAI=G.aiPlayer;
+    const previous=team.view,previousAI=G.aiPlayer;
+    const release=holdAlliedAction();
     const side=id===3?1:0;
     G.aiPlayer=G._fourPlayerState.seats[id].controller==='ai'?side:1-side;
-    busy=true;if(id!==3)select(id,true);
+    if(id!==3)select(id,true);
     try{return await action();}
-    finally{if(team===session){select(previous,true);busy=wasBusy;G.aiPlayer=previousAI;}}
+    finally{if(team===session){select(previous,true);release();G.aiPlayer=previousAI;}}
   };
+  async function armyOrdersPlacement(card,action){
+    const target=window.getArmyOrdersSeat?.(card);
+    if(!active() || target==null || G._armyOrdersResolving || G.currentPlayer!==0)return action();
+    if(busy || team.ended[team.localSeat]){toast('Finish your current action first.');return;}
+    const issuer=team.localSeat,from=team.seats[issuer],to=team.seats[target],index=from.hand.findIndex(c=>c.iid===card.iid);
+    if(index<0)return action();
+    const selected=G.selectedHandCard,placing=G.placing,used=to.used||0,extra=to.extraSets||0;
+    const payerUsed=from.used||0,payerExtra=from.extraSets||0;
+    from.hand.splice(index,1);to.hand.push(card);card._fourPlayerSeat=target;
+    to.used=payerUsed;to.extraSets=payerExtra;G._armyOrdersResolving=true;G._armyOrdersPayerSeat=issuer;
+    try{return await window.withFourPlayerSeat(target,async()=>{
+      G.aiPlayer=1; // The issuer still chooses the placement and tributes.
+      G.selectedHandCard=selected==null?null:to.hand.findIndex(c=>c.iid===card.iid);G.placing=placing;
+      const result=await action();
+      // Keep the beneficiary bound through placement animations and effect choices.
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      while(G.placing||G._consolidating||G.pendingEffect||G._whenSetEffectsResolving||G._handLimitDiscard||G.board.flat(2).some(c=>c?._fourPlayerSeat===target&&c._onlineSetResolutionPending)||(typeof getInteractionAnimationDelayMs==='function'&&getInteractionAnimationDelayMs()>0))await new Promise(r=>setTimeout(r,50));
+      return result;
+    });}finally{
+      from.used=payerUsed+Math.max(0,(to.used||0)-payerUsed);
+      const delta=(to.extraSets||0)-payerExtra;from.extraSets=payerExtra+Math.min(0,delta);to.extraSets=extra+Math.max(0,delta);to.used=used;
+      const remaining=to.hand.findIndex(c=>c.iid===card.iid);
+      if(remaining>=0){to.hand.splice(remaining,1);from.hand.splice(Math.min(index,from.hand.length),0,card);card._fourPlayerSeat=issuer;}
+      else delete G._armyOrders?.[card.iid];
+      delete G._armyOrdersResolving;delete G._armyOrdersPayerSeat;renderGame({board:true,hand:true,piles:true,topbar:true});
+    }
+  }
+  const armyOrdersResolveSet=resolveSetCardAfterPlacement;
+  resolveSetCardAfterPlacement=async function(card,...args){
+    if(!active()||!G._armyOrdersResolving)return armyOrdersResolveSet(card,...args);
+    const previous=G.aiPlayer;G.aiPlayer=G._fourPlayerState.seats[card._fourPlayerSeat]?.controller==='ai'?0:1;
+    try{return await armyOrdersResolveSet(card,...args);}finally{G.aiPlayer=previous;}
+  };
+  window.resolveSetCardAfterPlacement=resolveSetCardAfterPlacement;
+  const armyOrdersClickCell=clickCell;
+  clickCell=function(...args){const card=G.placing&&G.selectedHandCard!=null?G.players[G.currentPlayer]?.hand?.[G.selectedHandCard]:null;return card?armyOrdersPlacement(card,()=>armyOrdersClickCell(...args)):armyOrdersClickCell(...args);};
+  const armyOrdersConsolidate=doConsolidate;
+  doConsolidate=function(card,...args){return armyOrdersPlacement(card,()=>armyOrdersConsolidate(card,...args));};
   window.getFourPlayerOpponentSeats = function(side){
     if(!active()) return [G.players[1-side]];
-    return G._fourPlayerState.seats.filter(p=>p.side!==side);
+    return G._fourPlayerState.seats.filter(p=>p.side!==side&&p.controller!=='empty');
   };
   window.distributeFourPlayerHandCard = function(sourceSide,card,kind){
     const state=G._fourPlayerState;
@@ -304,21 +367,22 @@
   };
   const originalDraw = drawCard;
   drawCard = async function(player,count=1,options={}){
-    if(!active() || !options.drawPhase) return originalDraw(player,count,options);
+    if(!active())return originalDraw(player,count,options);
+    if(!options.drawPhase)return originalDraw(player,count,{...options,suppressPresentation:options.suppressPresentation || (player===0&&team.view!==team.localSeat)});
     if(player === 1) return originalDraw(player,options.merchantDrawReduction?1:2,options);
     const session=team;
     const view = team.view;
-    const wasBusy=busy;
-    busy=true;
+    const release=holdAlliedAction();
     try {for(let i=0;i<3;i++){
       if(team!==session)return;
       select(i,true);
       const seat=team.seats[i];
+      if(seat.controller==='empty')continue;
       if(seat._merchantDrawPhases>0){seat._merchantDrawPhases--;continue;}
       if(seat._emeraldDrawPhaseLocked)continue;
-      await originalDraw(0,count,{...options,suppressPresentation:i!==team.displaySeat,sequentialHandReveal:i===team.displaySeat && options.sequentialHandReveal});
+      await originalDraw(0,count,{...options,suppressPresentation:i!==team.localSeat,sequentialHandReveal:i===team.localSeat && options.sequentialHandReveal});
       save();
-    }} finally {if(team===session){select(view,true);busy=wasBusy;}}
+    }} finally {if(team===session){select(view,true);release();}}
     if(team!==session)return;
     renderGame();paint();
   };
@@ -326,26 +390,31 @@
   runAITurn=function(...args){if(active() && (G.currentPlayer===0 || G._endgameResolved))return;return originalAITurn(...args);};
   const originalNext = nextPlayerTurn;
   nextPlayerTurn = async function(...args){
-    if(active() && G.currentPlayer === 1){team.seats.forEach(s=>{s.used=0;s.extraSets=0;s.majaFree=false;});team.ended.fill(false);team.aiActions=[0,0,0];}
+    if(active() && G.currentPlayer === 1){team.seats.forEach(s=>{s.used=0;s.extraSets=0;s.majaFree=false;});team.ended.splice(0,3,...team.seats.map(s=>s.controller==='empty'));team.aiActions=[0,0,0];}
     return originalNext(...args);
   };
   // Allies share the main phase; only individual effect transactions are serialized.
   let nextAlly = 1;
   let nextActionAt = 0;
+  function blockingTeamModal(){
+    const modal=document.querySelector('#modal.on');
+    return !!modal&&!window.isHeadmasterRecruitmentBrowserOpen();
+  }
+  window.isHeadmasterRecruitmentBrowserOpen=()=>active()&&!G.pendingEffect&&!G._handLimitDiscard&&!G._reactionPending&&!!(document.querySelector('#modal.on .sc-category-window,#modal.on .di-window:has(.sc-panel),.sc-royal-overlay,.sc-roster-overlay')||document.querySelector('#modal.on .card-discard-confirm-kicker')?.textContent.includes('Call to Arms'));
   async function tickAllies(){
     // Reactions can temporarily hand control to the human and cancel the normal
     // AI kickoff. Resume the Headmaster only after that transaction has ended.
-    if(active()&&!busy&&G.currentPlayer===1&&G.aiPlayer===1&&G.phase==='main'&&!G._aiRunning&&!G._endgameResolved&&!G.pendingEffect&&!G._handLimitDiscard&&!G._havanoDeploying&&!G._consolidating&&!G._whenSetEffectsResolving&&!G._actionPresentationActive&&!document.getElementById('modal')?.classList.contains('on')&&Date.now()>=nextActionAt){
+    if(active()&&!busy&&G.currentPlayer===1&&G.aiPlayer===1&&G.phase==='main'&&!G._aiRunning&&!G._endgameResolved&&!G.pendingEffect&&!G._handLimitDiscard&&!G._havanoDeploying&&!G._consolidating&&!G._whenSetEffectsResolving&&!G._actionPresentationActive&&!blockingTeamModal()&&Date.now()>=nextActionAt){
       nextActionAt=Date.now()+900;void originalAITurn();return;
     }
     if(!active() || G._endgameResolved || (team.localSeat!==3 && !team.ended[team.localSeat]) || busy || G.currentPlayer !== 0 || G.phase !== 'main' || G._aiRunning
       || G._consolidating || G.pendingEffect || G._whenSetEffectsResolving
       || G._actionPresentationActive || G._handLimitDiscard
       || (!team.ended.every(Boolean) && (G.placing || G.selectedHandCard !== null || G.selectedBoardCard !== null))
-      || document.getElementById('modal')?.classList.contains('on')
+      || blockingTeamModal()
       || Date.now() < nextActionAt) return;
     if(team.ended.every(Boolean)){
-      originalEnd({skipEffectWarning:true,aiCompletion:true});
+      originalEnd({skipEffectWarning:true,aiCompletion:true,skipModalDeferral:window.isHeadmasterRecruitmentBrowserOpen()});
       return;
     }
     const seat = nextAlly;
@@ -355,7 +424,7 @@
     const session=team;
     const view = team.view;
     const previousAI = G.aiPlayer;
-    busy = true;
+    const release=holdAlliedAction();
     try {
       G.aiPlayer = 0;
       select(seat,true);
@@ -373,8 +442,8 @@
       if(team===session){
       G.aiPlayer = previousAI;
       select(view,true);
-      busy = false;
-      if(!G.pendingEffect&&!G._havanoDeploying&&!G._handLimitDiscard&&!G._consolidating&&!document.getElementById('modal')?.classList.contains('on')){G.selectedHandCard=null;G.selectedBoardCard=null;G.placing=false;clearPlaceHighlights();}
+      release();
+      if(!G.pendingEffect&&!G._havanoDeploying&&!G._handLimitDiscard&&!G._consolidating&&!blockingTeamModal()){G.selectedHandCard=null;G.selectedBoardCard=null;G.placing=false;clearPlaceHighlights();}
       renderGame();
       paint();
       nextActionAt = Date.now()+900;
@@ -447,7 +516,8 @@
     if(team.ended[team.localSeat]) return true;
     const cueKey=['end-turn-input',String(G._onlineRoomCode || 'local'),Number(G.turn || 0),0].join(':');
     G._lastEndTurnInputSfxKey=cueKey;
-    if(typeof window.playFateEndTurnInputCue==='function') window.playFateEndTurnInputCue(cueKey);
+    if(typeof window.playHeadmasterAllyReadyCue==='function') window.playHeadmasterAllyReadyCue();
+    else if(typeof window.playFateEndTurnInputCue==='function') window.playFateEndTurnInputCue(cueKey);
     else if(typeof playSfx==='function') playSfx('endTurn');
     team.ended[team.localSeat]=true;
     G.selectedHandCard=null;G.selectedBoardCard=null;G.placing=false;
@@ -458,7 +528,7 @@
   function mount(){
     const panel=document.createElement('aside');
     panel.id='fourplayer-panel';
-    panel.innerHTML='<strong>HEADMASTER’S CHALLENGE</strong><span id="fourplayer-status">Local AI prototype</span><button type="button" id="fourplayer-switch">Switch ally ↻</button><button type="button" id="fourplayer-start">Start match</button><a href="/">Exit</a><small>One Supporter per ally each team turn. Shared board and discard; separate hands and decks. Click your portrait to switch. Select End Turn when ready. AI allies then play and finish; 3/3 starts the boss turn.</small>';
+    panel.innerHTML='<strong>HEADMASTER’S CHALLENGE</strong><span id="fourplayer-status">Local AI prototype</span><button type="button" id="fourplayer-switch">Switch ally ↻</button><button type="button" id="fourplayer-start">Start match</button><a href="/">Exit</a><small>One Supporter per ally each team turn. Shared board; separate hands, decks and discard piles. Click your portrait to switch. Select End Turn when ready. AI allies then play and finish; 3/3 starts the boss turn.</small>';
     const style=document.createElement('style');
     style.textContent='#fourplayer-panel{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:12000;width:min(920px,94vw);box-sizing:border-box;background:#181c27f5;border:1px solid #c6a56a;color:#f5e7ce;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:12px system-ui;box-shadow:0 8px 30px #0008}#fourplayer-panel strong{color:#ecc17b;letter-spacing:1px}#fourplayer-panel button{background:#343b4e;color:#fff;border:1px solid #8d784e;border-radius:6px;padding:7px 10px;cursor:pointer}#fourplayer-panel small{width:100%;opacity:.8}#fourplayer-panel a{color:#ecc17b}#fourplayer-status{flex:1;min-width:240px}.fourplayer-mode .rcells{grid-template-columns:repeat(5,minmax(0,1fr))!important}';
     style.textContent += '#fourplayer-ended-count{font:700 10px system-ui;text-align:center;color:#efd18b;white-space:nowrap;position:absolute;bottom:0;left:0;right:0;pointer-events:none}[data-end].fourplayer-ended{background:#426c30!important;box-shadow:0 0 16px #a9e872!important;border-color:#d2ffa4!important}';
@@ -467,7 +537,7 @@
     document.getElementById('fourplayer-switch').onclick=()=>select((team?.view+1)%3);
     document.getElementById('fourplayer-start').onclick=()=>{
       if(busy) return;
-      G._selectedAI=(lobby.seats[3].occupant.kind==='ai'?lobby.seats[3]:lobby.seats.find(s=>s.occupant.kind==='ai')).occupant.profile;
+      G._selectedAI=(lobby.seats[3].occupant.kind==='ai'?lobby.seats[3]:lobby.seats.find(s=>s.occupant?.kind==='ai')).occupant.profile;
       G.p1Deck=lobby.deckIds?[...lobby.deckIds]:buildFreePlayRandomDeck();
       G.p2Deck=lobby.randomized===false?getPlayableAIDeck(G._selectedAI):buildFreePlayRandomDeck();
       CURRENT_MODE='free';
@@ -477,11 +547,11 @@
     };
     document.addEventListener('click',event=>{
       if(event.target.closest('#my-pic, [data-art="my-pic"]') && active() && team.localSeat!==3){
-        event.preventDefault();event.stopImmediatePropagation();select((team.displaySeat+1)%3);
+        event.preventDefault();event.stopImmediatePropagation();select(allySeats()[(allySeats().findIndex(s=>s.id===team.displaySeat)+1)%allySeats().length].id);
       }
     },true);
     document.addEventListener('keydown',event=>{
-      if(active() && team.localSeat!==3 && event.target.closest('#my-pic, [data-art="my-pic"]') && ['Enter',' '].includes(event.key)){event.preventDefault();select((team.displaySeat+1)%3);}
+      if(active() && team.localSeat!==3 && event.target.closest('#my-pic, [data-art="my-pic"]') && ['Enter',' '].includes(event.key)){event.preventDefault();select(allySeats()[(allySeats().findIndex(s=>s.id===team.displaySeat)+1)%allySeats().length].id);}
     },true);
     window.addEventListener('resize',fitTeamBoard);
     setInterval(paint,400);
@@ -495,8 +565,9 @@
   window.presentHeadmasterMatchup=async function(seats,connection=Promise.resolve()){
     if(typeof playSfx==='function')playSfx('startGame');
     const portrait=p=>'<article class="headmaster-match-person"><img class="headmaster-match-portrait" src="'+escapeHtml(p.photoURL||'blank.png')+'" alt=""><h3>'+escapeHtml(p.name)+'</h3><div class="headmaster-match-rank">'+renderRankBadge(p.rankElo||600,'lg')+'</div></article>';
-    const body='<section class="headmaster-match"><header><small>FATES ENTWINED</small><h2>Headmaster’s Challenge</h2></header><div class="headmaster-match-lineup"><section class="headmaster-match-allies"><h4>ALLIED COMMAND</h4><div class="headmaster-match-trio">'+seats.slice(0,3).map(portrait).join('')+'</div><div class="headmaster-match-divider" aria-hidden="true"></div></section><strong class="headmaster-match-vs">VS</strong><section class="headmaster-match-boss"><h4>HEADMASTER</h4>'+portrait(seats[3])+'<div class="headmaster-match-divider" aria-hidden="true"></div></section></div></section>';
-    showModal('Four Player Mode',body+matchPreloadLoaderHtml(false),[],{immediate:true});
+    const body='<section class="headmaster-match"><header><small>FATES ENTWINED</small><h2>Headmaster’s Challenge</h2></header><div class="headmaster-match-lineup"><section class="headmaster-match-allies"><h4>ALLIED COMMAND</h4><div class="headmaster-match-trio">'+seats.slice(0,3).filter(p=>p&&p.kind!=='empty'&&p.controller!=='empty').map(portrait).join('')+'</div><div class="headmaster-match-divider" aria-hidden="true"></div></section><strong class="headmaster-match-vs">VS</strong><section class="headmaster-match-boss"><h4>HEADMASTER</h4>'+portrait(seats[3])+'<div class="headmaster-match-divider" aria-hidden="true"></div></section></div></section>';
+    showModal('Headmaster’s Challenge',body+matchPreloadLoaderHtml(false),[],{immediate:true});
+    window.decorateHeadmasterWindow(document.querySelector('.headmaster-match'));
     document.getElementById('modal')?.classList.add('match-overview-modal');
     document.querySelectorAll('.headmaster-match-rank .rank-badge-label').forEach(label=>{
       const text=label.dataset.rawRankName||label.textContent.trim();
@@ -510,12 +581,13 @@
   };
   window.showFourPlayerMatchup = function(onContinue){
     const game=G;
-    const seats=lobby.seats.map(seat=>{const p=seat.occupant,human=p.kind==='human';return {name:p.name,photoURL:human?getProfileImgSrc():getAIProfileImg(p.profile,'circle'),rankElo:human?(USER_PROFILE.elo||600):(p.profile.elo||600)};});
+    const seats=lobby.seats.map(seat=>{if(!seat.occupant)return null;const p=seat.occupant,human=p.kind==='human';return {name:p.name,photoURL:human?getProfileImgSrc():getAIProfileImg(p.profile,'circle'),rankElo:human?(USER_PROFILE.elo||600):(p.profile.elo||600)};});
     window.presentHeadmasterMatchup(seats).then(()=>{if(G!==game)return;closeModal();onContinue();});
   };
   window.fitFourPlayerLobby=function(root){
     root._fitObserver?.disconnect();
     const box=root.querySelector('.fourplayer-lobby-box');
+    window.decorateHeadmasterWindow(box);
     const fit=()=>{const scale=Math.min(1,(root.clientWidth-24)/1200,(root.clientHeight-24)/box.offsetHeight);box.style.transform='translate(-50%,-50%) scale('+Math.max(.1,scale)+')';};
     root._fitObserver=new ResizeObserver(fit);root._fitObserver.observe(root);root._fitObserver.observe(box);fit();
   };
@@ -564,11 +636,17 @@
       const rules=document.createElement('small');rules.textContent=seat.role==='boss'?'3 Supporter Sets / 2 Draws per turn / 6 Call to Arms / ×1.25 Zone Fate':'1 Supporter Set per turn';tile.append(rules);
       root.querySelector('.fourplayer-lobby-seats').append(tile);
     });
+    const allyCount=lobby.seats.slice(0,3).filter(s=>s.occupant).length;
+    const two=allyCount===2;
+    root.querySelector('.fourplayer-lobby-header p').textContent=(two?'Two':'Three')+' allies share a board and 200 Morale against a Headmaster with '+(two?300:400)+' Morale. Each ally keeps their own hand and deck and can set '+(two?'2 Supporters':'1 Supporter')+' per turn. All allies must end their turn before the Headmaster plays.';
+    root.querySelector('.fourplayer-lobby-seats article.boss small').textContent='3 Supporter Sets / 2 Draws per turn / '+(two?4:6)+' Call to Arms / ×1.25 Zone Fate';
+    root.querySelector('.fourplayer-lobby-teamline span:last-child b').textContent=(two?300:400)+' MORALE';
+    root.querySelectorAll('.fourplayer-lobby-seats article:not(.boss) small').forEach(el=>el.textContent=(two?'2 Supporter Sets':'1 Supporter Set')+' per turn');
     root.querySelector('.fourplayer-lobby-count').textContent=lobby.seats.filter(s=>s.occupant).length+' / 4 SEATS FILLED';
     const actions=root.querySelector('footer');
     actions.append(button('Close',()=>{root._frameObserver?.disconnect();root.remove();}),button('Fill empty seats with AI',()=>{lobby.seats.filter(s=>!s.occupant).forEach(addAI);renderLobby();}));
     const start=button('Start match',()=>{
-      if(lobby.seats.some(s=>!s.occupant)||!lobby.seats.some(s=>s.occupant?.playerId===lobby.hostId)) return;
+      if((!lobby.seats[3].occupant||lobby.seats.slice(0,3).filter(s=>s.occupant).length<2)||!lobby.seats.some(s=>s.occupant?.playerId===lobby.hostId)) return;
       lobby.phase='playing';root._frameObserver?.disconnect();root.remove();launchFourPlayerBoss();
       document.getElementById('fourplayer-start').click();
     });
@@ -583,7 +661,7 @@
       path.setAttribute('d','M '+d+' 1 H '+(w-d)+' L '+(w-1)+' '+d+' V '+(h-d)+' L '+(w-d)+' '+(h-1)+' H '+d+' L 1 '+(h-d)+' V '+d+' Z');
     }));
     frameNodes.forEach(({panel})=>root._frameObserver.observe(panel));
-    start.className='fourplayer-lobby-start';start.disabled=lobby.seats.some(s=>!s.occupant)||!lobby.seats.some(s=>s.occupant?.playerId===lobby.hostId);actions.append(start);window.fitFourPlayerLobby(root);
+    start.className='fourplayer-lobby-start';start.disabled=(!lobby.seats[3].occupant||lobby.seats.slice(0,3).filter(s=>s.occupant).length<2)||!lobby.seats.some(s=>s.occupant?.playerId===lobby.hostId);actions.append(start);window.fitFourPlayerLobby(root);
   }
   window.ensureFourPlayerLobbyStyle=function(){
     if(!document.getElementById('fourplayer-lobby-style')){

@@ -441,10 +441,8 @@ export function collectTriggeredOperations(state, event){
       operations.push({type:'SET_CARD_COUNTER',targetIid:entry.card.iid,counterKey:'joseFieldTurns',value:turns,sourceIid:entry.card.iid});
       if(!entry.card.faceDown && !isEffectSourceSuppressed(state,entry)) operations.push({type:'MODIFY_MORALE',playerIndex:controllerOf(entry.card),amount:-5,sourceIid:entry.card.iid,sourceController:controllerOf(entry.card),semanticSourceCardId:'106',reason:'JOSE_LONG_GAME_COST'});
     }
-    if(state.gameSettings?.pressureCardReworks === true){
-      for(const entry of boardEntries(state).filter(item=>runtimeRuleId(item.card)==='65'&&controllerOf(item.card)===Number(event.playerIndex)&&!isEffectSourceSuppressed(state,item))){
-        operations.push({type:'MODIFY_MORALE',playerIndex:1-Number(event.playerIndex),amount:-2,sourceIid:entry.card.iid});
-      }
+    for(const entry of boardEntries(state).filter(item=>runtimeRuleId(item.card)==='65'&&controllerOf(item.card)===Number(event.playerIndex)&&!isEffectSourceSuppressed(state,item))){
+      operations.push({type:'MODIFY_MORALE',playerIndex:1-Number(event.playerIndex),amount:-3,sourceIid:entry.card.iid,sourceController:Number(event.playerIndex),semanticSourceCardId:'65',reason:'WEST_CARIBBEA_MARINES'});
     }
     if(state.landscapeId === 'igb15'){
       for(const entry of boardEntries(state).filter(item=>
@@ -499,6 +497,14 @@ export function collectTriggeredOperations(state, event){
         bypassReaction:true
       });
     }
+  }
+  if(state.fourPlayer){
+    const actorCard=findCard(state,event.cardIid||event.sourceIid)?.card;
+    const actorSeat=actorCard?.seatId??state.fourPlayer.actorSeat;
+    return operations.filter(op=>{
+      const source=findCard(state,op.sourceIid)?.card;
+      return !source || controllerOf(source)!==Number(event.playerIndex) || source.seatId==null || source.seatId===actorSeat;
+    });
   }
   return operations;
 }

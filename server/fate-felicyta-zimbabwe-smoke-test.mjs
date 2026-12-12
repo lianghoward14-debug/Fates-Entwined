@@ -48,7 +48,7 @@ for(const owner of [0,1]) for(const copies of [0,1,2,3]){
  for(let i=0;i<copies;i++)fixture.board[0][0][i]=take('bh11');
  assert.equal(effectiveFate(fixture,target),1+4*(1+copies),'authority additive bonus for '+copies+' Felicytas');
  const local={board:fixture.board.map(zone=>zone.map(row=>row.map(c=>c?{...c,owner:c.controller}:null)))};
- const sandbox=vm.createContext({G:local,cardActsAsPassive:(card,id)=>card.id===id,isFaceDownCard:card=>card.faceDown===true,isCardEffectSuppressed:card=>card.suppressed===true});
+ const sandbox=vm.createContext({G:local,cardActsAsPassive:(card,id)=>card.id===id,cardContributesAura:(card,id)=>card.contributesAuras!==false&&card.id===id,isFaceDownCard:card=>card.faceDown===true,isCardEffectSuppressed:card=>card.suppressed===true});
  vm.runInContext(helper,sandbox);
  assert.equal(3*sandbox.getSuperiorMarksMultiplier(0,owner),3*(1+copies),'singleplayer +3 bonus stacks additively');
  assert.equal(sandbox.getSuperiorMarksMultiplier(1,owner),1,'other zones unaffected');
@@ -61,3 +61,38 @@ for(const owner of [0,1]) for(const copies of [0,1,2,3]){
  }
 }
 console.log('Felicyta 0–3 copies stack additively for both players in both engines.');
+
+const normalizedGameplay=gameplay.replace(/\r\n/g,'\n');
+const countStart=normalizedGameplay.indexOf('function honorGuardAuraCountForCard(');
+const countHelper=normalizedGameplay.slice(countStart,normalizedGameplay.indexOf('function czechoslovakAuraCountForCard(',countStart));
+const scoreStart=normalizedGameplay.indexOf('  {\n    const honorGuardCount=G.board.flat',normalizedGameplay.indexOf('function getEffectiveFate('));
+const scoreBlock=normalizedGameplay.slice(scoreStart,normalizedGameplay.indexOf('  const adjacencyMultiplier',scoreStart));
+assert(scoreStart>=0);
+for(const owner of [0,1])for(const copies of [0,1,2,3]){
+ const fixture=createInitialState({matchId:'GUARD-STACK',seed:'guard-stack',handSize:99,cardDefinitions:definitions,
+  players:[0,1].map(i=>({id:'p'+i,deckIds:['32','32','32','25','25','25']}))});
+ const hand=fixture.players[owner].hand;
+ const takeCard=id=>hand.splice(hand.findIndex(c=>c.id===id),1)[0];
+ const target=takeCard('32');fixture.board[0][2][1]=target;
+ fixture.board[0][2][0]=takeCard('32');fixture.board[0][2][2]=takeCard('32');
+ for(let i=0;i<copies;i++)fixture.board[1][2][i]=takeCard('25');
+ const sandbox={G:{board:fixture.board},window:{FATE_PRESSURE_CARD_REWORKS_ENABLED:true},
+  isCardEffectImmutable:()=>false,isInvisible:()=>false,
+  cardContributesAura:(c,id)=>c?.id===id&&!c.faceDown,
+  isSupporterEffectSuppressed:c=>c.statuses.includes('EFFECTS_SUPPRESSED'),
+  activeSupporterAuraSource:(c,id)=>c?.id===id&&!c.faceDown&&!c.statuses.includes('EFFECTS_SUPPRESSED'),
+  getSuperiorMarksMultiplier:()=>1,
+  forEachBoardCard:fn=>fixture.board.forEach((zone,z)=>zone.forEach((row,r)=>row.forEach((c,col)=>{if(c)fn(c,z,r,col);}))),
+  getAdjacentCards:(z,r,c)=>fixture.board[z].flatMap((row,rr)=>row.map((card,cc)=>({card,r:rr,c:cc}))).filter(p=>p.card&&Math.abs(p.r-r)+Math.abs(p.c-c)===1)};
+ vm.createContext(sandbox);vm.runInContext(countHelper+'\nfunction score(card,z){let bonus=0;'+scoreBlock+'return bonus;}',sandbox);
+ assert.equal(effectiveFate(fixture,target),1+copies,'each authority source adds once, not once per adjacent peer');
+ assert.equal(sandbox.score(target,0),copies,'local scoring counts every active source once');
+ assert.equal(sandbox.honorGuardAuraCountForCard(target,0,2,1,''),copies,'presentation matches local scoring');
+ if(copies){
+  fixture.board[1][2][0].statuses.push('EFFECTS_SUPPRESSED');
+  assert.equal(effectiveFate(fixture,target),copies);
+  assert.equal(sandbox.score(target,0),copies-1);
+  assert.equal(sandbox.honorGuardAuraCountForCard(target,0,2,1,''),copies-1);
+ }
+}
+console.log('Zimbabwe: 0–3 copies stack independently for both sides; multiple neighbors do not multiply one copy; suppression removes only its contribution.');

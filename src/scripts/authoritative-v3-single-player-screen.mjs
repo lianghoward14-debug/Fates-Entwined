@@ -237,7 +237,17 @@ export class FateAuthoritativeV3SinglePlayerScreen {
         this.turnTimerInterval = null;
       }
       this.turnTimerKey = key;
-      this.turnTimerDeadline = Date.now() + this.turnTimeLimit * 1000;
+      const poisoned=(state.statuses||[]).some(s=>(s.statusType||s.type)==='POISON_POISON_FRUIT'
+        &&Number(s.playerIndex)===Number(state.activePlayer)
+        &&Number(state.turn)>=Number(s.activeFromTurn)
+        &&(s.expiresTurn==null||Number(state.turn)<=Number(s.expiresTurn)));
+      let baseSeconds=this.turnTimeLimit;
+      if(String(state.landscapeId).replace('board','igb')==='igb14'){
+        let hash=2166136261;
+        for(const char of `${state.matchId}:${state.turn}:${state.activePlayer}:envoy-chaos`)hash=Math.imul(hash^char.charCodeAt(0),16777619)>>>0;
+        baseSeconds=20+hash%101;
+      }
+      this.turnTimerDeadline = Date.now() + baseSeconds * (poisoned?0.5:1) * 1000;
       this.turnTimerAutoEnd = false;
       this.turnTimerPaused = false;
       this.turnTimerPausedRemaining = 0;
@@ -794,7 +804,7 @@ export class FateAuthoritativeV3SinglePlayerScreen {
       CONSOLIDATION_FATE_BONUS:['87','ballad','A Noble Effort at a Ballad','Your consolidations gain 3 Fate permanently until you set a Supporter.','effect-pill-music'],
       CONSOLIDATION_COST_MODIFIER:['97','administrative_bloat','Administrative Bloat',`The opponent's next ${remaining || 1} consolidation${remaining === 1 ? '' : 's'} cost 1 extra Reinforcement.`,'effect-pill-administrative-bloat'],
       DELAYED_HAND_DELIVERY:['94','mail_delivery','Mail Delivery',`A scheduled card arrives after ${remaining || 1} owner turn${remaining === 1 ? '' : 's'}.`,'effect-pill-mail'],
-      WINE_COUNTRY_GUERILLA_INFILTRATION:['70','guerilla','A Gun Behind Every Grapevine',`Reduces a random eligible opposing hand card by 2 Fate at turn start for ${remaining} more turn${remaining === 1 ? '' : 's'}.`,'effect-pill-guerilla'],
+      WINE_COUNTRY_GUERILLA_INFILTRATION:['70','guerilla','A Gun Behind Every Grapevine',`Reduces a random eligible opposing hand card by 3 Fate at turn start for ${remaining} more turn${remaining === 1 ? '' : 's'}.`,'effect-pill-guerilla'],
       FACE_DOWN_CONSOLIDATION_PERMISSION:['116','concealed_cards','The Underground Resistance','Your next consolidation may be set face down.','effect-pill-chaparral'],
       PERMANENT_FATE_GAIN_POTENCY:['bh19','high_t','High-T','Permanent Fate gain effects have doubled potency for this turn.','effect-pill-high-t']
     };

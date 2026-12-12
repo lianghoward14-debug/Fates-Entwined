@@ -198,6 +198,10 @@ export class AuthorityV3RoomManager {
       });
     }
     const fourPlayer=input.mode==='headmasters-challenge';
+    if(fourPlayer && !input.campaign){
+      requestedPlayers.slice(0,3).forEach((p,i)=>{if(p.kind==='empty'){players[i].kind='empty';players[i].deckIds=[];}});
+      if(players[3]?.kind==='empty'||players.slice(0,3).filter(p=>p.kind!=='empty').length<2)throw new Error('Headmaster requires at least two allies and a Headmaster');
+    }
     if(players.length !== (fourPlayer?4:2) || new Set(players.map(p=>p.id)).size !== players.length) throw new Error('Distinct players are required for every seat');
     const catalog = getCardCatalog();
     const organicFixtureMatch = this.allowOrganicTestFixtures

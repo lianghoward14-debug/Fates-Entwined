@@ -1,3 +1,4 @@
+import {callToArmsLimit} from './four-player-seats.mjs';
 import {ENGINE_VERSION, PROMPT_TYPES, RULESET_VERSION, SCHEMA_VERSION} from './constants.mjs';
 import {allCardEntries, boardEntries} from './selectors.mjs';
 import {stableStringify} from './serialization.mjs';
@@ -48,7 +49,7 @@ export function collectInvariantViolations(state){
   }
   if(state.activePlayer !== 0 && state.activePlayer !== 1) violations.push(issue('activePlayer', 'must be 0 or 1'));
   if(state.supportCompanyUses !== undefined && (!Array.isArray(state.supportCompanyUses)
-    || state.supportCompanyUses.length !== 2 || state.supportCompanyUses.some((value,side)=>!Number.isInteger(value) || value < 0 || value > (state.fourPlayer&&side===1?6:2)))){
+    || state.supportCompanyUses.length !== 2 || state.supportCompanyUses.some((value,side)=>!Number.isInteger(value) || value < 0 || value > (callToArmsLimit(state,side)+1)))){
     violations.push(issue('supportCompanyUses', 'must contain two use counts from 0 to 2'));
   }
   if(typeof state.landscapeId !== 'string') violations.push(issue('landscapeId', 'must be a string'));
