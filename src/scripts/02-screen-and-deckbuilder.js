@@ -525,17 +525,14 @@ function refreshDBCollectionCounts() {
 }
 
 // Open the detail modal from the deck builder, with add/remove actions
-function openDeckBuilderCardDetail(card) {
-  const body = document.getElementById('modal-body');
-  const activeDeck = G.dbCurrentPlayer===0 ? G.p1Deck : G.p2Deck;
-  const inDeckCount = activeDeck.filter(id=>id===card.id).length;
+function deckBuilderCardInfoHtml(card,inDeckCount){
   const cardArt = card.img
     ? `<img src="${card.img}" alt="${escapeHtml(card.name)}">`
     : `<span class="cd-fallback">${getAffIcon(card.aff)}</span>`;
   const voiceButton = card.type !== 'Supporter'
     ? `<button type="button" class="card-voice-btn" aria-label="Play next card voice" onclick="event.stopPropagation(); if(typeof playCardInformationAudio==='function') playCardInformationAudio('${escapeHtml(card.id)}',this);">♪</button>`
     : '';
-  body.innerHTML = `
+  return `
     <div class="cd-wrap">
       <div class="cd-img">
         ${cardArt}
@@ -557,6 +554,13 @@ function openDeckBuilderCardDetail(card) {
         ${card.flavor?`<div class="cd-flavor">${card.flavor}</div>`:''}
       </div>
     </div>`;
+}
+
+function openDeckBuilderCardDetail(card) {
+  const body = document.getElementById('modal-body');
+  const activeDeck = G.dbCurrentPlayer===0 ? G.p1Deck : G.p2Deck;
+  const inDeckCount = activeDeck.filter(id=>id===card.id).length;
+  body.innerHTML=deckBuilderCardInfoHtml(card,inDeckCount);
   document.getElementById('modal-title').textContent = card.name;
   const acts = document.getElementById('modal-acts');
   acts.innerHTML = '';

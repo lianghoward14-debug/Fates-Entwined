@@ -166,7 +166,9 @@ export function searchWorld(world, player, {nodeBudget=480,maxSteps=16,width=6,r
         for(const key of ['simulated','rejected','opponentSimulations','resolutionSimulations'])trace[key]+=resolved.trace[key];
         childState=resolved.state;settlement=resolved.principalVariation;
       }
-      children.push({command,executableCommand:payload === command.payload ? command : {...command,payload},state:childState,settlement,score:evaluate(childState)});
+      const planBonus=steps===0 && maximizing && priority.expedition && !childState.outcome
+        ? priority.expedition(command)*0.25 : 0;
+      children.push({command,planBonus,executableCommand:payload === command.payload ? command : {...command,payload},state:childState,settlement,score:evaluate(childState)+planBonus});
     }
     children.sort((a,b)=>(maximizing?b.score-a.score:a.score-b.score)||stableStringify(a.command).localeCompare(stableStringify(b.command)));
     if(children[0]?.state.outcome && (maximizing ? children[0].score>=1e6 : children[0].score<=-1e6)){
@@ -205,7 +207,7 @@ export function searchWorld(world, player, {nodeBudget=480,maxSteps=16,width=6,r
       const tail=visit(child.state,steps+1+child.settlement.length,share,nextActions);
       // Do not award an unfinished effect its speculative benefit. A line
       // that runs out inside a picker retains its pre-action evaluation.
-      alternatives.push({command:child.command,score:tail.unresolved?score:tail.score,unresolved:tail.unresolved,
+      alternatives.push({command:child.command,score:tail.unresolved?score:tail.score+child.planBonus,unresolved:tail.unresolved,
         principalVariation:[{player:current,command:child.executableCommand},...child.settlement,...tail.principalVariation]});
     }
     alternatives.sort((a,b)=>(maximizing?b.score-a.score:a.score-b.score)||stableStringify(a.command).localeCompare(stableStringify(b.command)));

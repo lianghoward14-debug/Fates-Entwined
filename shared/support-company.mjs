@@ -38,7 +38,7 @@ export const SUPPORT_COMPANY_CATEGORIES = Object.freeze([
  ["power","Power","Recruit cards with immediate or conditional personal strength.","14 44 55 63 76 89 100 125 bh09 bh23"],
  ["growth","Growth","Build personal Fate over turns and repeated actions.","21 38 41 46 85 88 95 101 109"],
  ["bolster","Bolster","Give cards direct Fate bonuses.","05 22 40 51 73 83 87 90 112 131 bh12 bh13 bh17 bh24"],
- ["auras","Auras","Strengthen nearby cards and zones with ongoing bonuses.","01 11 19 23 25 44 59 77 106 bh07"],
+ ["auras","Auras","Strengthen nearby cards and zones with ongoing bonuses.","01 11 19 23 25 44 59 77 106 136 bh07"],
  ["synergy","Synergy","Trigger team bonuses, align affiliations, and amplify gains.","15 57 66 120 130 bh02 bh08 bh11 bh15 bh19 bh25"],
  ["weaken","Weaken","Reduce enemy Fate and zone strength.","10 31 36 61 70 93 bh04 bh16"],
  ["lockdown","Lockdown","Restrict squares, deployment, and consolidation.","04 14 17 50 53 62 81 97 114"],

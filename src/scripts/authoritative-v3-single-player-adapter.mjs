@@ -9,8 +9,8 @@ import {FateAuthoritativeV3LocalSession} from './authoritative-v3-local-session.
 import {resolveOpeningHandArrivals} from '../../shared/engine/reducer.mjs';
 import {chooseStrategicV3AiCommand} from './authoritative-v3-ai-policy.mjs';
 import {AiSearchWorker} from './new-ai-worker-client.mjs';
-import {filterAiTargets} from '../../shared/ai/targeting.mjs';
-import {createCommandOrderer} from '../../shared/ai/ordering.mjs';
+
+import {quickDecision} from '../../shared/ai/policy.mjs';
 import {FateAuthoritativeV3SinglePlayerScreen} from './authoritative-v3-single-player-screen.mjs?v=20261205-caribbea-rebalance';
 
 export const FATE_V3_SINGLE_PLAYER_QUERY_FLAG = 'fateV3SinglePlayer';
@@ -61,13 +61,10 @@ export function chooseDeterministicV3AiCommand(commands = []){
 }
 
 // Recovery must not start another search on the renderer thread.
-function recoverAiCommand(legal, state, player, finishTurn=false){
+function recoverAiCommand(legal, state, player, finishTurn=false, style){
   const pass=legal.find(command=>command.type==='END_TURN');
   if(finishTurn && pass)return pass;
-  const candidates=filterAiTargets(legal,state,player);
-  const rank=createCommandOrderer(state,player);
-  return candidates.filter(c=>c.type!=='CONCEDE').map(command=>({command,score:rank(command)}))
-    .sort((a,b)=>b.score-a.score)[0]?.command || pass || null;
+  return quickDecision(legal,state,player,style) || pass || null;
 }
 
 // The first decision gets the full strategic search. After a command has
@@ -292,9 +289,10 @@ export class FateAuthoritativeV3SinglePlayerAdapter {
             selected=decision.command;this.lastDecision=decision.trace;
           }catch(error){
             if(this.disposed)return {ok:true,results,cancelled:true};
+            if(!this.searchWorker?.worker)this.searchWorker=null;
             console.warn('[Fate AI] worker unavailable; using bounded rules search',error);
             await new Promise(resolve=>setTimeout(resolve,0));
-            selected=recoverAiCommand(legal,canonical,aiIndex);
+            selected=recoverAiCommand(legal,canonical,aiIndex,false,this.aiStyle);
           }
         }
         if(this.disposed)return {ok:true,results,cancelled:true};
@@ -303,7 +301,7 @@ export class FateAuthoritativeV3SinglePlayerAdapter {
         if(!template){
           // Recover with the shared policy and its strategic restrictions,
           // rather than silently abandoning the still-active AI turn.
-          const recovered=recoverAiCommand(legal,canonical,aiIndex);
+          const recovered=recoverAiCommand(legal,canonical,aiIndex,false,this.aiStyle);
           template=recovered && matchingTemplate(legal,recovered.type,recovered.payload);
         }
         if(!template)return rejection('AI_INVALID_COMMAND','AI search returned no legal move');

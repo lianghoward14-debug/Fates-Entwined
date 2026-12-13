@@ -1818,6 +1818,7 @@ let _freePlaySettingsNoticeTimer = 0;
 
 const FREE_PLAY_SETTINGS_STORAGE_KEY = 'fateFreePlayGameSettingsV1';
 const FREE_PLAY_DEFAULT_GAME_SETTINGS = Object.freeze({
+  sameDeck:false,
   landscapeMode:'random',
   landscapeId:'igb1',
   turnTimerMinutes:3
@@ -1830,6 +1831,7 @@ function normalizeFreePlayGameSettings(value) {
   const landscapeId = match ? 'igb' + Number(match[1]) : FREE_PLAY_DEFAULT_GAME_SETTINGS.landscapeId;
   const turnTimerMinutes = Math.max(1, Math.min(10, Math.round(Number(source.turnTimerMinutes) || FREE_PLAY_DEFAULT_GAME_SETTINGS.turnTimerMinutes)));
   return {
+    sameDeck:source.sameDeck === true,
     landscapeMode,
     landscapeId,
     turnTimerMinutes,
@@ -1917,15 +1919,16 @@ function freePlaySettingsModalHtml(settings) {
     <section class="freeplay-settings-heading">
       <div class="freeplay-mode-kicker">Match Rules</div>
       <h2>Create Your Game Settings</h2>
-      <p>Choose one landscape or let the room roll one at random.</p>
+      <p>Same Deck gives both players the host’s chosen or randomized deck. Each player shuffles separately.</p>
     </section>
     <div class="freeplay-settings-selection-notice ${noticeText ? 'is-visible' : ''}" role="status" aria-live="polite">
       <span class="freeplay-settings-selection-notice-mark" aria-hidden="true"></span>
       <span>${escapeHtml(noticeText)}</span>
     </div>
-    <div class="freeplay-settings-mode" role="group" aria-label="Landscape selection mode">
+    <div class="freeplay-settings-mode" role="group" aria-label="Landscape and deck settings">
       <button type="button" class="btn sm ${normalized.landscapeMode === 'random' ? 'pri' : ''}" data-freeplay-landscape-mode="random">Random Landscape</button>
       <button type="button" class="btn sm ${selectedMode ? 'pri' : ''}" data-freeplay-landscape-mode="selected">Choose Landscape</button>
+      <button type="button" class="btn sm ${normalized.sameDeck ? 'pri' : ''}" data-freeplay-same-deck aria-pressed="${normalized.sameDeck}">Same Deck${normalized.sameDeck ? ' ✓' : ''}</button>
     </div>
     <div class="freeplay-landscape-carousel ${selectedMode ? '' : 'is-random'}">
       <button type="button" class="freeplay-landscape-arrow" data-freeplay-landscape-step="-1" aria-label="Previous landscape">&#10094;</button>
@@ -1956,6 +1959,15 @@ function refreshFreePlaySettingsModal() {
 }
 
 function bindFreePlaySettingsModal() {
+  const same = document.querySelector('[data-freeplay-same-deck]');
+  if(same) same.onclick = function(){
+    _freePlaySettingsDraft.sameDeck = !_freePlaySettingsDraft.sameDeck;
+    const enabled = _freePlaySettingsDraft.sameDeck;
+    same.classList.toggle('pri',enabled);
+    same.setAttribute('aria-pressed',String(enabled));
+    same.textContent = enabled ? 'Same Deck ✓' : 'Same Deck';
+    if(typeof playMenuSfx === 'function') playMenuSfx();
+  };
   document.querySelectorAll('[data-freeplay-landscape-mode]').forEach(function(button){
     button.onclick = function(){
       const mode = button.dataset.freeplayLandscapeMode === 'selected' ? 'selected' : 'random';
@@ -2056,7 +2068,7 @@ function buildFreePlayMenuHtml() {
     {name:'Headmaster’s Challenge',image:'pfp/pfp6.png',kind:'headmaster',description:"Jorge Alvarez's seat in Havano, although High and powerful, is still beset by the former proponents of the Old Elite. Take upon his role as Esteemed Headmaster of The Company, complete with all of the resources that The Company has to offer, and decisively repel those that would threaten the Freedom of Caribbea.",single:"openFreePlayPath('ai',true)",multi:"openFreePlayPath('human',true)"},
     {name:'Jeremiah’s Expedition',image:'pfp/pfp57.png',kind:'expedition',description:"From the scorching expanses of the Taklamakan to the frigid wastes of the Canadian tundra, Jeremiah's Expeditions are what builds ALPINE's web of contacts while simultaneously performing special operations that subtely change the fate of nations and of the world. Embark now on a new expedition, and may you travel to all the corners of the known world.",single:'closeModal();openCampaign()',multi:'closeModal();openCampaign()'}
   ];
-  return '<div class="freeplay-mode-shell freeplay-mode-selection"><section class="freeplay-mode-hero"><div><div class="freeplay-mode-kicker">FREE PLAY</div><h2>Choose Your Mode</h2></div></section><button class="freeplay-settings-open" type="button" onclick="closeModal();setTimeout(()=>openFreePlaySettings(),100);"><span class="freeplay-settings-open-seal freeplay-settings-open-seal-left" aria-hidden="true"><i></i></span><span class="freeplay-settings-open-copy"><small>Room Configuration</small><b>Game Settings</b><em><span class="freeplay-settings-rule"><small>Landscape</small><strong>'+escapeHtml(freePlaySettingsLandscapeSummary(settings))+'</strong></span><span class="freeplay-settings-rule"><small>Turn Timer</small><strong>'+escapeHtml(freePlaySettingsTimerSummary(settings))+'</strong></span></em></span><span class="freeplay-settings-open-seal freeplay-settings-open-seal-right" aria-hidden="true"><i></i></span></button><div class="freeplay-settings-inline-note">Room settings note: the first player to enter a Free Play room sets the landscape and timer for both players.</div><div class="freeplay-mode-grid">'+entries.map(e=>'<section class="freeplay-mode-card '+e.kind+'"><span class="freeplay-mode-art"><img src="'+e.image+'" alt="" draggable="false"></span><span class="freeplay-mode-copy"><span class="freeplay-mode-label">'+e.name+'</span><em>'+e.description+'</em></span><div class="freeplay-mode-actions"><button type="button" class="freeplay-mode-cta" onclick="'+e.single+'">Singleplayer</button><button type="button" class="freeplay-mode-cta" onclick="'+e.multi+'">Multiplayer</button></div></section>').join('')+'</div></div>';
+  return '<div class="freeplay-mode-shell freeplay-mode-selection"><section class="freeplay-mode-hero"><div><div class="freeplay-mode-kicker">FREE PLAY</div><h2>Choose Your Mode</h2></div></section><button class="freeplay-settings-open" type="button" onclick="closeModal();setTimeout(()=>openFreePlaySettings(),100);"><span class="freeplay-settings-open-seal freeplay-settings-open-seal-left" aria-hidden="true"><i></i></span><span class="freeplay-settings-open-copy"><small>Room Configuration</small><b>Game Settings</b><em><span class="freeplay-settings-rule"><small>Landscape</small><strong>'+escapeHtml(freePlaySettingsLandscapeSummary(settings))+'</strong></span><span class="freeplay-settings-rule"><small>Turn Timer</small><strong>'+escapeHtml(freePlaySettingsTimerSummary(settings))+'</strong></span></em></span><span class="freeplay-settings-open-seal freeplay-settings-open-seal-right" aria-hidden="true"><i></i></span></button><div class="freeplay-settings-inline-note">Room settings note: the first player to enter a Free Play room sets the landscape, timer and Same Deck option for both players.</div><div class="freeplay-mode-grid">'+entries.map(e=>'<section class="freeplay-mode-card '+e.kind+'"><span class="freeplay-mode-art"><img src="'+e.image+'" alt="" draggable="false"></span><span class="freeplay-mode-copy"><span class="freeplay-mode-label">'+e.name+'</span><em>'+e.description+'</em></span><div class="freeplay-mode-actions"><button type="button" class="freeplay-mode-cta" onclick="'+e.single+'">Singleplayer</button><button type="button" class="freeplay-mode-cta" onclick="'+e.multi+'">Multiplayer</button></div></section>').join('')+'</div></div>';
 }
 
 function warmFreePlayMenuAssets() {

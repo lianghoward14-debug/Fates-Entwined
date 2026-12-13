@@ -31,6 +31,41 @@ try{
   const snapshot=new Promise((resolve,reject)=>{const deadline=setTimeout(()=>reject(Error('No campaign snapshot: '+logs)),5000);ws.onmessage=e=>{const message=JSON.parse(e.data);if(message.kind==='snapshot'){clearTimeout(deadline);resolve(message);}};});
   await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
   ws.send(JSON.stringify({kind:'hello',protocolVersion:3,clientVersion:'campaign-test',...run.credential}));
-  const view=await snapshot;assert.equal(view.state.campaign.id,id);assert.equal(view.state.fourPlayer.seats.length,4);assert.deepEqual(view.state.fourPlayer.seats.map(s=>s.kind),['human','human','empty','ai']);assert.equal(view.state.fourPlayer.seats[2].hand.length,0);assert.equal(view.state.moralePressure.morale[1],400);
-  console.log('PASS: campaign HTTP lobby, durable restart, party rejoin, real four-seat battle startup');
+  const view=await snapshot;assert.equal(view.state.campaign.id,id);assert.equal(view.state.fourPlayer.seats.length,4);assert.deepEqual(view.state.fourPlayer.seats.map(s=>s.kind),['human','human','empty','ai']);assert.equal(view.state.fourPlayer.seats[2].hand.length,0);assert.equal(view.state.moralePressure.morale[1],300);
+  async function connect(who){
+    const player=await request(who,id);
+    const socket=new WebSocket(base.replace('http','ws')+'/v3/beta/socket');
+    return new Promise((resolve,reject)=>{
+      const timeout=setTimeout(()=>reject(Error('Missing snapshot')),5000);
+      socket.onopen=()=>socket.send(JSON.stringify({kind:'hello',protocolVersion:3,clientVersion:'campaign-test',...player.credential}));
+      socket.onmessage=e=>{const m=JSON.parse(e.data);if(m.kind==='snapshot'){clearTimeout(timeout);resolve({socket,state:m.state});}};
+    });
+  }
+  async function checkLoss(hearts){
+    for(let i=0;i<60;i++){
+      await new Promise(r=>setTimeout(r,50));
+      run=await request('host',id);
+      if(run.phase!=='battle')break;
+    }
+    assert.equal(run.phase,'map');assert.equal(run.endurance,hearts);assert.equal(run.score,0);
+    assert.equal(run.lastResult.forfeit,true);
+    assert.equal((await request('ally',id)).endurance,hearts);
+  }
+  const ally=await connect('ally');
+  ally.socket.send(JSON.stringify({kind:'command',command:{matchId:run.matchId,expectedRevision:ally.state.revision,commandId:'ally-concede',type:'CONCEDE',payload:{}}}));
+  await checkLoss(4);ally.socket.close();ws.close();
+  for(const [who,type] of [['host','ready'],['ally','ready'],['host','start']])run=await request(who,id+'/action',{type,revision:run.revision});
+  const both=await Promise.all(['host','ally'].map(connect));
+  both.forEach(p=>p.socket.close());await checkLoss(3);
+  run=await request('host','',{name:'Three-player expedition',playerName:'Host'});id=run.id;
+  for(const who of ['ally','third'])run=await request(who,id+'/join',{playerName:who});
+  for(const type of ['confirm','start']){
+    for(const who of ['host','ally','third'])run=await request(who,id+'/action',{type:'ready',revision:run.revision});
+    run=await request('host',id+'/action',{type,revision:run.revision});
+  }
+  const group=await Promise.all(['host','ally','third'].map(connect));
+  group[2].socket.close();await checkLoss(4);
+  assert.equal((await request('third',id)).endurance,4);
+  group[0].socket.close();group[1].socket.close();
+  console.log('PASS: third ally exit, durable restart, party rejoin, ally concession and simultaneous exits');
 }finally{ws?.close();await stop();}

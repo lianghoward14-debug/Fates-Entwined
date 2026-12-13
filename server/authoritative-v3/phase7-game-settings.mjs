@@ -32,6 +32,7 @@ export function normalizePhase7GameSettings(value, legacyLandscapeId = ''){
     };
   }
   return {
+    sameDeck:source.sameDeck === true,
     landscapeMode:source.landscapeMode === 'selected' ? 'selected' : 'random',
     landscapeId:validLandscapeId(source.landscapeId),
     turnTimerMinutes:boundedTimerMinutes(source.turnTimerMinutes),

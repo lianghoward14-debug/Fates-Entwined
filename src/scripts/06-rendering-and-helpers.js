@@ -3945,6 +3945,7 @@ function patchChangedBoardCells(nextCellSigs, prevCellSigs) {
 function renderBoard() {
   const board = document.getElementById('board');
   if(!board || typeof G === 'undefined' || !G || !G.board) return;
+  window.FuaGarden?.observe(board);
   const expandedContestedRow = window.FATE_ZONE_CONTROL_REWORK_ENABLED !== false
     && window.FATE_EXPANDED_CONTESTED_ROW_ENABLED !== false
     && G.board.some(function(zone){ return Array.isArray(zone?.[1]) && zone[1].length > 3; });
@@ -7330,6 +7331,13 @@ function buildCardDetailTrackerHTML(card, viewerP, hideCard) {
     label='A Brighter Future';
     value='+'+gained+' Fate Gained';
     sub='Copied during the opponent’s turn';
+  } else if(trackerId==='136'){
+    const pos=getBoardCardPosition(card);
+    if(!pos) return '';
+    const {empty,amount,active}=window.FuaGarden.aura({...pos,card:G.board[pos.z][pos.r][pos.c]});
+    label="The School's Flower Bed";
+    value='Aura: +'+amount+' Fate';
+    sub=active ? empty+' empty square'+(empty===1?'':'s')+' × '+(4+getWhisperAuraPotencyBoost({...pos,card}))+' Fate' : 'Aura suppressed';
   } else if(trackerId==='106'){
     const turns=Math.max(0,Number(card.counters?.joseFieldTurns ?? card._joseFieldTurns)||0);
     const untilNext=3-(turns%3);
@@ -10987,6 +10995,7 @@ const CINEMATIC_VOICELINES = Object.freeze({
   '123': 'Do you think that one day, I will meet a human who not fear the sight of me?',
   '124': 'So ughh is anyone going to explain how a horse managed to be born from an egg shell?',
   '125': 'What\'s the difference between a "criminal" and a true criminal? A true criminal knows to always pay his taxes.',
+  '136': "Let's head over to the schoolyard and become flower masters!",
   '130': 'Sundering Flame, Tidal Surge!',
   '110': 'At the wharf, the fish we catch come and go. But rumors...they linger.',
   '108': 'Papa! Papa! Look in the clouds! I can see a firey dragon, an apple and a big boat!',
@@ -11387,7 +11396,9 @@ function showConsolidationCinematic(card, opts) {
     cardWrap.appendChild(fb);
   }
   overlay.appendChild(cardWrap);
-  var rarityFx = window.FateRarityConsolidationFx?.mount(overlay, card, {
+  var rarityFx = String(card.id) === "136" && window.FuaGarden
+    ? window.FuaGarden.mount(overlay,timing.overlayRemoveAt,opts.playSfx !== false)
+    : window.FateRarityConsolidationFx?.mount(overlay, card, {
     rarity:rarity, image:cardWrap.querySelector('img'), duration:timing.overlayRemoveAt, playSfx:opts.playSfx !== false && String(card.id || '') !== 'whisper17',
     tributeCount:Array.isArray(opts.tributes) ? opts.tributes.length : (opts.tributeCount ?? card._cinematicTributeCount ?? 0)
   });
@@ -11407,6 +11418,7 @@ function showConsolidationCinematic(card, opts) {
     if(subEl && overlay.isConnected){
       subEl.classList.add('inside-consolidation-cinematic');
       if(card && card.id) subEl.classList.add('cinematic-card-' + String(card.id).toLowerCase().replace(/[^a-z0-9_-]/g, ''));
+      if(String(card.id)==='136') subEl.style.setProperty('z-index','3','important');
       subEl.dataset.cinematicOwner = cinematicDedupKey || String(card && (card.iid || card.id) || 'consolidation');
       overlay.appendChild(subEl);
       subEl.style.setProperty('position', 'absolute', 'important');
@@ -11433,6 +11445,7 @@ function showConsolidationCinematic(card, opts) {
         var subtitleDrop = (subtitleLines - 2) * subtitleLineHeight;
         subEl.style.setProperty('bottom', 'max(20px, calc(' + consolidationSubtitleBottom + ' + 25px - ' + subtitleDrop + 'px))', 'important');
       }
+      if(String(card.id)==="136") subEl.style.setProperty("bottom","5%","important");
     }
   }
 

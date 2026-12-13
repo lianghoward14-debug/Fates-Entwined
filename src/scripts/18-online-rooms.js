@@ -13974,6 +13974,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     const landscapeId = match ? 'igb' + Number(match[1]) : 'igb1';
     const turnTimerMinutes = Math.max(1, Math.min(10, Math.round(Number(source.turnTimerMinutes) || 3)));
     return {
+      sameDeck:source.sameDeck === true,
       landscapeMode,
       landscapeId,
       turnTimerMinutes,
@@ -14809,10 +14810,10 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
           <div class="online-room-deck-title">Selected Decks</div>
           <div class="online-room-deck-ready">
             <span>Host: ${esc(selectedDeckName(hostNode))}</span>
-            <span>Guest: ${esc(guestActive ? selectedDeckName(guestNode) : 'Waiting')}</span>
+            <span>Guest: ${esc(guestActive ? selectedDeckName(!isRanked && roomSettings.sameDeck ? hostNode : guestNode) : 'Waiting')}</span>
           </div>
         </div>
-        ${isRanked ? '' : `<div class="online-room-note online-room-settings-note"><b>First-player room settings:</b> ${esc(roomLandscapeLabel)} · ${esc(roomTimerLabel)}. These settings take precedence for both players.</div>`}
+        ${isRanked ? '' : `<div class="online-room-note online-room-settings-note"><b>First-player room settings:</b> ${esc(roomLandscapeLabel)} · ${esc(roomTimerLabel)}${roomSettings.sameDeck ? ' · Same Deck' : ''}. These settings take precedence for both players.</div>`}
         <div class="online-room-start-row">${guestActive ? startInline : '<div class="online-room-note online-room-wait-note">Waiting for a second player.</div>'}</div>
         <div class="online-room-note">Host starts after both players choose decks. The versus screen then advances by countdown on both clients.</div>
       </div>`;
@@ -14919,7 +14920,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
           seq:1,
           uid:u.uid,
           type:'MATCH_START',
-          payload:{ seed, song, gameSettings, turnTimerSeconds, hostUid:room.hostUid, guestUid:room.guestUid, mode:roomMode, profiles:{0:hostProf,1:guestProf}, decks:{0:hostNode.deckIds,1:guest.deckIds}, deckNames:{0:hostNode.selectedDeckName||'Host Deck',1:guest.selectedDeckName||'Guest Deck'} },
+          payload:{ seed, song, gameSettings, turnTimerSeconds, hostUid:room.hostUid, guestUid:room.guestUid, mode:roomMode, profiles:{0:hostProf,1:guestProf}, decks:{0:hostNode.deckIds,1:roomMode==='freeplay' && gameSettings.sameDeck ? [...hostNode.deckIds] : guest.deckIds}, deckNames:{0:hostNode.selectedDeckName||'Host Deck',1:roomMode==='freeplay' && gameSettings.sameDeck ? hostNode.selectedDeckName||'Host Deck' : guest.selectedDeckName||'Guest Deck'} },
           createdAt:FO.serverTimestamp()
         }
       });
@@ -14969,7 +14970,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       const turnTimerSeconds = Math.max(30, Math.min(600, Math.round(Number(startPayload.turnTimerSeconds) || turnTimerSecondsForOnlineRoomGameSettings({gameSettings}, song))));
       const decks = startPayload.decks || {};
       if(Array.isArray(decks[0]) && decks[0].length === 40) g.p1Deck = [...decks[0]];
-      if(Array.isArray(decks[1]) && decks[1].length === 40) g.p2Deck = [...decks[1]];
+      if(Array.isArray(decks[1]) && decks[1].length === 40) g.p2Deck = roomMode==='freeplay' && gameSettings.sameDeck ? [...g.p1Deck] : [...decks[1]];
 
       // Set local-only perspective before game creation. These are intentionally
       // never read from remote snapshots and never written by render functions.

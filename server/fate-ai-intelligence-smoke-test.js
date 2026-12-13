@@ -164,3 +164,13 @@ assert(
 );
 
 console.log('AI intelligence smoke test passed.');
+
+{
+  const source=fs.readFileSync(path.join(__dirname,'../src/scripts/07-ai.js'),'utf8');
+  const ctx={G:{aiPlayer:0,turn:4,maxTurns:24},aiProjectedMoveFate:m=>m.card.fate,aiCachedZoneScore:(z,p)=>[[3,2,0],[2,2,0]][p][z]};
+  require('vm').runInNewContext(source.slice(source.indexOf('function aiZoneSwingBonus'),source.indexOf('function aiEvaluateMove(')),ctx);
+  const move={z:1,card:{fate:2}};
+  assert(ctx.aiZoneSwingBonus(move)>0);
+  assert.equal(ctx.aiZoneSwingBonus({...move,tributes:[{z:1,card:{currentFate:2}}]}),0);
+  assert(ctx.aiZoneSwingBonus({...move,tributes:[{z:0,card:{currentFate:3}}]})<0);
+}

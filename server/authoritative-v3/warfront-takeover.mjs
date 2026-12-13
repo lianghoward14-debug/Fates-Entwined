@@ -1,3 +1,4 @@
+import {quickDecision} from '../../shared/ai/policy.mjs';
 import {warfrontAiProfile,warfrontAiCommand} from './warfront-ai-profile.mjs';
 import {chooseWarfrontCommand} from './warfront-ai-decision.mjs';
 
@@ -39,7 +40,7 @@ export function createWarfrontTakeoverDriver(){
       }catch(error){console.warn('Warfront AI recovering decision',state.matchId,error.message);}
       // A failed search must not retry the identical position forever. Resolve
       // compulsory choices first; pass only when the engine offers END_TURN.
-      choice=warfrontAiCommand(choice||legal.find(c=>c.type==='END_TURN')||legal[0]);
+      choice=warfrontAiCommand(choice||quickDecision(legal,state,seat,warfrontAiProfile(state.players[seat]).style)||legal.find(c=>c.type==='END_TURN')||legal[0]);
       if(!choice || actor.state.revision!==state.revision || actor.state.outcome) return null;
       const result = await actor.dispatch(state.players[seat].id,{
         type:choice.type,payload:choice.payload || {},matchId:state.matchId,

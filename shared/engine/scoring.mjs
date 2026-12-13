@@ -35,6 +35,8 @@ export function zoneScoreBreakdown(state, zone, playerIndex){
       sourceIid:status.sourceIid == null ? null : String(status.sourceIid)
     });
   }
+  if(player===0 && z===0 && state.campaign?.outpost)modifiers.push({value:state.campaign.outpost,reason:'OUTPOST',sourceIid:null});
+  if(player===0 && state.campaign?.zoneBonus)modifiers.push({value:state.campaign.zoneBonus,reason:'FORWARD_POSITION',sourceIid:null});
   const modifierTotal = modifiers.reduce((total, item)=>total + item.value, 0);
   const moralePenalty = moraleZoneFatePenalty(state, player);
   const subtotal = Math.max(0, cardFate + modifierTotal - Number(moralePenalty.flat || 0));
@@ -49,7 +51,7 @@ export function zoneScoreBreakdown(state, zone, playerIndex){
     modifierTotal,
     subtotal,
     moralePenalty:{...moralePenalty, amount:penaltyAmount + Number(moralePenalty.flat || 0)},
-    score:Math.floor(Math.max(0, subtotal - penaltyAmount) * (state.fourPlayer && player===1 ? 1.25 * (state.campaign?.buff?.zoneMultiplier || 1) : 1))
+    score:Math.floor(Math.max(0, subtotal - penaltyAmount) * (state.fourPlayer && !state.campaign && player===1 ? 1.25 : 1))
   };
 }
 

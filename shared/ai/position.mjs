@@ -17,9 +17,11 @@ import {recruitmentContext} from './recruitment-context.mjs';
 // including changed Duelist, prevention and recovery implementations.
 export function forecastCalculation(state) {
   if(state.gameSettings?.healthPressureSeals !== true || !state.moralePressure?.morale)return null;
-  const copy = structuredClone(state);
-  const before = copy.moralePressure?.morale?.slice() || null;
-  if (!before || copy.gameSettings?.healthPressureSeals !== true) return null;
+  const before=state.moralePressure.morale.slice();
+  // The reducer does nothing between calculation turns. Avoid copying the
+  // entire catalog and match history at every such search leaf.
+  if(state.turn<4 || state.turn%2!==0)return {due:false,before,after:before.slice(),events:[]};
+  const copy=structuredClone(state);
   const events = [];
   resolveMoralePressureCycle({state:copy, events, ruleEvents:[]});
   return {due:Number(state.turn) >= 4 && Number(state.turn)%2 === 0,
@@ -118,7 +120,9 @@ export function evaluatePosition(state, player, preferences=personalityFor()) {
         score+=sign*Math.min(4,beneficiaries.length)*preferences.development;
       }
     }
-    // Public, reusable interaction is a resource even before it fires.
+    // An unspent board negate deters the opponent from leading with a combo.
+    if(rule?.reactionKind==='SECULES' && Number(card.counters?.reactionUses||0)<rule.maxUses)
+      score+=sign*4*preferences.disruption;
   }
   return score;
 }

@@ -1,3 +1,4 @@
+import {playerForSeat as campaignPlayer} from '../../shared/engine/four-player-seats.mjs';
 import {createFourPlayerState} from '../../shared/engine/four-player.mjs';
 import crypto from 'node:crypto';
 import {normalizeMultiplayerPhoto} from '../../shared/profile-photo.mjs';
@@ -131,9 +132,11 @@ function forceTestDeckTopCards(state, players){
   });
 }
 
-function validateDeck(deckIds, catalog, allowTestMatches, unrestrictedCopies=false){
+function validateDeck(deckIds, catalog, allowTestMatches, unrestrictedCopies=false, campaignBoss=false){
   if(allowTestMatches){
     if(deckIds.length < 1 || deckIds.length > 80) throw new Error('test decks must contain 1-80 cards');
+  }else if(campaignBoss){
+    if(deckIds.length<40 || deckIds.length>60)throw new Error('Campaign opponents require 40-60 cards');
   }else if(deckIds.length !== 40){
     throw new Error('authoritative v3 decks must contain exactly 40 cards');
   }
@@ -210,8 +213,13 @@ export class AuthorityV3RoomManager {
     players.forEach((player, index)=>{
       const allowExactFixtureDeck = this.allowOrganicTestFixtures
         && requestedPlayers[index]?.organicFixture === true;
-      if(player.kind!=='empty')validateDeck(player.deckIds, catalog, this.allowTestMatches || allowExactFixtureDeck, !!input.campaign);
+      if(player.kind!=='empty')validateDeck(player.deckIds, catalog, this.allowTestMatches || allowExactFixtureDeck, !!input.campaign, !!input.campaign && index===3 && player.kind==='ai');
     });
+    // Seat zero is the waiting host in matchmaking. A named room can supply an explicit host.
+    if(input.mode==='freeplay' && input.gameSettings?.sameDeck===true && players.length===2){
+      const host = input.hostId && players[1].id===input.hostId ? 1 : 0;
+      players[1-host].deckIds = [...players[host].deckIds];
+    }
     const landscapeId = String(input.landscapeId || 'igb1');
     if(!multiplayerEligibleLandscapeIds().includes(landscapeId)){
       throw new Error(`landscape ${landscapeId || '(missing)'} is not yet eligible for authoritative v3 multiplayer`);
@@ -237,8 +245,13 @@ export class AuthorityV3RoomManager {
         : null
     });
     if(fourPlayer && input.campaign){
+      input.campaign.extraHands?.forEach((count,id)=>{
+        if(count){const p=campaignPlayer(state,id);p.hand.push(...p.deck.splice(0,count));}
+      });
       state.campaign=JSON.parse(JSON.stringify(input.campaign));
-      state.moralePressure.morale=[input.campaign.partyMorale,input.campaign.headmasterMorale];
+      // Keep the Headmaster rules' party-size morale. Only party purchases modify the allied side.
+      state.moralePressure.morale[0]=input.campaign.partyMorale??200;
+      state.campaign.headmasterMorale=state.moralePressure.morale[1];
       state.moralePressure.maxMoraleBySide=[...state.moralePressure.morale];
     }
     state.warfrontMatch = input.mode === 'warfront';

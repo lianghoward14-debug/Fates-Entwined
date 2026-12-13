@@ -10,7 +10,7 @@ for(const owner of [0,1])for(const id of ['07','13']){
  const G={currentPlayer:owner,aiPlayer:owner,turn:3,extraSupportsThisTurn:0,players:[{hand:[],deck:[]},{hand:[],deck:[]}],board:[]};
  G.players[owner].deck=Array.from({length:4},(_,i)=>({id:'s'+i,iid:'s'+i,type:'Supporter',fate:i+1}));
  let reactions=0,cinematics=0;
- const ctx={G,window:{},isFaceDownCard:()=>false,hasAuthoritativeWhenSetEffect:()=>true,playEffectActivationCinematic:async()=>{cinematics++},checkReactions:async()=>{reactions++;return true},aiDeckSearchPriority:()=>[],aiPriorityIndex:()=>0,log:()=>{}};
+ const ctx={G,window:{},applyWodnyPotokLumberjackSuppression:()=>false,cardHasCurrentEffectType:(card,type)=>card.type===type,isFaceDownCard:()=>false,hasAuthoritativeWhenSetEffect:()=>true,playEffectActivationCinematic:async()=>{cinematics++},checkReactions:async()=>{reactions++;return true},aiDeckSearchPriority:()=>[],aiPriorityIndex:()=>0,log:()=>{}};
  vm.createContext(ctx);vm.runInContext(when,ctx);
  await ctx.aiTriggerWhenSet(card,0,0,0);
  const count=id==='07'?3:2;

@@ -4,6 +4,7 @@ const REGISTRY = Object.freeze({
   '131':{timings:['WHEN_SET'],operations:['MODIFY_FATE'],prompts:[],program:[{kind:'SANDOMAN_CHARGE'}]},
   '132':{timings:['WHEN_SET'],operations:['REMOVE_STATUS','MODIFY_MORALE'],prompts:['MODAL_CHOICE'],program:[{kind:'CHOOSE_OPTION',statusChoices:true,local:'clearedStatus',title:'Magic Steak',prompt:'Choose an active status effect to clear.'},{kind:'TANAKA_CLEAR'}]},
   '133':{timings:['PASSIVE'],operations:[],prompts:[],program:[]},
+  '136':{timings:['PASSIVE'],effectLabels:['ZONE_FATE_AURA'],operations:[],prompts:[]},
   '135':{timings:['WHEN_SET'],operations:['CREATE_MATCH_STATUS'],prompts:[],program:[{kind:'YACHIMATA_STATUS',statusType:'DOCILE_TEMPERAMENT'}]},
   '139':{timings:['WHEN_SET'],operations:['CREATE_MATCH_STATUS'],prompts:[],program:[{kind:'YACHIMATA_STATUS',statusType:'TO_DECEIVE'}]},
   '128':{timings:['ACTIVATE'],manualOnly:true,maxUses:2,operations:['CREATE_MATCH_STATUS'],prompts:[],program:[

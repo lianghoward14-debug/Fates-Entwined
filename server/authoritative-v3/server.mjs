@@ -355,7 +355,7 @@ function clearDisconnectForfeit(matchId, playerId){
   disconnectForfeitTimers.delete(key);
 }
 
-function scheduleDisconnectForfeit(matchId, playerId){
+function scheduleDisconnectForfeit(matchId, playerId, awaitingJoin=false){
   const id = String(matchId || '');
   const pid = String(playerId || '');
   if(shuttingDown || !BETA_MODE || !id || !pid) return;
@@ -365,7 +365,8 @@ function scheduleDisconnectForfeit(matchId, playerId){
   if(!actor || actor.state.outcome || actor.state.phase === 'ended') return;
   if(actor.state.warfrontAiSeats?.includes(actor.state.players.findIndex(player=>player.id===pid)))return;
   const waitingForMatchStart = actor.state.phase === 'coin' && Number(actor.state.revision || 0) === 0;
-  const allowance = actor.state.fourPlayer ? Math.max(DISCONNECT_FORFEIT_MS,60000) : waitingForMatchStart ? Math.max(DISCONNECT_FORFEIT_MS, MATCH_JOIN_GRACE_MS) : DISCONNECT_FORFEIT_MS;
+  const campaign=!!actor.state.campaign;
+  const allowance = campaign ? (awaitingJoin ? MATCH_JOIN_GRACE_MS : 0) : actor.state.fourPlayer ? Math.max(DISCONNECT_FORFEIT_MS,60000) : waitingForMatchStart ? Math.max(DISCONNECT_FORFEIT_MS, MATCH_JOIN_GRACE_MS) : DISCONNECT_FORFEIT_MS;
   const timer = setTimeout(async ()=>{
     disconnectForfeitTimers.delete(key);
     if((matchSockets.get(id)?.get(pid)?.size || 0) > 0) return;
@@ -385,7 +386,7 @@ function scheduleDisconnectForfeit(matchId, playerId){
     }catch(error){
       console.error(`authoritative v3 disconnect forfeit failed for ${id}/${pid}:`, error.message || error);
     }
-  }, Math.max(allowance,60000-process.uptime()*1000));
+  }, campaign ? allowance : Math.max(allowance,60000-process.uptime()*1000));
   timer.unref?.();
   disconnectForfeitTimers.set(key, timer);
 }
@@ -790,19 +791,29 @@ function campaignDeck(){
   return deck;
 }
 
-const campaigns=new Campaigns({db:store.db,cardPool:campaignCards.map(c=>String(c.id)),makeDeck:campaignDeck,
+const campaigns=new Campaigns({characterPool:campaignCatalog.filter(c=>c.cinematicPortrait||c.pfpId).map(c=>({name:c.name,photoURL:c.cinematicPortrait||('pfp/pfp'+c.pfpId+'.png')})),db:store.db,cardPool:campaignCards.map(c=>String(c.id)),makeDeck:campaignDeck,
   readBattle:id=>manager.actor(id)?.state,
   startBattle(run){
     const matchId='CAMPAIGN_'+run.id+'_'+run.stage+'_'+run.attempt;
     const players=run.party.map((member,index)=>member?{id:member.id,name:member.name,photoURL:member.photoURL,rankElo:member.rankElo,kind:'human',deckIds:member.deck}:{id:'campaign-empty-'+index,name:'Empty seat',kind:'empty',deckIds:[]});
-    players.push({id:'campaign-headmaster',name:run.stages[run.stage].name+' Guardian',kind:'ai',rankElo:600+run.stage*100,deckIds:campaignBossDeck(run.stages[run.stage].bossDeckId||('boss-'+String(run.stage+1).padStart(2,'0')))});
+    players.push({id:'campaign-headmaster',name:run.stages[run.stage].bossCharacterName||run.stages[run.stage].name+' Guardian',photoURL:run.stages[run.stage].bossPhotoURL,kind:'ai',rankElo:600+run.stage*100,deckIds:campaignBossDeck(run.stages[run.stage].bossDeckId||('boss-'+String(run.stage+1).padStart(2,'0')))});
     const settings=resolvePhase7GameSettings({},matchId);
     const stage=run.stages[run.stage];
-    const result=manager.createMatch({matchId,seed:matchId,mode:'headmasters-challenge',players,landscapeId:settings.resolvedLandscapeId,gameSettings:settings,turnTimerSeconds:settings.turnTimerSeconds,
-      campaign:{id:run.id,stage:run.stage,buff:stage.buff,headmasterMorale:stage.morale,partyMorale:200+run.party.filter(Boolean).reduce((n,p)=>n+p.wards*10,0)}});
+    const result=manager.createMatch({matchId,seed:matchId,mode:'headmasters-challenge',players,hostId:run.hostId,requireTurnChoice:true,doubleHeadmasterDeck:false,landscapeId:stage.landscapeId||['igb1','igb3','igb4','igb2','igb5','igb6','igb7','igb8'][run.stage%8],gameSettings:settings,turnTimerSeconds:settings.turnTimerSeconds,
+      campaign:{id:run.id,stage:run.stage,buff:stage.buff,style:stage.style,bossDeckId:stage.bossDeckId,outpost:run.party.reduce((n,p)=>n+3*(p?.assets?.outpost||0),0),extraHands:run.party.map(p=>(p?.assets?.handPlus||0)+(p?.nextBuffs?.includes('hand')?3:0)),zoneBonus:10*run.party.filter(p=>p?.nextBuffs?.includes('fate')).length,partyMorale:200+run.party.filter(Boolean).reduce((n,p)=>n+5*(p.assets?.spirit||0)+p.wards*10+(p.nextBuffs?.includes('morale')?30:0),0)}});
+    for(const member of run.party.filter(Boolean))scheduleDisconnectForfeit(matchId,member.id,true);
     scheduleAuthorityTimers(manager.actor(matchId));return result;
   }
 });
+// Restore join deadlines after maintenance, including parties with no open sockets.
+for(const row of store.db.prepare("SELECT state_json FROM campaigns WHERE json_extract(state_json,'$.phase')='battle'").all()){
+  const run=JSON.parse(row.state_json);
+  if(!run.battle)continue;
+  const actor=manager.actor(run.battle.matchId);
+  if(!actor)continue;
+  if(actor.state.outcome)campaigns.settleMatch(actor.state);
+  else for(const p of run.party.filter(Boolean))scheduleDisconnectForfeit(run.battle.matchId,p.id,true);
+}
 const server = http.createServer(async (req, res)=>{
   try{
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -819,7 +830,7 @@ const server = http.createServer(async (req, res)=>{
       const parts=url.pathname.slice('/v3/beta/campaigns'.length).split('/').filter(Boolean);
       try{
         let result;
-        if(req.method==='GET'&&!parts.length)result={campaigns:campaigns.list(identity.uid),leaderboard:campaigns.leaderboard()};
+        if(req.method==='GET'&&!parts.length)result={openCampaigns:campaigns.openCampaigns(identity.uid),campaigns:campaigns.list(identity.uid),leaderboard:campaigns.leaderboard()};
         else if(req.method==='GET'&&parts.length===1)result=campaigns.get(identity.uid,parts[0]);
         else if(req.method==='POST'){
           const body=await readBody(req,65536);

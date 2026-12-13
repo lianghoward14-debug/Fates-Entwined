@@ -24,6 +24,7 @@ COPY index.html manifest.json pwa-icon.svg sw.js voicelines.txt /app/public/
 COPY *.png /app/public/
 COPY src /app/public/src
 COPY shared /app/public/shared
+COPY server/authoritative-v3/campaigns.mjs server/authoritative-v3/campaign-boss-decks.mjs /app/public/server/authoritative-v3/
 COPY optimized /app/public/optimized
 COPY titlscreenbackgrounds /app/public/titlscreenbackgrounds
 COPY ingamebackgrouds /app/public/ingamebackgrouds

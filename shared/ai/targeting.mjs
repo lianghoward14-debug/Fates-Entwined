@@ -19,6 +19,24 @@ export function filterAiTargets(commands,state,player){
   }
   if(!state.pendingPrompt && !state.pendingHandLimit){
     const entries=boardEntries(state);
+    // After declining a picker, wait for a change before reconsidering it.
+    // Keep this policy out of human legal actions.
+    const deferred=state.deferredPickerEffects?.filter(item=>item.controller===player && item.deferredRevision===state.revision);
+    if(deferred?.length && commands.some(c=>c.type==='END_TURN')){
+      commands=commands.filter(c=>!c.deferredPicker || !deferred.some(item=>item.frame.sourceIid===c.payload.sourceIid));
+    }
+    // A cancelled optional wound remains activatable. Do not reopen an
+    // empty picker before the next action has a chance to change the zone.
+    if(state.campaign?.bossDeckId && player===1){
+      const owner=state.players[player];
+      const preserveDeck=owner.deck.length>6 && owner.hand.length>1;
+      commands=commands.filter(cmd=>{
+        if(preserveDeck && cmd.type==='CONSOLIDATE_CARD' && owner.hand.some(c=>c.iid===cmd.payload?.cardIid && c.id==='108'))return false;
+        if(cmd.type!=='ACTIVATE_EFFECT')return true;
+        const e=entries.find(t=>t.card.iid===cmd.payload?.sourceIid);
+        return !e || runtimeRuleId(e.card)!=='31' || entries.some(t=>t.z===e.z && controllerOf(t.card)!==player);
+      });
+    }
     // Automatic face-up effects settle before any strategic action. Returning
     // the first in board order also prevents search from optimizing their order.
     const automatic=commands.find(command=>{
@@ -57,6 +75,10 @@ export function filterAiTargets(commands,state,player){
   if(!prompt || Number(prompt.playerIndex)!==player)return commands;
   const board=state.board.flat(3).filter(Boolean);
   const source=board.find(c=>c.iid===prompt.sourceIid);
+  if(player===1 && state.campaign?.bossDeckId==='boss-43' && ['77','51'].includes(source?.id)){
+    const eventide=commands.filter(c=>c.payload?.choice==='eventide');
+    if(eventide.length)return eventide;
+  }
   if(source?.id==='34' && prompt.type==='MODAL_CHOICE'){
     const owner=state.players[player];
     const ids=new Set([...(owner.hand || []),...(owner.deck || []),...(owner.discard || []),
@@ -72,6 +94,14 @@ export function filterAiTargets(commands,state,player){
     if(filtered.length)return filtered;
   }
   const ruleId=runtimeRuleId(source);
+  if(state.campaign?.bossDeckId && player===1 && ruleId==='43'){
+    const slots=commands.filter(c=>c.type==='ANSWER_PROMPT' && c.payload?.destination);
+    if(slots.length)return slots;
+  }
+  if(state.campaign?.bossDeckId && player===1 && ruleId==='38' && prompt.type==='BOARD_TARGET'){
+    const costs=commands.filter(c=>c.type==='ANSWER_PROMPT' && c.payload?.selectedIid);
+    if(costs.length)return costs;
+  }
   // These effects allow either owner in the rules. AI intent is narrower:
   // Oathbound reduces opponents, Howard/Marines buff allies, and Chingachlook
   // removes opponents. Resolve copied effects through their runtime rule.

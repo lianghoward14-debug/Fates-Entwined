@@ -15,7 +15,8 @@ export class AiSearchWorker {
     if(!this.worker)return Promise.reject(new Error('AI worker unavailable'));
     return new Promise((resolve,reject)=>{
       const id=++this.serial;
-      const timer=setTimeout(()=>this.dispose(new Error('AI search timed out')),20000);
+      const deadline=context.canonicalState?.pendingPrompt?2500:4000;
+      const timer=setTimeout(()=>this.dispose(new Error('AI search timed out')),deadline);
       this.pending.set(id,{resolve,reject,timer});
       this.worker.postMessage({id,commands,projection,context});
     });

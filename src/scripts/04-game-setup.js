@@ -12,7 +12,13 @@ function resolveAIDeckRef(refId) {
 }
 
 let _aiDeckResolving = false;
+function useHostDeckInFreePlay(){
+  return typeof CURRENT_MODE !== 'undefined' && CURRENT_MODE === 'free'
+    && typeof G !== 'undefined' && !G._onlineRoomCode && !G._fourPlayer && G.p1Deck?.length === 40
+    && window.fateGetFreePlayGameSettings?.().sameDeck === true;
+}
 function randomizeAIOpponentDeck(ai) {
+  if(useHostDeckInFreePlay()) return {...ai,deckRef:null,deck:[...G.p1Deck],_sameDeck:true};
   if(typeof G!=='undefined' && G._freePlayRandomized && typeof CURRENT_MODE!=='undefined' && CURRENT_MODE==='free'){
     const deck=buildFreePlayRandomDeck();if(!deck)throw new Error('A randomized deck is unavailable right now.');
     return {...ai,deckRef:null,deck,_randomizedDeck:true};
@@ -23,6 +29,7 @@ function randomizeAIOpponentDeck(ai) {
   return {...ai, deckRef:picked.id, deck:[...picked.ids], _deckStrategy:picked.baseStrategy || picked.id};
 }
 function getPlayableAIDeck(aiSource, difficultyOverride=null) {
+  if(aiSource?._sameDeck && useHostDeckInFreePlay()) return [...G.p1Deck];
   if(typeof G!=='undefined' && G._freePlayRandomized && typeof CURRENT_MODE!=='undefined' && CURRENT_MODE==='free' && aiSource?._randomizedDeck && aiSource.deck?.length===40)return [...aiSource.deck];
   // Enforce the active pool even for persisted profiles with retired raw decks.
   if(typeof getAIDeckPoolForOpponent === 'function'){
@@ -231,7 +238,7 @@ function startGame(vsAI=false, options={}) {
   if(!keepHowardDevMode) clearHowardDevMode();
   const authoritativeV3SinglePlayerRequested = new URLSearchParams(window.location.search || '')
     .get('fateV3SinglePlayer') === '1';
-  if(authoritativeV3SinglePlayerRequested){
+  if(authoritativeV3SinglePlayerRequested&&!options.expedition){
     const authority = window.FateAuthorityV3SinglePlayer;
     if(!authority?.enabled || typeof authority.startFromLegacyUi !== 'function'){
       if(typeof toast === 'function') toast('Authoritative v3 single-player is still loading. Try again.');
@@ -297,8 +304,16 @@ function startGame(vsAI=false, options={}) {
       }
     }
   }
+  if(!tutorialRunning && !keepHowardDevMode && useHostDeckInFreePlay()) G.p2Deck = [...G.p1Deck];
+  if(options.expedition){
+    const e=G._expedition;
+    G._selectedAI={name:e.stage.bossCharacterName,style:e.stage.style,deck:e.boss,elo:600};
+    G.p2Deck=e.boss.slice();G.players[1].name=e.stage.bossCharacterName||e.stage.bossName;
+    G._devRewardsDisabled=true;G._freePlayGameSettings=null;
+    G._onlineGameSong=e.stage.landscapeId.replace('igb','board');
+  }
   initGameState();
-  G._aiFateMultiplier = vsAI ? getAIFateMultiplier(G._selectedAI) : 1;
+  G._aiFateMultiplier = vsAI && !options.expedition ? getAIFateMultiplier(G._selectedAI) : 1;
   if(options.tutorialPractice === true && typeof options.prepareOpening === 'function') options.prepareOpening();
   // The replacement authoritative screen is incomplete and remains an explicit
   // test route. Ordinary AI matches continue through the shipping renderer.
@@ -1553,7 +1568,7 @@ function initGameState() {
   G._selvaSupportBoosts = [null, null];
   for(let player=0;player<2;player++){
     G.players[player].flowerPickingEligible=!(player===0?G.p1Deck:G.p2Deck).some(c=>['27','32','42','80','86','108'].includes(String(c?.id || c)));
-    for(let i=0;i<6;i++)drawCard(player,1,{skipOptionalImprovisors:true,openingHand:true});
+    for(let i=0;i<(player===0?(G._expedition?.assets.handPlus||0):0)+(player===0&&G._expedition?.buffs.includes("hand")?9:6);i++)drawCard(player,1,{skipOptionalImprovisors:true,openingHand:true});
   }
   avalancheEscapeCards.forEach(function(cards, player){
     cards.forEach(function(card){ addCardToHand(player, card, {openingHand:true, announce:false}); });

@@ -448,7 +448,7 @@
     const mine = Number(myScores && myScores[z]) || 0;
     const theirs = Number(oppScores && oppScores[z]) || 0;
     let bonus = plan.focusZones && plan.focusZones[0] === z ? 5.5 : (plan.focusZones && plan.focusZones[1] === z ? 2.5 : -3.5);
-    if(mine <= theirs && mine + Math.max(1, Number(move.projectedFate) || 1) > theirs) bonus += 5;
+    if(mine <= theirs && mine + Number(move.projectedFate ?? 1) > theirs) bonus += 5;
     if(z === plan.abandonZone && mine-theirs >= 6) bonus -= 4;
     return bonus;
   }

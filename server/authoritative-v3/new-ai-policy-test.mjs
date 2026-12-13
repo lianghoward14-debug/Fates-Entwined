@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createInitialState,legalCommandTemplates,projectStateForPlayer,reduceCommand,stableStringify} from '../../shared/engine/index.mjs';
 import {sampleWorld} from '../../shared/ai/belief.mjs';
-import {planDecision,chooseCommand} from '../../shared/ai/policy.mjs';
+import {planDecision,chooseCommand,quickDecision} from '../../shared/ai/policy.mjs';
 import {personalityFor,personalityNames} from '../../shared/ai/personality.mjs';
 import {evaluatePosition} from '../../shared/ai/position.mjs';
 import {FateAuthoritativeV3SinglePlayerAdapter} from '../../src/scripts/authoritative-v3-single-player-adapter.mjs';
@@ -17,11 +17,13 @@ const changed=structuredClone(state);
 for(const card of [...changed.players[1].hand,...changed.players[1].deck]){card.id='01';card.currentFate=999;card.cost=0;}
 changed.players[0].deck.reverse();changed.players[1].deck.reverse();changed.rngState.value=1234;
 assert.equal(stableStringify(sampleWorld(changed,0)),stableStringify(world),'hidden identities, draw order and live RNG must not inform search');
+assert.deepEqual(quickDecision(legalCommandTemplates(state,0),state,0),quickDecision(legalCommandTemplates(changed,0),changed,0),'fallback respects hidden cards');
 assert.equal(stableStringify(state),original,'sampling must not mutate live state');
 state.landscapeId='igb12';assert.equal(sampleWorld(state,0).players[1].hand[0].id,state.players[1].hand[0].id,'explicitly revealed hands remain known');
 state=fixture([['05'],[]]);
 const card=state.players[0].hand.pop();card.currentFate=40;state.board[0][2][0]=card;
 state.turn=4;state.moralePressure.morale[1]=1;
+assert.equal(quickDecision(legalCommandTemplates(state,0),state,0).type,'END_TURN','fallback takes immediate win');
 for(const style of personalityNames){
   const decision=planDecision(legalCommandTemplates(state,0),projectStateForPlayer(state,0),{canonicalState:state,playerIndex:0,style,samples:1,nodeBudget:30});
   assert.equal(decision.command.type,'END_TURN',`${style} must take guaranteed lethal`);

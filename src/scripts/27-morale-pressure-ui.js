@@ -637,6 +637,10 @@
     const state = legacyGameState();
     if(!legacySealRulesEnabled() || !state) return false;
     state._moralePressure = createLegacyMoralePressureState(startingPlayer);
+    if(state._expedition){
+      state._moralePressure.morale=state._expedition.morale.slice();
+      state._moralePressure.maxMoraleByPlayer=state._expedition.morale.slice();
+    }
     if(legacyRulesEnabled()) refreshLegacyMoralePressure({announce:false,present:false});
     else renderMoralePressureHud(state._moralePressure);
     return true;

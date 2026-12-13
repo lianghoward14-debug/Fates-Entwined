@@ -207,6 +207,10 @@ export function effectiveFate(state, entryOrCard, ignoredDylanIid = null){
       continue;
     }
     if(sourceController !== targetController) continue;
+    if(sourceId === '136'){
+      const empty = state.board[source.z].reduce((n, row)=>n + row.filter(square=>square == null).length, 0);
+      modifier += empty * (4 + coordinatorAuraPotencyBoost(state, source));
+    }
     if(sourceId === '106' && !source.card.faceDown){
       const longGameTier = Math.floor(Math.max(0, Number(source.card.counters?.joseFieldTurns) || 0) / 3);
       if(longGameTier > 0) modifier += longGameTier + coordinatorAuraPotencyBoost(state, source);

@@ -1,4 +1,4 @@
-import {stableStringify} from '../engine/index.mjs';
+import {reduceCommand,stableStringify} from '../engine/index.mjs';
 import {sampleWorld} from './belief.mjs';
 import {searchWorld,diverseCommands} from './search.mjs';
 import {createCommandOrderer} from './ordering.mjs';
@@ -9,6 +9,34 @@ import {searchBudget} from './search-budget.mjs';
 import {recruitmentContext} from './recruitment-context.mjs';
 import {assessRecruitment} from './recruitment-timing.mjs';
 import {isOktaiConcealed,planConcealedDecision} from './oktai-concealment.mjs';
+
+// Short deadline fallback. Rank from the same public information as search.
+// Vary equivalent squares by match without randomizing cards or responses.
+export function quickDecision(commands,state,player,style='balanced'){
+  const allowed=commands.filter(c=>c.type!=='CONCEDE');
+  if(isOktaiConcealed(state,player))return planConcealedDecision(allowed,state,player)?.command;
+  const world=sampleWorld(state,player,0);
+  const pass=allowed.find(c=>c.type==='END_TURN');
+  if(pass && (world.turn>=world.maxTurns || (world.turn>=4 && world.turn%2===0))){
+    const result=reduceCommand(world,{type:pass.type,payload:pass.payload||{},matchId:world.matchId,
+      expectedRevision:world.revision,commandId:'quick-end-'+world.revision},{playerId:world.players[player].id});
+    if(result.ok && result.state.outcome?.winner===player)return pass;
+  }
+  const choices=filterAiTargets(allowed,world,player);
+  const rank=createCommandOrderer(world,player,personalityFor(style));
+  const free=choices.filter(c=>!(c.type==='SUPPORT_COMPANY' && c.payload?.ability==='desperate'));
+  let best,high=-Infinity,tie=-1;
+  for(const command of free.length?free:choices){
+    const score=rank(command),p=command.payload||{},d=p.destination;
+    if(score<high)continue;
+    let key=0;
+    if(d)for(const ch of [state.matchId,player,d.z,d.r,d.c].join(':'))key=Math.imul(key^ch.charCodeAt(0),16777619)>>>0;
+    if(score===high && best && (!d || !best.payload?.destination || best.type!==command.type ||
+      (best.payload.cardIid||best.payload.sourceIid)!==(p.cardIid||p.sourceIid) || key<=tie))continue;
+    best=command;high=score;tie=key;
+  }
+  return best;
+}
 
 export function planDecision(commands,projection,context={}){
   const state=context.canonicalState;

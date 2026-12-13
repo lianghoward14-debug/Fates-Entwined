@@ -1237,6 +1237,7 @@ const WHISPER_FIELD_WIDE_EFFECT_TEXT = Object.freeze({
   '34':'Declare an affiliation. During Morale Calculation, inflict 2 Morale Damage for each card you control on the field with that affiliation.',
   '57':'All Coordinator auras you control on the field gain 1 Fate in potency.',
   '77':'When set, declare an affiliation. All cards you control on the field with that affiliation gain 4 Fate.',
+  '136':'For each empty square in this token’s zone, all cards you control across the field gain +4 Fate.',
   '106':'Every turn, pay 5 Morale. All cards you control on the field gain 1 Fate for every 3 turns this card has been on the field.',
   '130':'When you set or consolidate a card with either declared affiliation, all cards you control on the field gain 1 Fate.',
   'bh02':'Each time you activate a draw effect, all cards you control on the field gain 1 Fate.',
@@ -11916,6 +11917,10 @@ function getEffectiveFate(card, z) {
       if(adjacentDauntless > 0) bonus += adjacentDauntless * (2 + sourceBoost) * adjacencyMultiplier;
     }
     if(cell.owner!==card.owner) return;
+    if(cardContributesAura(cell, '136')){
+      const empty = G.board[z].reduce((n, row)=>n + row.filter(square=>square == null).length, 0);
+      bonus += empty * (4 + sourcePotency);
+    }
     if(cardContributesAura(cell, '106')){
       const longGameTier=Math.floor(Math.max(0,Number(cell.counters?.joseFieldTurns ?? cell._joseFieldTurns)||0)/3);
       if(longGameTier>0) bonus += longGameTier + sourcePotency;
@@ -11986,6 +11991,10 @@ function getEffectiveFate(card, z) {
         if(adjacentDauntless > 0) bonus += adjacentDauntless * (2 + sourceBoost) * adjacencyMultiplier;
       }
       if(source.owner !== card.owner) return;
+      if(copiedId === '136'){
+        const empty = G.board[sourceEntry.z].reduce((n,row)=>n+row.filter(square=>square==null).length,0);
+        bonus += empty * (4 + sourceBoost);
+      }
       if(copiedId === '106') {
         const tier=Math.floor(Math.max(0,Number(source.counters?.joseFieldTurns ?? source._joseFieldTurns)||0)/3);
         if(tier>0) bonus += tier + sourceBoost;
@@ -12092,6 +12101,8 @@ function applyMoraleZoneFatePenalty(score, player) {
 function getZoneScore(z, player) {
   if(G?._phase7CurrentMultiplayer === true && Number.isFinite(G?._phase7ZoneScores?.[z]?.[player])) return G._phase7ZoneScores[z][player];
   let score = getBaseZoneScore(z, player);
+  if(player===0&&z===0)score+=3*(G._expedition?.assets.outpost||0);
+  if(player===0&&G._expedition?.buffs.includes('fate'))score+=10;
   if(G?._phase7CurrentMultiplayer === true) return applyMoraleZoneFatePenalty(score, player);
   const multiplier = typeof getPlayerZoneFateMultiplier === 'function' ? getPlayerZoneFateMultiplier(player) : 1;
   if(multiplier > 1) score = Math.ceil(score * multiplier);
@@ -12224,6 +12235,7 @@ function checkWin() {
   // Claim it once before sounds, rewards, and profile writes run.
   if(G._endgameResolved) return;
   G._endgameResolved = true;
+  G._expedition?.finish(winner);
   cleanupTutorialAndDialogueArtifacts({dismissTutorial:true});
   cleanupFloatingGameArtifacts();
   closeGameModal();

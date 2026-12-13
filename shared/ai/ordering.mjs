@@ -1,3 +1,4 @@
+import {createExpeditionPrior,expeditionPlan} from './expedition-strategy.mjs';
 import {counterImprovisorPrior,canChargeSantiago} from './counter-improvisors.mjs';
 import {createPlacementPrior} from './card-placement.mjs';
 import {createRevolutionPrior} from './revolution-heuristics.mjs';
@@ -57,6 +58,7 @@ export function createCommandOrderer(state,player,personality='balanced'){
   const selection=promptRule?.program?.find(step=>step.local===prompt?.local && ['SELECT_BOARD','SELECT_HAND','SELECT_CARDS'].includes(step.kind));
   const discardsSelection=selection?.filter?.targetable==='DISCARD_CARD' ||
     (selection && promptRule.program[promptRule.program.indexOf(selection)+1]?.operation?.type==='DISCARD_CARD');
+  const zonesById=new Map(entries.map(e=>[e.card.iid,e.z]));
   const boardIds=new Set(entries.map(e=>e.card.iid));
   let supportCompanyPrior;
   const values=new Map();
@@ -115,7 +117,38 @@ export function createCommandOrderer(state,player,personality='balanced'){
     handValues.set(target.iid,score);
     return score;
   }
-  return command=>{
+  const plan=player===1 && state.campaign?.bossDeckId && createExpeditionPrior(state,player,state.campaign.bossDeckId);
+  const profile=plan && expeditionPlan(state.campaign.bossDeckId);
+  const expedition=command=>{
+    if(profile && command.type==='ANSWER_PROMPT' && promptSource){
+      const p=command.payload||{}, source=promptSource.id;
+      if(source==='82' && profile.pattern==='snow' && p.choice==='igb15')return 35;
+      const picks=(p.selectedIids||[p.selectedIid||p.targetIid]).map(id=>cards.get(id)).filter(Boolean);
+      if(source==='126')return picks.reduce((score,c)=>score+(c.id===profile.lead?-60:c.id==='26'?20:c.id==='09'?-10:0),0);
+      if(['04','17'].includes(source) && p.destination){
+        const {z,r,c}=p.destination;
+        const occupant=state.board[z]?.[r]?.[c];
+        if(occupant)return controllerOf(occupant)===player?-30:occupant.type==='Supporter'?40:5;
+        return r===2?20:r===1?5:-30;
+      }
+      if(source==='bh22' && p.destination){
+        const {z,r,c}=p.destination;
+        const ally=state.board[z]?.[r]?.[c];
+        return ally && controllerOf(ally)===player ? 20+Number(ally.currentFate??ally.fate??0) : 0;
+      }
+      if(source==='103')return Math.max(0,...picks.map(c=>3*Number(c.currentFate??c.fate??0)));
+      if(source==='38')return picks.reduce((s,c)=>s+(['28','47','32','74'].includes(c.id)?10:c.id==='09'?-8:0),0);
+      if(source==='68' && profile.lead==='19' && !own.some(e=>e.card.id==='15') && !state.players[player].hand.some(c=>c.id==='15') && picks.some(c=>c.id==='15'))return 40;
+      if(['84','91'].includes(source) && profile.pattern==='snow' && state.landscapeId!=='igb15' && picks.some(c=>c.id==='82'))return 40;
+      if(source==='03' && picks.some(c=>c.id===profile.lead))return 12+Number(picks[0].currentFate??picks[0].fate??0);
+      if(['13','60','68','91'].includes(source))return picks.reduce((s,c)=>s+(c.id===source?-12:c.id===profile.lead?18:profile.open.includes(c.id)?12:profile.follow.includes(c.id)?6:0),0);
+      if(['03','123'].includes(source))return Math.max(0,...picks.map(c=>Number(c.currentFate??c.fate)||0));
+    }
+    if(!plan || !['SET_CARD','SET_CARD_FROM_DECK','CONSOLIDATE_CARD'].includes(command.type))return 0;
+    const p=command.payload||{};
+    return plan(cards.get(p.cardIid||p.sourceIid),p.destination,(p.tributeIids||[]).map(id=>cards.get(id)).filter(Boolean));
+  };
+  const order=command=>{
     const p=command.payload || {};
     if(command.type==='SUPPORT_COMPANY' || (command.type==='ANSWER_PROMPT' && state.pendingPrompt?.title==='Call to Arms'))return (supportCompanyPrior ||= createSupportCompanyPrior(state,player,personality))(command)+havanoViajePrior(command);
     const card=cards.get(p.cardIid || p.sourceIid || p.reactionIid || p.selectedIid || p.targetIid);
@@ -226,13 +259,20 @@ export function createCommandOrderer(state,player,personality='balanced'){
     if(p.destination){
       const margin=margins[Number(p.destination.z)] || 0;
       const gain=Number(card?.currentFate ?? card?.baseFate ?? 1);
-      if(margin<=0 && margin+gain>0)score+=4;
+      const z=Number(p.destination.z);
+      // A replacement only adds the difference over the sacrificed Fate.
+      const spent=(p.tributeIids||[]).reduce((sum,id)=>sum+(zonesById.get(id)===z?Number(cards.get(id)?.currentFate||0):0),0);
+      const delta=command.type==='MOVE_CARD' && zonesById.get(card?.iid)===z ? 0 : gain-spent;
+      if(margin<=0 && margin+delta>0)score+=4;
+      else if(margin<0 && margin+delta===0)score+=2;
+      else if(margin>0 && margin+delta<=0)score-=4;
       score-=Math.max(0,margin)*.08;
     }
     if(p.tributeIids?.length)score-=departureValue(p.tributeIids)*.6;
     score+=contestedCommandDelta(state,player,command,cards);
-    return score;
+    return score+expedition(command);
   };
+  if(plan)order.expedition=expedition;
+  return order;
 }
-// Priors only order exploration. Actual reducer outcomes decide the move.
 export function commandPriority(command,state,player){return createCommandOrderer(state,player)(command);}

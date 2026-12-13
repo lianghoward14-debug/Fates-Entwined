@@ -42,6 +42,18 @@ function scenario(sourceId,targetId,configure=()=>{}){
  const sp=context.getEffectiveFate(legacy.board[targetPosition.z][targetPosition.r][targetPosition.c],targetPosition.z),mp=E.effectiveFate(state,target);
  return {seat,sp,mp,delta:sp-mp,sourceType:source.type,targetType:target.type};
 }
+const garden = scenario('136','32');
+assert.equal(garden.sp,garden.mp,'Onana Fua must match in both engines');
+assert.equal(garden.sp,definitions.find(card=>card.id==='32').fate + 7*4);
+const fieldGarden=scenario('136','32',(state,source)=>{
+  state.board[0][2][0]=null;
+  state.board[1][2][0]=source;
+  source.id='whisper17';
+  source.counters.whisperLandscapeToken=true;
+  source.counters.copiedEffectId='136';
+});
+assert.equal(fieldGarden.sp,fieldGarden.mp,'Shizuku copies the aura across zones');
+assert.equal(fieldGarden.mp,definitions.find(card=>card.id==='32').fate + 8*4);
 const results=[];
 function test(name,...args){try{results.push({name,...scenario(...args)});}catch(error){results.push({name,error:error.stack});}}
 for(const source of ['01','10','11','19','23','25','59','77','bh07'])for(const target of ['15','24','76']){

@@ -2517,7 +2517,7 @@ function resolvePrompt(state, ctx, actorIndex, payload){
       // Retain the continuation, not a fresh activation: earlier costs and rewards
       // must not run twice. Re-running this instruction refreshes eligible targets.
       state.deferredPickerEffects ||= [];
-      state.deferredPickerEffects.push({turn:state.turn, controller:actorIndex,
+      state.deferredPickerEffects.push({turn:state.turn, controller:actorIndex, deferredRevision:state.revision+1,
         frame:cloneSerializable(frame), frames:cloneSerializable(state.effectStack)});
       state.effectStack = [];
       state.pendingPrompt = null;

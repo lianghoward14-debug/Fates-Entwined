@@ -12,7 +12,7 @@ import {personalityFor} from './personality.mjs';
 export function reviewPass(commands,state,player,context={}){
   if(state.pendingPrompt || state.pendingHandLimit || state.outcome)return null;
   const personality=personalityFor(context.style || context.personality);
-  const world=sampleWorld(state,player,0),order=createCommandOrderer(world,player);
+  const world=sampleWorld(state,player,0),order=createCommandOrderer(world,player,personality);
   const candidates=commands.filter(c=>['SET_CARD','SET_CARD_FROM_DECK','CONSOLIDATE_CARD','SET_ADAPTIVE_TOKEN','FLIP_CARD','ACTIVATE_EFFECT'].includes(c.type))
     .map(command=>({command,priority:order(command)})).sort((a,b)=>b.priority-a.priority);
   const selected=[],families=new Set();

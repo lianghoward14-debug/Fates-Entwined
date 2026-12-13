@@ -574,6 +574,7 @@ async function startUnrankedMatchmaking({deckIds, name = '', photoURL = '', rank
       // accidentally converted to its picker fallback (igb1/Pacifica).
       landscapeId:String(landscapeId || ''),
       gameSettings:gameSettings && typeof gameSettings === 'object' ? {
+        sameDeck:normalizedQueueMode==='freeplay' && gameSettings.sameDeck===true,
         landscapeMode:gameSettings.landscapeMode === 'selected' ? 'selected' : 'random',
         landscapeId:String(gameSettings.landscapeId || 'igb1'),
         turnTimerMinutes:Math.max(1, Math.min(10, Math.round(Number(gameSettings.turnTimerMinutes) || 3))),

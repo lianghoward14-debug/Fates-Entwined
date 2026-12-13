@@ -1,3 +1,4 @@
+import {filterAiTargets} from '../../shared/ai/targeting.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -41,6 +42,7 @@ state=cancel(state);
 assert.equal(state.pendingPrompt, null);
 assert.equal(state.effectStack.length, 0);
 assert.equal(resumeCommand(state)?.manualOnly, true);
+assert(!filterAiTargets(legalCommandTemplates(state,0),state,0).some(c=>c.deferredPicker),'AI must not reopen the same cancelled picker immediately');
 assert.equal(projectStateForPlayer(state,1).deferredPickerEffects, undefined, 'private continuations must not leak to the opponent');
 for(let i=0;i<2;i++){
   state=step(state, 'ACTIVATE_EFFECT', resumeCommand(state).payload);

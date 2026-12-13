@@ -1,3 +1,4 @@
+import {quickDecision} from '../../shared/ai/policy.mjs';
 import {zoneScore} from '../../shared/engine/scoring.mjs';
 import {headmasterRecruitmentBudget,allowAlliedDesperateReinforcement} from '../../shared/ai/headmaster-recruitment.mjs';
 import {commandTouchesProtectedCard} from '../../shared/engine/four-player.mjs';
@@ -55,12 +56,16 @@ export function createFourPlayerAiDriver({chooseCommand=chooseWarfrontCommand}={
   if(!legal.length)return null;
   // Forced responses and a lone end-turn command need no search worker.
   let choice=legal.length===1?legal[0]:plan.actions>=24?legal.find(c=>c.type==='END_TURN'):null;
-  try{choice ||= await chooseCommand(legal,view.state,{playerId:player.id,playerIndex:side,canonicalState:bound,...warfrontAiProfile(player),decisionMs:2000,samples:1,nodeBudget:100,maxNodeBudget:100,width:4,planCache:plan});}catch(_){}
+  try{choice ||= await chooseCommand(legal,view.state,{playerId:player.id,playerIndex:side,canonicalState:bound,...warfrontAiProfile(player),...(seat===3&&state.campaign?.style?{style:state.campaign.style}:{}),decisionMs:2000,samples:1,nodeBudget:100,maxNodeBudget:100,width:4,planCache:plan});}catch(_){}
   const playable=legal.find(isCardAction);
+  const recover=options=>{
+    const plays=options.filter(isCardAction);
+    return quickDecision(plays.length?plays:options,bound,side,state.campaign?.style||warfrontAiProfile(player).style);
+  };
   // Search may return a cached move from before an ally changed the board.
   // Only dispatch a decision that is still in this seat's current legal list.
   if(choice && !legal.some(command=>commandKey(command)===commandKey(choice))){choice=null;plan.sequence=[];}
-  choice=warfrontAiCommand(choice||playable||legal.find(c=>c.type==='END_TURN')||legal[0]);
+  choice=warfrontAiCommand(choice||recover(legal)||playable||legal.find(c=>c.type==='END_TURN')||legal[0]);
   if(actor.state.revision!==state.revision)return null;
   const attempt=++plan.attempts;
   const result=await actor.dispatch(player.id,{...choice,matchId:state.matchId,expectedRevision:state.revision,commandId:'four-ai:'+state.revision+':'+seat+':'+attempt});
@@ -74,7 +79,7 @@ export function createFourPlayerAiDriver({chooseCommand=chooseWarfrontCommand}={
     // A rejected search result is not a decision to pass. Try another legal
     // card action before surrendering the rest of this seat's turn.
     const alternatives=legal.filter(c=>!plan.rejected.has(commandKey(c)));
-    const fallback=alternatives.find(isCardAction)||alternatives.find(c=>c.type!=='END_TURN')||alternatives.find(c=>c.type==='END_TURN');
+    const fallback=recover(alternatives)||alternatives.find(isCardAction)||alternatives.find(c=>c.type!=='END_TURN')||alternatives.find(c=>c.type==='END_TURN');
     if(fallback && actor.state.revision===state.revision){const retry=await actor.dispatch(player.id,{...fallback,matchId:state.matchId,expectedRevision:state.revision,commandId:'four-ai-fallback:'+state.revision+':'+seat+':'+attempt});if(retry.response.kind==='rejected')plan.rejected.add(commandKey(fallback));if(retry.response.kind==='accepted'&&fallback.type==='SUPPORT_COMPANY')plan.recruitments++;return retry;}
   }
   return result;

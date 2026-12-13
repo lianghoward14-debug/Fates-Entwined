@@ -223,7 +223,7 @@ function aiTurnPlanMoveBonus(move){
   const oppScores = [0,1,2].map(z=>aiCachedZoneScore(z,opp));
   return intelligence.scoreMoveForPlan(G._aiTurnPlan, {
     z:move.z,
-    projectedFate:aiProjectedMoveFate(move)
+    projectedFate:aiProjectedMoveFate(move)-(move.tributes||[]).reduce((n,t)=>n+(t.z===move.z?Number(t.card?.currentFate??t.card?.fate??0):0),0)
   }, myScores, oppScores);
 }
 
@@ -328,7 +328,10 @@ async function runAITurn() {
       aiInvalidateZoneScoreCache();
 
       // Only pace a chosen action, not an empty end-of-turn scan.
-      await aiSleep(Math.max(thinkTime, AI_VISUAL_PAUSE_THINK));
+      // Pause for a fresh decision, then play familiar follow-ups more quickly.
+      const options=new Set(moves.map(m=>m.card?.iid)).size;
+      const deliberation=(actionsThisTurn===0?150:0)+Math.min(4,options-1)*45+(bestMove.type==='consolidate'?110:0);
+      await aiSleep(Math.max(150,Math.round(Math.max(thinkTime,AI_VISUAL_PAUSE_THINK)*.65+deliberation)));
       if(G._aiAborted || G._aiAbort) { G._aiRunning = false; return; }
       if(aiTurnTimeExpired()) break;
 
@@ -536,8 +539,9 @@ async function aiChooseMoveWithMCTS(moves, settings, ctx) {
   };
   let bestBaseScore = -Infinity;
 
+  const expeditionPrior = G._expedition?.prior?.(G,G.aiPlayer,G._expedition.stage.bossDeckId);
   const scored = await aiRunSearchQueue(moves, function(move){
-    const baseScore = aiEvaluateMove(move);
+    const baseScore = aiEvaluateMove(move) + (expeditionPrior?.(move.card,move,(move.tributes||[]).map(t=>t.card)) || 0);
     moveScores.push({ move, baseScore, combined: baseScore });
     if(baseScore > bestBaseScore) bestBaseScore = baseScore;
   }, ctx, 'score-moves', cfg.maxChunkMs);
@@ -580,6 +584,14 @@ async function aiChooseMoveWithMCTS(moves, settings, ctx) {
     candidates.push(ms);
     candidateFamilies.add(family);
     if(candidates.length >= cfg.maxCandidates) break;
+  }
+  // Compare alternative zones before filling the search with adjacent squares.
+  const zoneKey=ms=>[ms.move.type,ms.move.card?.iid||ms.move.card?.id,ms.move.z].join(':');
+  const covered=new Set(candidates.map(zoneKey));
+  for(const ms of viable){
+    if(candidates.length>=cfg.maxCandidates)break;
+    const key=zoneKey(ms);
+    if(!covered.has(key)){covered.add(key);candidates.push(ms);}
   }
   for(const ms of viable){
     if(candidates.length >= cfg.maxCandidates) break;
@@ -947,6 +959,7 @@ function aiPickTributes(mySups, cost, preferredTarget=null) {
   const preservationPenalty = function(entry){
     const id = String(entry?.card?.id || '');
     const onlyCopy = aiOwnBoardCardsById(id).length <= 1;
+    if(G._expedition?.plan?.keep.includes(id)) return onlyCopy ? 2400 : 750;
     if(strat === 'ai_crown_of_five') {
       if(onlyCopy && ['15','19','57','01','77'].includes(id)) return 5000;
       if(id === '24') return onlyCopy ? 1700 : 650;
@@ -1050,7 +1063,7 @@ function aiProjectedMoveFate(move) {
   if(!move || !move.card) return 0;
   const base = move.type === 'consolidate'
     ? (Number(move.card.fate) || 0)
-    : (Number(move.card.currentFate ?? move.card.fate) || 1);
+    : Number(move.card.currentFate ?? move.card.fate ?? 1);
   const projected = base + aiProjectedLandscapeFateBonus(move.card, move);
   return projected;
 }
@@ -1394,12 +1407,30 @@ function aiRecentCardMoveBonus(move){
   return 100+Math.min(4,ownZone)*38+Math.min(8,future)*12;
 }
 
+// Compare the whole transaction. A tribute may give up a different zone
+// or simply replace the Fate of the character moving into its square.
+function aiZoneSwingBonus(move){
+  const cp=G.aiPlayer,delta=[0,0,0];
+  const fate=card=>Number(card?.currentFate ?? card?.fate ?? card?.baseFate ?? 0);
+  delta[move.z]+=aiProjectedMoveFate(move);
+  for(const t of move.tributes||[])delta[t.z]-=fate(t.card);
+  const closing=G.turn>=(G.maxTurns||24)-1;
+  let bonus=0;
+  for(let z=0;z<3;z++){
+    if(!delta[z])continue;
+    const margin=aiCachedZoneScore(z,cp)-aiCachedZoneScore(z,1-cp);
+    const swing=Math.sign(margin+delta[z])-Math.sign(margin);
+    bonus+=swing*(closing?6:2);
+  }
+  return bonus;
+}
+
 function aiEvaluateMove(move) {
   let score = 0;
   if(move.type==='place'){
     const card = move.card;
     if(typeof isWojciechPierogiCounter === 'function' && isWojciechPierogiCounter(card)) score += 45;
-    score += (card.currentFate||card.fate||1);
+    score += (card.currentFate ?? card.fate ?? 1);
     // HUGE bonus for contested row — this is the key to winning
     if(move.contested) score += 8;
     // Bonus for zones where we're behind or tied
@@ -1453,6 +1484,7 @@ function aiEvaluateMove(move) {
   // This makes each deck play correctly according to its intended strategy.
   const deckStrat = G._selectedAI?._deckStrategy || '';
   score += aiDeckStrategyBonus(move, deckStrat);
+  score += aiZoneSwingBonus(move);
   score += aiChangedCardTimingBonus(move);
   score += aiLandscapeMoveBonus(move);
   score += aiPersonalityMoveBonus(move, getAIStyleModifiers(G._selectedAI?.style || ''));
@@ -1465,6 +1497,13 @@ function aiEvaluateMove(move) {
 }
 
 function aiDeckSearchPriority(deckId, kind) {
+  const plan=G._expedition?.plan;
+  if(plan){
+    const held=new Set(G.players[G.aiPlayer].hand.map(c=>c.id));
+    const setup=plan.lead==='19'&&!aiOwnBoardCardsById('15').length?['15']:plan.pattern==='snow'&&G.landscapeId!=='igb15'?['82']:[];
+    const keys=[...new Set([...setup,plan.lead,...plan.open,...plan.follow,...plan.keep])];
+    return keys.sort((a,b)=>Number(held.has(a))-Number(held.has(b)));
+  }
   const priorities = {
     ai_oppression_old_elite: {
       supporter:['115','113','117','111','119','75','60','74','79','28','09'],
@@ -4341,7 +4380,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       const targetSeat=G._fourPlayer ? await window.chooseFourPlayerOpponent(cp,'cipher') : G.players[opp];
       const deck=G.players[cp].deck;
       const chosen=deck.slice().sort((a,b)=>{
-        const value=card=>(Number(card?.fate)||0)*2+(Number(card?.cost)||0)*3+(card?.type==='Supporter'?2:7);
+        const value=card=>(Number(card?.fate)||0)*2+(Number(card?.cost)||0)*3+(card?.type==='Supporter'?2:7)+(G._expedition?.plan?.lead===card.id?100:0);
         return value(a)-value(b);
       }).slice(0,2);
       for(const card of chosen){const index=deck.findIndex(item=>item.iid===card.iid);if(index>=0)fatePushDiscard(cp,deck.splice(index,1)[0]);}
@@ -4781,7 +4820,8 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       // Free World deck: unconditionally declare third_great_war
       const strat = G._selectedAI?._deckStrategy || '';
       let declaredAff = 'third_great_war';
-      if(strat === 'ai_hungarian_war_dance' || strat === 'ai_crown_of_five') {
+      if(G._expedition?.plan?.lead==='77') declaredAff='eventide';
+      else if(strat === 'ai_hungarian_war_dance' || strat === 'ai_crown_of_five') {
         declaredAff = 'third_great_war';
       } else if(strat === 'ai_selva_tidal_strike') {
         declaredAff = 'eventide';
@@ -5283,7 +5323,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       const counts = {reality:0, third_great_war:0, expanded_worlds:0, eventide:0};
       pool.forEach(c => { if(counts[c.aff] !== undefined) counts[c.aff] += 1; });
       const strat = G._selectedAI?._deckStrategy || '';
-      const aff = strat === 'ai_selva_tidal_strike'
+      const aff = G._expedition?.plan?.lead==='77' || strat === 'ai_selva_tidal_strike'
         ? 'eventide'
         : (Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0] || inst.aff || 'eventide');
       if(typeof startRiveraBuff === 'function') startRiveraBuff(inst, aff, inst.owner != null ? inst.owner : cp);
@@ -5633,16 +5673,14 @@ async function aiActivateEffects() {
   });
   // Sort: activate high-impact effects first (doublers, halvers, buff-all)
   const effectPriority = {'40':13,'bh16':12,'07':12,'21':11,'03':10,'bh01':10,'30':9,'01':8,'46':8,'57':8,'29':7,'27':7,'08':7,'06':7,'38':7,'23':6,'11':6,'15':6,'19':6,'10':5,'bh25':14};
-  // Easier AIs process in random order (miss optimal sequencing)
-  if(Math.random() < settings.mistakeChance){
-    toActivate.sort(()=>Math.random()-0.5);
-  } else {
-    toActivate.sort((a,b)=>{
-      const aId = typeof getCardRuntimeEffectId === 'function' ? getCardRuntimeEffectId(a.card) : String(a.card.id || '');
-      const bId = typeof getCardRuntimeEffectId === 'function' ? getCardRuntimeEffectId(b.card) : String(b.card.id || '');
-      return (effectPriority[bId]||0)-(effectPriority[aId]||0);
-    });
-  }
+  // A less experienced player may swap two similar actions, but still
+  // recognizes a high-priority setup. Roll once per card, never per comparison.
+  const priorities=new Map(toActivate.map(({card})=>{
+    const id=typeof getCardRuntimeEffectId==='function'?getCardRuntimeEffectId(card):String(card.id||'');
+    const variation=Math.random()<settings.mistakeChance?Math.random()*2:0;
+    return [card,(effectPriority[id]||0)+variation];
+  }));
+  toActivate.sort((a,b)=>priorities.get(b.card)-priorities.get(a.card));
   for(const {card,z,r,c} of toActivate){
     if(aiTurnTimeExpired()) return;
     activated.add(card.iid);
@@ -5650,7 +5688,7 @@ async function aiActivateEffects() {
     const automaticEffect = typeof automaticBoardEffectsEnabled === 'function'
       && automaticBoardEffectsEnabled()
       && !window.fateEffectRequiresManualActivationId?.(card);
-    if(!automaticEffect && Math.random() < settings.skipEffectChance){
+    if(!automaticEffect && priorities.get(card)<8 && toActivate.length>1 && Math.random() < settings.skipEffectChance){
       log('p2',`AI skipped ${card.name}'s effect`);
       continue;
     }
@@ -5793,7 +5831,7 @@ async function aiRunEffect(card, z, r, c, options = {}) {
       }));
       if(own.length){
         const strat = G._selectedAI?._deckStrategy || '';
-        let target = strat === 'ai_fat_jake' ? own.find(c => c.id === '38') : null;
+        let target = G._expedition?.plan ? own.filter(c=>c.id===G._expedition.plan.lead).sort((a,b)=>getEffectiveFate(b,z)-getEffectiveFate(a,z))[0] : strat === 'ai_fat_jake' ? own.find(c => c.id === '38') : null;
         if(strat === 'ai_last_mohicans_ledger') target = own.find(c => c.id === '45') || target;
         if(strat === 'ai_hellenic_heartbreaker') target = own.find(c => c.id === '35') || target;
         if(strat === 'ai_high_t_draw_mill') {
@@ -5964,7 +6002,10 @@ async function aiRunEffect(card, z, r, c, options = {}) {
         if(typeof isCardSupporterForRules === 'function' ? isCardSupporterForRules(fieldCard, cp) : fieldCard.type === 'Supporter') supporters.push({card:fieldCard,z,r,c});
       })));
       if(!supporters.length) break;
-      supporters.sort((a,b)=>(getEffectiveFate(a.card,a.z)||0)-(getEffectiveFate(b.card,b.z)||0));
+      if(G._expedition?.plan?.pattern==='feed' && supporters.length===1 && supporters[0].card.id==='09'
+        && G.players[cp].hand.some(c=>c.type!=='Supporter')) break;
+      const discardCost=t=>(getEffectiveFate(t.card,t.z)||0)+(G._expedition?.plan?.pattern==='feed' ? (t.card.id==='09'?10:['28','47','32'].includes(t.card.id)?-5:0) : 0);
+      supporters.sort((a,b)=>discardCost(a)-discardCost(b));
       const spent = supporters[0];
       discardBoardCard(spent.card, spent.z, spent.r, spent.c);
       modifyFate(card, 4, 'permanent', cp);

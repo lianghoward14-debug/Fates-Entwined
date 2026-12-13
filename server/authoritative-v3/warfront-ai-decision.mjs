@@ -1,7 +1,6 @@
 import {Worker,isMainThread,parentPort,workerData} from 'node:worker_threads';
 import {chooseStrategicV3AiCommand} from '../../src/scripts/authoritative-v3-ai-policy.mjs';
-import {createCommandOrderer} from '../../shared/ai/ordering.mjs';
-import {filterAiTargets} from '../../shared/ai/targeting.mjs';
+import {quickDecision} from '../../shared/ai/policy.mjs';
 
 export function chooseWarfrontCommand(legal,projection,context){
   return new Promise((resolve,reject)=>{
@@ -37,9 +36,7 @@ if(!isMainThread){
   // Publish a useful legal move before deeper search. These are the same
   // target restrictions and deck-specific heuristics used by normal search.
   const state=context.canonicalState,seat=context.playerIndex;
-  const rank=createCommandOrderer(state,seat);
-  const commands=filterAiTargets(legal,state,seat).filter(c=>c.type!=='CONCEDE');
-  const candidate=commands.map(command=>({command,score:rank(command)})).sort((a,b)=>b.score-a.score)[0]?.command;
+  const candidate=quickDecision(legal,state,seat,context.style);
   parentPort.postMessage({kind:'candidate',command:candidate});
   parentPort.postMessage({kind:'final',command:chooseStrategicV3AiCommand(legal,projection,context)});
 }
