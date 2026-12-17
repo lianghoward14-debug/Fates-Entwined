@@ -9,7 +9,7 @@ const fixture=()=>createFourPlayerState({matchId:'orders',seed:'orders',cardDefi
 let seq=0;
 const issue=(state,seat,command)=>reduceFourPlayerCommand(state,{...command,matchId:state.matchId,expectedRevision:state.revision,commandId:'orders-'+(++seq)},{playerId:'p'+seat});
 {
- let s=fixture();const card=playerForSeat(s,0).hand.find(c=>c.id==='135');
+ let s=fixture();s.campaign={id:'test',stage:0};const card=playerForSeat(s,0).hand.find(c=>c.id==='135');
  const move=projectFourPlayerState(s,'p0').legalCommands.find(c=>c.type==='SET_CARD'&&c.payload.cardIid===card.iid&&c.payload.armyOrdersSeatId===1);assert(move,'delegated placements offered');
  const result=issue(s,0,move);assert(result.ok,JSON.stringify(result.rejection));s=result.state;
  assert.equal(s.board.flat(2).find(c=>c?.iid===card.iid).seatId,1);
@@ -19,7 +19,17 @@ const issue=(state,seat,command)=>reduceFourPlayerCommand(state,{...command,matc
  assert(!projectFourPlayerState(s,'p0').legalCommands.some(c=>c.type==='SET_CARD'&&c.payload.armyOrdersSeatId===2),'issuer cannot evade spent set');
  assert(projectFourPlayerState(s,'p1').legalCommands.some(c=>c.type==='SET_CARD'&&c.payload.armyOrdersSeatId==null),'recipient keeps their set');
  const mark=issue(s,0,{type:'MARK_ALLIED_CARD',payload:{cardIid:card.iid,marked:true}});assert(!mark.ok);
- assert(issue(s,1,{type:'MARK_ALLIED_CARD',payload:{cardIid:card.iid,marked:true}}).ok);
+ const marked=issue(s,1,{type:'MARK_ALLIED_CARD',payload:{cardIid:card.iid,marked:true}});
+ assert(marked.ok);
+ for(const kind of ['human','ai']){
+   marked.state.fourPlayer.seats[0].kind=kind;
+   for(const cmd of [{type:'ACTIVATE_EFFECT',payload:{sourceIid:card.iid}},
+     {type:'CONSOLIDATE_CARD',payload:{tributeIids:[card.iid]}},
+     {type:'DISCARD_CARD',payload:{targetIid:card.iid}}]){
+     assert.equal(issue(marked.state,0,cmd).rejection.code,'AI_PROTECTED_CARD');
+   }
+ }
+ assert(issue(marked.state,1,{type:'MARK_ALLIED_CARD',payload:{cardIid:card.iid,marked:false}}).ok);
 }
 {
  let s=fixture();s.moralePressure.morale[0]=100;

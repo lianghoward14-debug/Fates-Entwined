@@ -122,6 +122,8 @@ function warmFateSyntheticSfx(types) {
 window.fateWarmSyntheticSfx = warmFateSyntheticSfx;
 
 const FATE_SAMPLE_SFX = {
+  // Diarrhea by Breviceps (CC0), https://freesound.org/s/445997/
+  poopSmash: {src:'soundeffects/codex-redesign/breviceps-445997.wav', gain:1},
   blackRoseExplosion: {src:'soundeffects/codex-redesign/black_rose_explosion.wav?v=20261009-concussive', gain:0.9},
   blackRoseArm: {src:'soundeffects/codex-redesign/black_rose_arm.wav', gain:0.65},
   menuOpen: {src:'soundeffects/codex-redesign/menu_open_silk_gate.wav', gain:0.92},
@@ -628,6 +630,21 @@ function playCounterAppearSfx(){
   }catch(e){return false;}
 }
 window.playCounterAppearSfx=playCounterAppearSfx;
+function playFuaTulipSfx(){
+  if(_masterVol<=0 || _sfxVol<=0 || document.hidden)return false;
+  const ctx=getAudioCtx(),now=ctx.currentTime,bus=getSfxBus(ctx).input;
+  for(const [hz,delay,level] of [[659.25,0,.12],[988,.075,.085],[1318.5,.095,.032]]){
+    const note=ctx.createOscillator(),gain=ctx.createGain(),at=now+delay;
+    note.frequency.setValueAtTime(hz*.93,at);
+    note.frequency.exponentialRampToValueAtTime(hz,at+.045);
+    gain.gain.setValueAtTime(.0001,at);
+    gain.gain.exponentialRampToValueAtTime(level*_masterVol*_sfxVol,at+.012);
+    gain.gain.exponentialRampToValueAtTime(.0001,at+.38);
+    note.connect(gain).connect(bus);
+    note.start(at);note.stop(at+.39);
+  }
+  return true;
+}
 function playElementalConvergenceSfx(){
   if(_masterVol<=0 || _sfxVol<=0)return false;
   try{
@@ -671,6 +688,7 @@ function playCardEffectFlashSfx(kind, options) {
     _cardEffectFlashSfxKeys.forEach(function(stamp, storedKey){ if(nowMs - stamp > 15000) _cardEffectFlashSfxKeys.delete(storedKey); });
   }
   if(cleanKind === 'jose_clock') return !!window.FateApprovedActivationSfx?.play('jose-clock');
+  if(cleanKind === 'fua_tulip') return playFuaTulipSfx();
   if(cleanKind === 'elemental_mastery') return playElementalConvergenceSfx();
   if(cleanKind === 'military_blockade') return !!window.FateApprovedActivationSfx?.play('military-blockade');
   if(cleanKind === 'military_blockade_release') return !!window.FateApprovedActivationSfx?.play('military-blockade-release');
@@ -809,6 +827,47 @@ function playBlazingInfernoSfx() {
 }
 window.playBlazingInfernoSfx = playBlazingInfernoSfx;
 
+function centerSmashSamples(rate,impact){
+  const out=new Float32Array(Math.round(rate*(impact ? .88 : .25)));
+  let seed=140,low=0,phase=0;
+  const random=()=>((seed=seed*16807%2147483647)/2147483647);
+  for(let i=0;i<out.length;i++){
+    const t=i/rate;
+    low+=(random()*2-1-low)*(1-Math.exp(-(impact?12300:2200+24000*t)/rate));
+    if(!impact){
+      phase+=2*Math.PI*(210+2800*t)/rate;
+      out[i]=(.53*low+.055*Math.sin(phase))*Math.sin(Math.PI*(t*4)**2);
+    }else{
+      phase+=2*Math.PI*(49+165*Math.exp(-t*28))/rate;
+      out[i]=.62*Math.sin(phase)*Math.exp(-t*15)+low*(.92*Math.exp(-t*32)+.29*Math.exp(-t*6));
+    }
+  }
+  if(impact){
+    // Short, staggered pitch slides for the wet slap and falling droplets.
+    for(let j=0;j<38;j++){
+      const start=Math.floor(rate*(.005+.57*random()**3));
+      const pitch=180+random()*980,life=.04+.09*random(),amp=.21*Math.exp(-start/rate*3);
+      let p=0;
+      for(let k=0;k<life*rate;k++){
+        const u=k/(life*rate);
+        p+=2*Math.PI*pitch*(j%3===0?.45+u:1.25-u)/rate;
+        out[start+k]+=amp*Math.sin(Math.PI*Math.sqrt(u))*(1-u)**2*(Math.sin(p)+.5*(random()-.5));
+      }
+    }
+    for(let i=0;i<out.length;i++)out[i]=.82*Math.tanh(out[i]);
+  }
+  return out;
+}
+function playCenterSmashSound(ctx,bus,impact){
+  const samples=centerSmashSamples(ctx.sampleRate,impact);
+  const buffer=ctx.createBuffer(1,samples.length,ctx.sampleRate);
+  buffer.getChannelData(0).set(samples);
+  const source=ctx.createBufferSource();
+  source.buffer=buffer;
+  source.connect(bus);
+  source.start();
+}
+
 function playSfx(type) {
   if(_masterVol<=0) return;
   if(type === 'effectNegated' || type === 'negateImpact'){
@@ -846,6 +905,11 @@ function playSfx(type) {
     vol.gain.value = _masterVol * effectiveVol * (isMenuSound ? 2.5 : (isNewGameplayCue ? 2.2 : 1.2));
     vol.connect(getSfxBus(ctx).input);
     const now = ctx.currentTime;
+
+    if(type==='poopThrow'){
+      warmFateSampleSfx(['poopSmash']);
+      return playCenterSmashSound(ctx,vol,false);
+    }
 
     // Helper: noise burst generator
     function noiseBurst(dur, decay, gainVal, filterType, filterFreq, filterQ) {
@@ -3086,6 +3150,9 @@ window.stopMenuMusicForWarfrontStart=()=>{
   ++_musicRunId;
   if(_bgMusic){try{_bgMusic.pause();_bgMusic.currentTime=0;}catch(e){} _bgMusic=null;}
 };
+function expeditionCoin(screen){
+  return screen==='s-coin' && ((typeof G!=='undefined' && G?._expedition)||window.expeditionMatchActive);
+}
 function playBgMusic() {
   if(!_musicEnabled) return;
   if(menuMusicBlocked()) return;
@@ -3093,7 +3160,7 @@ function playBgMusic() {
   if(_gameMusic){ _gameMusic.pause(); _gameMusic.currentTime=0; _gameMusic=null; }
   try {
     const runId = ++_musicRunId;
-    const src = _currentScreen==='s-expedition' ? 'Voice%20Folder/expedition.mp3' : SET_VOICELINE_PATH('bgsong1');
+    const src = (_currentScreen==='s-expedition'||expeditionCoin(_currentScreen)) ? 'Voice%20Folder/expedition.mp3' : SET_VOICELINE_PATH('bgsong1');
     if(isBadMusicSource(src)) return;
     const audio = new Audio(src);
     audio.loop = true;
@@ -3388,6 +3455,7 @@ window.fateResumeMusicAfterHidden = resumeMusicAfterTabHidden;
 function onScreenChange(screenId) {
   const prev = _currentScreen;
   _currentScreen = screenId;
+  if(expeditionCoin(screenId)){if(prev!=='s-expedition')stopAllMusic();playBgMusic();return;}
   if(prev!==screenId && (prev==='s-expedition'||screenId==='s-expedition')){stopAllMusic();if(_musicEnabled && screenId==='s-expedition')playBgMusic();}
   const menuScreens = ['s-title','s-deck','s-coin','s-challenger','s-starter-pick','s-win','s-social','s-matchmaking'];
   const wasMenu = menuScreens.includes(prev);
@@ -3785,7 +3853,7 @@ function stopProfilePickerObserver() {
 
 function profilePickerThumbSrc(pfpId) {
   const id = Math.max(1, parseInt(pfpId, 10) || 1);
-  if(id >= 126 && id <= 153) return PFP_PATH(id, 'square');
+  if(id >= 126 && id <= 166) return PFP_PATH(id, 'square');
   // Lydia's full portrait was replaced after the thumbnail sheet was built.
   // Use the versioned source so the picker and cropper always show the same art.
   if(id === 56 || id === 121) return PFP_PATH(id, 'square');

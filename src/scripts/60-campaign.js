@@ -7,7 +7,7 @@
     if(!window.fateAuthorityV3Beta?.campaignRequest)throw Error('The campaign connection is still loading.');
     return window.fateAuthorityV3Beta.campaignRequest(path,options);
   };
-  const local=()=>import(new URL('src/scripts/campaign/local.mjs',document.baseURI).href);
+  const local=()=>import(new URL('src/scripts/campaign/local.mjs?v=flow3',document.baseURI).href);
   const api=async(path='',options={})=>{
     const saves=await local(),id=path.split('/')[0];
     if(!path&&!options.method){
@@ -38,6 +38,11 @@
       if(generation!==epoch||!run||inBattle||!document.querySelector('#modal.on .campaign-ui'))return;
       if(busy){poll();return;}
       try{const next=await api(run.id);if(generation!==epoch||!run||run.id!==next.id)return; if(busy||next.revision<run.revision){poll();return;}
+        // A short match may settle before an ally's first lobby refresh.
+        if(next.lastResult?.matchId && next.lastResult.matchId!==run.lastResult?.matchId && next.phase!=='battle'){
+          playedStage={id:next.lastResult.matchId,scene:sceneFor(run.stages[run.stage])};
+          run=next;afterMatch();return;
+        }
         if(next.phase==='battle'&&run.phase==='map'&&!next.isHost&&next.credential){run=next;await enterBattle();return;}
         if(next.revision!==run.revision||JSON.stringify(next.party)!==JSON.stringify(run.party)){run=next;render();}
       }catch(error){if(/campaign not found/i.test(error.message)){stop();window.openCampaign();}toast(error.message);}
@@ -86,7 +91,7 @@
     return '<div class="dispatch-rank" style="color:'+rank.color+';background:'+rank.bg+'">'+renderRankIconMark(rank,'lg')+'<b>'+esc(rank.name)+'</b></div>';
   }
   function partyRail(){
-    return '<aside class="dispatch-party">'+run.party.filter(Boolean).map(p=>'<article><img src="'+esc(p.photoURL||'blank.png')+'" alt=""><small>Expedition party</small><h3>'+esc(p.name)+'</h3>'+partyRank(p.rankElo)+(p.ready?'<span>Ready</span>':p.online?'':'<span>Offline</span>')+'</article>').join('')+'</aside>';
+    return '<aside class="dispatch-party">'+run.party.filter(Boolean).map(p=>'<article><div class="dispatch-face"><img src="'+esc(p.photoURL||'blank.png')+'" alt="">'+(p.online===false?'<b class="offline" aria-label="Offline">×</b>':p.ready?'<b aria-label="Ready">✓</b>':'')+'</div><small>Expedition party</small><h3>'+esc(p.name)+'</h3>'+partyRank(p.rankElo)+'</article>').join('')+'</aside>';
   }
   function buffList(){
     const party=run.party.filter(Boolean);
@@ -120,7 +125,7 @@
       <div class="dispatch-shell landscape-dispatch">${partyRail()}<main>
       <div class="dispatch-board"><aside class="dispatch-opponent" ><img class="brief-scene" src="ingamebackgrouds/${esc(landscape)}.png" alt="">
       <img src="${esc(portrait)}" alt=""><div><small>OPPOSING COMMANDER</small><h3>${esc(name)}</h3>
-      <span>${esc(st.bossDescription)}</span><p>${st.morale} Morale</p></div></aside>
+      <span>${esc(st.bossDescription)}</span><p>${st.morale} Morale</p>${st.fatePercent>100||index===7?'<div class="milestone-notice">AI zone Fate ×'+((st.fatePercent||125)/100).toFixed(2)+(index===7?'　·　★ Win one random Star card':'')+'</div>':''}</div></aside>
       <section><article class="dispatch-paper"><strong>${esc(landscapeInfo?.name||st.name)}</strong>${esc(landscapeInfo?.description||'')}</article>${ownBuffs()}</section></div>
       </main></div>`;
     const controls=[button('Back to map',()=>{selectedStage=null;render();})];
@@ -147,7 +152,7 @@
   }
 
   const mark='<svg width="28" height="28" viewBox="0 0 40 40" fill="#30292b" stroke="#daba79" stroke-width="2"><path d="M12 2H28L38 12V28L28 38H12L12 38 2 28V12Z"/><path d="M10 29V14L20 23 30 14V29M20 8V16"/></svg>';
-  const perks={morale:'+30 party Morale',fate:'+10 Fate in each zone',hand:'+3 opening cards',heart:'+1 party Endurance',scout:'Reveal the next opponent’s deck',ward:'+10 party Morale each stage',pack:'Three random cards',card:'Add to your collection'};
+  const perks={morale:'+30 party Morale',fate:'+10 Fate in each zone',hand:'+3 opening cards',heart:'+1 party Endurance',scout:'Reveal the next opponent’s deck',ward:'+10 party Morale each stage',pack:'Three draws · three copies each',card:'Add to your collection'};
   function journalTeam(){
     const party=run.party.filter(Boolean).map(p=>'<article><img src="'+esc(p.photoURL||'blank.png')+'" alt=""><div><strong>'+esc(p.name)+'</strong><small>'+esc(getRank(p.rankElo).name)+'</small></div></article>').join('');
     const buffs=buffList().map(([who,effect])=>'<div title="'+esc(who)+'">'+esc(effect)+'</div>').join('');
@@ -156,8 +161,9 @@
   function roster(){
     return '<div class="jr-roster">'+run.party.filter(Boolean).map(p=>'<article><img src="'+esc(p.photoURL||'blank.png')+'" alt=""><div><strong>'+esc(p.name)+'</strong>'+renderRankBadge(p.rankElo,'md')+'</div><i title="'+(p.online?'Online':'Offline')+'" class="'+(p.online?'online':'')+'"></i></article>').join('')+'<small>Expedition party</small></div>';
   }
+  const shopPath='M3 9l2-6h14l2 6Q19 15 15 10Q12 15 9 10Q5 15 3 9Z M5 12v9h14v-9 M10 21v-6h4v6';
   function mast(title){
-    return '<header class="jr-mast"><div><small>ALPINE · Jeremiah’s Expedition / '+((run.offset||0)+run.stage+1)+'</small><h2>'+esc(title)+'</h2></div><div><span aria-label="'+(run.endurance??5)+' Endurance">'+Array.from({length:5},(_,i)=>i<(run.endurance??5)?'♥':'♡').join(' ')+'</span>'+mark+(run.inventory.marks??run.inventory.embers)+' Marks</div></header>';
+    return '<header class="jr-mast"><div><small>ALPINE · Jeremiah’s Expedition / '+((run.offset||0)+run.stage+1)+'</small><h2>'+(title==='Supply Bureau'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="'+shopPath+'"/></svg>':'')+esc(title)+'</h2></div><div><span aria-label="'+(run.endurance??5)+' Endurance">'+Array.from({length:5},(_,i)=>i<(run.endurance??5)?'♥':'♡').join(' ')+'</span>'+mark+(run.inventory.marks??run.inventory.embers)+' Marks</div></header>';
   }
   function journalHeader(i){
     const lives=run.endurance??5;
@@ -212,18 +218,29 @@
       const preview=o.pool?.slice(0,3)||[];
       return (preview.length?'<div class="jr-pack">'+preview.map(id=>'<img src="'+esc(art(id))+'" alt="">').join('')+'</div>':'')+'<div class="jr-offer"><div>'+window.ExpeditionAssets.icon(o.kind)+'<strong>'+esc(o.cardId?card(o.cardId).name:o.name)+'</strong><p>'+esc(o.description||perks[o.kind])+'</p></div><button data-offer="'+esc(o.id)+'" '+(inv.ready||bought||o.reserved||limit||(inv.marks??inv.embers)<price?'disabled':'')+'>'+(bought?'Purchased':o.reserved?'Reserved':limit?'Owned':mark+price)+'</button></div>';
     }
-    return '<div class="jr-screen">'+mast('Expedition Store')+roster()+'<div class="jr-groups">'+sections.map(([name,kinds])=>{
+    return '<div class="jr-screen supply-office">'+mast('Supply Bureau')+roster()+'<div class="jr-groups">'+sections.map(([name,kinds])=>{
       const group=offers.filter(o=>kinds.includes(o.kind));
       return group.length?'<article><h3>'+name+'</h3>'+group.map(offer).join('')+'</article>':'';
-    }).join('')+'</div>'+(run.phase==='shop'?'<p>Stage cleared · +'+run.lastResult.points+' points · +'+run.lastResult.embers+' Marks</p>'+(inv.stageCards?.length?'<p>Stage rewards · '+inv.stageCards.map(id=>esc(card(id).name)+' ×3').join(' · ')+'</p>':''):'')+(inv.packCards?.length?'<p>Pack received · '+inv.packCards.map(id=>esc(card(id).name)).join(' · ')+'</p>':'')+(run.scoutDeck?'<details><summary>Next opponent’s deck</summary>'+[...new Set(run.scoutDeck)].map(id=>esc(card(id).name)+' ×'+run.scoutDeck.filter(c=>c===id).length).join(' · ')+'</details>':'')+'</div>';
+    }).join('')+'</div>'+(run.phase==='shop'?'<p>Stage cleared · +'+run.lastResult.points+' points · +'+run.lastResult.embers+' Marks</p>'+(inv.stageCards?.length?'<p>Stage rewards · '+inv.stageCards.map(id=>esc(card(id).name)+(run.lastResult.starReward?' ★ ×1':' ×3')).join(' · ')+'</p>':''):'')+(inv.packCards?.length?'<p>Pack received · '+inv.packCards.map(id=>esc(card(id).name)+' ×'+(inv.packCopies||1)).join(' · ')+'</p>':'')+(run.scoutDeck?'<details><summary>Next opponent’s deck</summary>'+[...new Set(run.scoutDeck)].map(id=>esc(card(id).name)+' ×'+run.scoutDeck.filter(c=>c===id).length).join(' · ')+'</details>':'')+'</div>';
+  }
+  function buyOffer(id){
+    cue('buy');
+    perform(async()=>{
+      const offer=run.offers.find(o=>o.id===id);
+      await action('buy',{offerId:id});
+      if(run.phase==='map')showSupply();
+      if(offer?.kind==='pack' && run.inventory.packCards?.length){
+        const category=run.assetInfo.groups.find(g=>g.name+' pack'===offer.name);
+        window.ExpeditionShow.pack(sceneFor(run.stages[run.stage]),offer.name,
+          window.ExpeditionAssets.icon(category?.id||'pack',window.fateCategoryPaths),
+          run.inventory.packCards.map(art),0,run.inventory.packCopies||1);
+      }
+    });
   }
   function showSupply(){
     stop();
     modal('Supply Bureau',run.offers?.length?bureau():'<p>Supplies are unavailable on this server.</p>',[button('Back to map',render)]);
-    document.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{cue('buy');perform(async()=>{
-      await action('buy',{offerId:b.dataset.offer});
-      if(run.phase==='map')showSupply();
-    });});
+    document.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>buyOffer(b.dataset.offer));
   }
   async function showScores(){
     const {leaderboard}=await api();
@@ -235,17 +252,28 @@
     const entries=players?.map((p,i)=>'<article><em>'+String(i+1).padStart(2,'0')+'</em><img class="record-portrait" src="'+esc(p.photoURL||'blank.png')+'" alt=""><div><strong>'+esc(p.name)+'</strong><small>'+Number(p.campaigns||1)+' expedition'+(p.campaigns===1?'':'s')+'</small></div><b>'+Number(p.score).toLocaleString()+'<small>Points</small></b></article>').join('');
     return '<div class="field-scores scores-'+design+'"><header><small>ALPINE　 /　 JEREMIAH’S EXPEDITION</small><h2>Expedition standings</h2><span>All time　 ·　 Top five</span></header><section>'+(entries||'<p>'+(players?'No scores recorded yet.':'Leaderboard unavailable.')+'</p>')+'</section></div>';
   }
-  function render(){
+  async function saveAndClose(){
+    stop();
+    try{
+      if(!run.local && run.phase!=='battle'){
+        await remote(run.id+'/action',{method:'POST',body:{type:'leave'}});
+      }
+    }catch(error){poll();throw error;}
+    selectedStage=null;
+    closeModal();
+  }
+  function render(reportBackdrop=false){
+    window.ExpeditionRecords.save(run);
     if(!run)return;
     if(!['map','battle'].includes(run.phase))selectedStage=null;
     if(selectedStage!==null && ['map','battle'].includes(run.phase)){stageBriefing(selectedStage);return;}
     const ready=run.inventory.ready,allReady=run.party.filter(Boolean).every(p=>p.ready),stage=run.stages[run.stage];
-    let body="",controls=[button('Save & Close',()=>{stop();closeModal();})];
+    let body="",controls=[button('Save & Close',saveAndClose)];
     if(run.phase==='lobby'){
-      body=`<div class="host-office"><header><svg viewBox="0 0 100 80" fill="none" stroke="#d9b673" stroke-width="2"><path d="M3 68L32 24 43 40M26 68L60 6 97 68Z M49 26L60 33 71 26 M3 77H97"/></svg><div><small>ALPINE　 /　 Jeremiah’s Expedition　 ·　 ${run.party[1]?"Multiplayer":"Singleplayer"} Lobby</small><h2>${esc(run.name)}</h2></div><small class="office-count">Expedition party　 ${run.party.filter(Boolean).length} / 3</small></header><aside><div><small>Stage 01</small><h2>Caribbea</h2>Pacifica · Peaceful Seas</div><p><small>From Jeremiah</small>${run.soloOnly?'Singleplayer only. You can host up to 5 multiplayer campaigns.':'Allies can find you in Join Campaign. Once you confirm, the roster is locked.'}</p></aside>${seats()}</div>`;
+      body=`<div class="host-office"><header><svg viewBox="0 0 100 80" fill="none" stroke="#d9b673" stroke-width="2"><path d="M3 68L32 24 43 40M26 68L60 6 97 68Z M49 26L60 33 71 26 M3 77H97"/></svg><div><small>ALPINE　 /　 Jeremiah’s Expedition　 ·　 ${run.party[1]?"Multiplayer":"Singleplayer"} Lobby</small><h2>${esc(run.name)}</h2></div><small class="office-count">Expedition party　 ${run.party.filter(Boolean).length} / 3</small></header><aside><div><small>Stage ${String((run.offset||0)+run.stage+1).padStart(2,"0")}</small><h2>${esc(stage.destination?.name||window.ExpeditionAtlas.stops[run.stage][0])}</h2>${esc(stage.name)}</div><p><small>From Jeremiah</small>${run.resumePhase?'Only your original party can rejoin. Ready up to resume from your saved checkpoint.':run.soloOnly?'Singleplayer only. You can host up to 5 multiplayer campaigns.':'Allies can find you in Join Campaign. Once you confirm, the roster is locked.'}</p></aside>${seats()}</div>`;
       controls.push(button(ready?'Not Ready':'Ready',()=>action('ready')));
       if(run.isHost)controls.push(button('Confirm Campaign',()=>action('confirm'),!allReady));
-    }else if(run.phase==='shop'){
+    }else if(run.phase==='shop'&&reportBackdrop!==true){
       body=bureau();
       controls.push(button('Expedition Assets',()=>showAssets()),button('Campaign Deck',showDeck),button(ready?'Keep Shopping':'Finished Shopping',()=>action('ready')));
       if(run.isHost)controls.push(button('Continue Expedition',()=>action('continue'),!allReady));
@@ -258,24 +286,25 @@
     if(run.phase==='lobby'){
       const actions=document.querySelector('#modal-acts'),members=run.party.filter(Boolean);
       actions.firstElementChild.textContent='← Save & Close';
-      if(run.isHost)actions.lastElementChild.textContent='Confirm Campaign ↗';
+      if(run.isHost)actions.lastElementChild.textContent=run.resumePhase?'Resume Campaign ↗':'Confirm Campaign ↗';
+      document.querySelector('.host-office aside>div').style.backgroundImage='linear-gradient(transparent,#231a22dc),url(ingamebackgrouds/'+stage.landscapeId+'.png)';
       actions.firstElementChild.insertAdjacentHTML('afterend','<small>'+members.filter(p=>p.ready).length+' of '+members.length+' ready</small>');
     }
-    if(['map','battle','complete','failed'].includes(run.phase))document.querySelector('#modal .modal')?.classList.add('campaign-map-full');
+    if(reportBackdrop===true||['map','battle','complete','failed'].includes(run.phase))document.querySelector('#modal .modal')?.classList.add('campaign-map-full');
     if(['complete','failed'].includes(run.phase))document.querySelectorAll('.atlas-stop').forEach(el=>{el.removeAttribute('data-stage');el.removeAttribute('tabindex');el.removeAttribute('role');});
     if(document.querySelector('.route-journal')){
       const icons=[
         'M4 3h13l4 4v14H3V3Z M8 3v6h8V3 M7 21v-8h10v8',
         'M3 15V3h10 M6 18V6h10 M9 9h12v13H9Z M15 12l3 3-3 3-3-3Z',
         'M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z',
-        'M3 9l2-6h14l2 6Q19 15 15 10Q12 15 9 10Q5 15 3 9Z M5 12v9h14v-9 M10 21v-6h4v6',
+        shopPath,
         'M3 7h18v14H3z M8 7V3h8v4 M3 12h18 M10 12v3h4v-3',
         'M7 3h10v6a5 5 0 0 1-10 0Z M7 5H3q0 7 5 7 M17 5h4q0 7-5 7 M12 14v6 M7 21h10'
       ];
       document.querySelectorAll('#modal-acts button').forEach((b,i)=>b.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'));
       bindStages();
     }
-    document.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{cue('buy');perform(()=>action('buy',{offerId:b.dataset.offer}));});
+    document.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>buyOffer(b.dataset.offer));
     poll();
   }
   function bindStages(){
@@ -392,17 +421,43 @@
     swap.onclick=()=>{cue();perform(async()=>{await action('saveDeck',{deck:deck.slice()});showDeck();});};
     draw();
   }
+  const sceneFor=st=>'ingamebackgrouds/'+(st?.landscapeId||'igb1')+'.png';
+  let playedStage;
+  function afterMatch(){
+    window.ExpeditionRecords.save(run);
+    selectedStage=null;
+    window.expeditionMatchActive=false;
+    const result=run.lastResult, played=playedStage;
+    playedStage=null;
+    if(!played || result?.matchId!==played.id)return render();
+    const finished=run,failed=finished.phase==='failed'||finished.endurance===0;
+    render(true);
+    stop();
+    window.ExpeditionShow.report(played.scene,result,finished.inventory,art,mark,finished.score,finished.endurance,failed,()=>{
+      if(failed)window.expeditionFinal(finished,saveAndClose);
+      else render();
+    });
+  }
   async function enterBattle(){
     run=await api(run.id);
+    if(run.phase!=='battle'||(!run.local&&!run.credential)){render();return;}
+    stop();
+    const stage=run.stages[run.stage],boss=commanderFor(stage,run.stage);
+    window.expeditionMatchActive=true;
+    playedStage={id:run.matchId,scene:sceneFor(stage)};
+    const intro=()=>window.ExpeditionShow.matchup(playedStage.scene,(run.offset||0)+run.stage+1,
+      stage.destination?.name||window.ExpeditionAtlas.stops[run.stage][0],run.party.filter(Boolean),
+      {name:boss.name,photoURL:boss.portrait},LANDSCAPES[stage.landscapeId],stage.fatePercent);
     if(run.local){
+      await intro();
       const saves=await local();stop();inBattle=true;closeModal();
-      saves.play(run,()=>{inBattle=false;window.openCampaign();run=saves.request(run.id);selectedStage=null;render();saves.publish(remote);});
+      saves.play(run,()=>{inBattle=false;window.openCampaign();run=saves.request(run.id);afterMatch();saves.publish(remote);});
       return;
     }
-    if(!run.credential){render();return;}
+
     stop();inBattle=true;
-    try{await window.fateAuthorityV3Beta.connect(run.credential);closeModal();await window.fateAuthorityV3Beta.mountGameScreen();}
-    catch(error){inBattle=false;render();throw error;}
+    try{await Promise.all([intro(),window.fateAuthorityV3Beta.connect(run.credential)]);closeModal();await window.fateAuthorityV3Beta.mountGameScreen();}
+    catch(error){window.expeditionMatchActive=false;inBattle=false;render();throw error;}
   }
   window.openCampaign=()=>{
     stop();preview=null;selectedStage=null;closeModal();
@@ -418,15 +473,43 @@
         }
       },
       join:async id=>{if(!/^[A-F0-9]{10}$/.test(id))throw Error('Enter the ten-character party code.');return api(id+'/join',{method:'POST',body:profile()});},
-      load:id=>api(id),
+      load:async id=>{
+        const saves=await local();
+        return saves.has(id)?saves.request(id):remote(id+'/action',{method:'POST',body:{type:'openSave'}});
+      },
       remove:id=>api(id+'/action',{method:'POST',body:{type:'delete'}}),
       resume:next=>{run=next;render();},
       exit:()=>{stop();window.ExpeditionDesk.hide();showScreen('s-title');}
     });
   };
+  async function resumeResult(id,played){
+    if(!played||played!==playedStage||run?.id!==id)return;
+    window.openCampaign();
+    const generation=epoch;
+    for(let attempt=0;generation===epoch&&played===playedStage&&run?.id===id;attempt++){
+      try{
+        const next=await api(id);
+        if(generation!==epoch||played!==playedStage||run?.id!==id)return;
+        if(next.lastResult?.matchId===played.id){
+          run=next;afterMatch();return;
+        }
+        if(next.phase!=='battle'||next.matchId!==played.id){
+          run=next;playedStage=null;render();return;
+        }
+      }catch(error){
+        if(generation!==epoch)return;
+        if(/campaign not found/i.test(error.message)){toast(error.message);return;}
+        if(attempt===2)toast('Waiting for campaign results…');
+      }
+      await new Promise(resolve=>setTimeout(resolve,Math.min(4000,400*(attempt+1))));
+    }
+  }
   window.addEventListener('fate-screen-changed',event=>{
-    if(inBattle&&run&&!run.local&&event.detail?.from==='s-game'&&event.detail?.to!=='s-game'){
-      inBattle=false;window.fateAuthorityV3Beta.disconnect({forget:true});setTimeout(()=>{window.openCampaign();perform(async()=>{run=await api(run.id);render();});},0);
+    if(inBattle&&run&&!run.local&&['s-game','s-win'].includes(event.detail?.from)&&!['s-game','s-win'].includes(event.detail?.to)){
+      const id=run.id,played=playedStage;
+      inBattle=false;window.expeditionMatchActive=false;
+      setTimeout(()=>resumeResult(id,played),0);
+      window.fateAuthorityV3Beta.disconnect({forget:true});
     }
   });
 })();

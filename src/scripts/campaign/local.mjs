@@ -16,6 +16,7 @@ export function list(){
 class LocalCampaigns extends Campaigns{
  constructor(result){
   super({db:{exec(){}},cardPool:CARDS.filter(c=>!c.retired&&!c.temporarilyDisabled).map(c=>String(c.id)),
+    starPool:CARDS.filter(c=>c.rarity==='star'&&!c.retired&&!c.temporarilyDisabled).map(c=>String(c.id)),
     characterPool:CARDS.filter(c=>c.cinematicPortrait||c.pfpId).map(c=>({name:c.name,photoURL:c.cinematicPortrait||'pfp/pfp'+c.pfpId+'.png'})),
     startBattle:r=>({matchId:r.id+'-'+r.attempt,players:[]}),readBattle:()=>result});
  }
@@ -72,11 +73,11 @@ export async function publish(remote){
  }
 }
 export function play(view,done){
- const stage=read(view.id).stages[view.stage],assets=view.inventory.assets||{},buffs=view.inventory.nextBuffs||[];
+ const stage=view.stages[view.stage],assets=view.inventory.assets||{},buffs=view.inventory.nextBuffs||[];
  const old={p1Deck:G.p1Deck,p2Deck:G.p2Deck,_selectedAI:G._selectedAI,_freePlayGameSettings:G._freePlayGameSettings,_onlineGameSong:G._onlineGameSong,_devRewardsDisabled:G._devRewardsDisabled};
  G._selectedAI=null;
  G.p1Deck=view.inventory.deck.slice();
- G._expedition={matchId:view.matchId,stage,plan:expeditionPlan(stage.bossDeckId),prior:createExpeditionPrior,assets,boss:campaignBossDeck(stage.bossDeckId),buffs,
+ G._expedition={milestone:view.stage===7,matchId:view.matchId,stage,plan:expeditionPlan(stage.bossDeckId),prior:createExpeditionPrior,assets,boss:campaignBossDeck(stage.bossDeckId),buffs,
    morale:[200+5*(assets.spirit||0)+(buffs.includes('morale')?30:0)+10*view.inventory.wards,stage.morale],
    finish(winner,forfeit=false){
      const r=read(view.id);
@@ -86,7 +87,7 @@ export function play(view,done){
  const abandon=()=>G._expedition?.finish(1,true);
  window.addEventListener('pagehide',abandon);
  const leave=({detail})=>{
-  if(detail.from!=='s-game'||detail.to==='s-game')return;
+  if(!['s-game','s-win'].includes(detail.from)||['s-game','s-win'].includes(detail.to))return;
   window.removeEventListener('fate-screen-changed',leave);
   window.removeEventListener('pagehide',abandon);
   abandon();

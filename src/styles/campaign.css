@@ -461,3 +461,43 @@
 #modal .modal:has(.host-office) #modal-acts button:nth-child(4){background:#d9be88;color:#2b1b1e}
 #modal .modal:has(.host-office) #modal-acts button:enabled:hover{filter:brightness(1.25)}
 #modal.on .modal:has(.host-office){animation:none!important;opacity:1!important}
+
+/* Expedition roster and supply folders */
+.host-office .office-grade{width:fit-content;padding:5px 12px;border:1px solid #b597685e;background:#201a2280;border-radius:5px}
+.campaign-dispatch .dispatch-party .dispatch-face{position:relative;width:13.5cqw;margin:0 auto 1cqw;aspect-ratio:1}
+.campaign-dispatch .dispatch-party:has(article+article) .dispatch-face{width:8cqw;margin-bottom:.5cqw}
+.campaign-dispatch .dispatch-party:has(article:nth-of-type(3)) .dispatch-face{width:6cqw;grid-row:1/5}
+.dispatch-face img{width:100%;height:100%;box-sizing:border-box;border-radius:50%;object-fit:cover;padding:4px;border:2px solid #c7a462;filter:saturate(.86)}
+.dispatch-face b{position:absolute;right:0;bottom:0;display:grid;place-items:center;border:2px solid #e0d3a8;background:#27664b;color:#c7ffcf;font:bold 1.65cqw/1 Arial;width:2.55cqw;aspect-ratio:1;border-radius:50%}
+.dispatch-face b.offline{background:#49494d;color:#ddd;border-color:#aca9a5}
+.dispatch-face:has(.offline) img{filter:grayscale(1);opacity:.6}
+#modal .campaign-modal:has(.supply-office){background:linear-gradient(150deg,#523639,#30252c 53%,#1d2027);border-color:#b29865}
+#modal .campaign-modal:has(.supply-office) #modal-acts button{font:16px Cinzel;padding:12px 20px;background:#271e25;border:1px solid #b39460;color:#ebce99}
+#modal .campaign-modal:has(.supply-office) #modal-acts button:hover:not(:disabled){background:#d5b578;color:#32222a}
+.supply-office .jr-mast>div:last-child{font:23px Cinzel}
+.supply-office .jr-mast span{font:30px Georgia;color:#ef9780}
+.supply-office .jr-roster{background:transparent;border-bottom:1px solid #ac8c60;justify-content:flex-start;gap:9px}
+.supply-office .jr-roster article{background:#50363b;border:1px solid #a88960;border-bottom:none;border-radius:9px 9px 0 0;padding:9px 18px}
+.supply-office .jr-groups article:nth-child(n){background:#2d2129ba;border:1px solid #997953;padding:16px 20px}
+.supply-office .jr-groups h3{background:#e2cfa5;color:#50332d;font:600 17px 'Courier New',monospace;text-transform:uppercase;letter-spacing:1px;padding:11px;margin:0 0 15px}
+.supply-office .jr-offer{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:12px}
+.supply-office .jr-offer>div{display:grid;grid-template-columns:26px 1fr;gap:5px 9px}
+.supply-office .jr-offer p{grid-column:2;margin:0;font:16px/1.35 Georgia;color:#dcc9aa}
+.supply-office .jr-offer button{background:#493038;border:1px solid #b99a66;white-space:nowrap;word-break:normal;min-width:84px;justify-content:center;font:17px Georgia}
+.supply-office .jr-offer button:hover:not(:disabled){background:#69464b}
+
+.supply-office .jr-mast h2{display:flex;align-items:center;gap:14px}
+.supply-office .jr-mast h2 svg{width:1em;height:1em}
+.supply-office .jr-roster{gap:14px;flex-wrap:wrap;padding:14px 18px}
+.supply-office .jr-roster article{border:1px solid #a88960;border-radius:7px;padding:11px 18px}
+.supply-office .jr-roster>small{margin-left:auto;padding:0 14px;font:clamp(16px,1.25vw,24px) Cinzel;letter-spacing:.07em;color:#dfc392}
+.supply-office .jr-offer{column-gap:clamp(22px,1.7vw,36px);align-items:center}
+.supply-office .jr-offer>div{grid-template-columns:26px minmax(0,1fr);min-width:0;overflow-wrap:anywhere}
+.supply-office .jr-offer button{align-self:center}
+
+.campaign-dispatch .milestone-notice{display:inline-block;border:1px solid #d2af71aa;padding:.65cqw 1cqw;background:#271d27df;color:#ffe1a2;font:1.17cqw Georgia}
+
+.campaign-dispatch .milestone-notice{position:relative;top:.85cqw}
+.supply-office .jr-roster article .rank-badge{display:inline-flex!important;width:fit-content!important;min-width:0!important;gap:6px!important;padding:4px 9px!important;align-items:center!important}
+.supply-office .jr-roster article .rank-badge-label{display:block!important;transform:none!important;width:auto!important;min-width:0!important;max-width:none!important;font:11px/1.15 Cinzel!important;white-space:nowrap!important;flex:none!important}
+.supply-office .jr-roster article .rank-badge-icon{margin:0!important;flex:none!important}

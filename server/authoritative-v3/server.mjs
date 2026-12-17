@@ -128,13 +128,15 @@ function scheduleTakeover(actor){
   const seat=Number(actor.state.phase==='coin'?actor.state.coinFlip?.winner:(actor.state.pendingHandLimit?.playerIndex ?? actor.state.pendingPrompt?.playerIndex ?? actor.state.activePlayer));
   if(actor.state.fourPlayer ? !readyFourPlayerAiSeats(actor.state).length : !actor.state.aiTakeoverSeats?.includes(seat))return;
   takeoverJobs.add(id);
+  const pace=actor.state.fourPlayer && actor.state.phase==='coin'?9000:
+    actor.state.campaign && seat===1 && !actor.state.pendingPrompt && !actor.state.pendingHandLimit ? 1450 : 600;
   setTimeout(async()=>{
     try{
       const result=await (actor.state.fourPlayer?driveFourPlayerAi(actor):driveTakeover(actor));
       if(result?.broadcasts.length)broadcastPrivate(id,result.broadcasts);
     }catch(error){console.error('Warfront AI takeover failed',error);}
     finally{takeoverJobs.delete(id);scheduleAuthorityTimers(actor);}
-  },actor.state.fourPlayer && actor.state.phase==='coin'?9000:600);
+  },pace);
 }
 // Sidecar clock accounting stays outside deterministic engine state/hashes.
 const turnClockUsage = new Map();
@@ -355,7 +357,7 @@ function clearDisconnectForfeit(matchId, playerId){
   disconnectForfeitTimers.delete(key);
 }
 
-function scheduleDisconnectForfeit(matchId, playerId, awaitingJoin=false){
+function scheduleDisconnectForfeit(matchId, playerId, awaitingJoin=false, retry=0){
   const id = String(matchId || '');
   const pid = String(playerId || '');
   if(shuttingDown || !BETA_MODE || !id || !pid) return;
@@ -366,7 +368,7 @@ function scheduleDisconnectForfeit(matchId, playerId, awaitingJoin=false){
   if(actor.state.warfrontAiSeats?.includes(actor.state.players.findIndex(player=>player.id===pid)))return;
   const waitingForMatchStart = actor.state.phase === 'coin' && Number(actor.state.revision || 0) === 0;
   const campaign=!!actor.state.campaign;
-  const allowance = campaign ? (awaitingJoin ? MATCH_JOIN_GRACE_MS : 0) : actor.state.fourPlayer ? Math.max(DISCONNECT_FORFEIT_MS,60000) : waitingForMatchStart ? Math.max(DISCONNECT_FORFEIT_MS, MATCH_JOIN_GRACE_MS) : DISCONNECT_FORFEIT_MS;
+  const allowance = retry ? 1000 * 2 ** (retry-1) : campaign ? (awaitingJoin ? MATCH_JOIN_GRACE_MS : 0) : actor.state.fourPlayer ? Math.max(DISCONNECT_FORFEIT_MS,60000) : waitingForMatchStart ? Math.max(DISCONNECT_FORFEIT_MS, MATCH_JOIN_GRACE_MS) : DISCONNECT_FORFEIT_MS;
   const timer = setTimeout(async ()=>{
     disconnectForfeitTimers.delete(key);
     if((matchSockets.get(id)?.get(pid)?.size || 0) > 0) return;
@@ -381,7 +383,14 @@ function scheduleDisconnectForfeit(matchId, playerId, awaitingJoin=false){
         payload:{}
       });
       if(outcome.broadcasts.length) broadcastPrivate(id, outcome.broadcasts);
-      if(outcome.response?.kind==='rejected'&&!current.state.outcome)scheduleDisconnectForfeit(id,pid);
+      if(outcome.response?.kind==='rejected' && !current.state.outcome){
+        // A racing move may change the revision. A deterministic error must
+        // never turn the immediate campaign forfeit into an unbounded loop.
+        const code=outcome.response.rejection?.code;
+        console.warn('Disconnect forfeit rejected', {code,retry,revision:current.state.revision});
+        if(retry<3)scheduleDisconnectForfeit(id,pid,false,retry+1);
+        return;
+      }
       scheduleAuthorityTimers(current);
     }catch(error){
       console.error(`authoritative v3 disconnect forfeit failed for ${id}/${pid}:`, error.message || error);
@@ -785,13 +794,13 @@ const fourPlayerLobbies=new FourPlayerLobbies({
 const campaignCatalog=createRequire(import.meta.url)('../fate-card-catalog.js').getCardCatalog().cards;
 const campaignEligible=new Set(multiplayerEligibleCardIds());
 const campaignCards=campaignCatalog.filter(card=>campaignEligible.has(String(card.id)) && !card.retired && !card.temporarilyDisabled);
-function campaignDeck(){
-  const deck=randomDeckRules.buildRandomizedDeck(campaignCards,SUPPORT_COMPANY_CATEGORIES,()=>crypto.randomInt(0x1000000)/0x1000000);
+function campaignDeck(options){
+  const deck=randomDeckRules.buildRandomizedDeck(campaignCards,SUPPORT_COMPANY_CATEGORIES,()=>crypto.randomInt(0x1000000)/0x1000000,options);
   if(!deck)throw new Error('A randomized deck is unavailable for the current card catalog.');
   return deck;
 }
 
-const campaigns=new Campaigns({characterPool:campaignCatalog.filter(c=>c.cinematicPortrait||c.pfpId).map(c=>({name:c.name,photoURL:c.cinematicPortrait||('pfp/pfp'+c.pfpId+'.png')})),db:store.db,cardPool:campaignCards.map(c=>String(c.id)),makeDeck:campaignDeck,
+const campaigns=new Campaigns({starPool:campaignCards.filter(c=>c.rarity==='star').map(c=>String(c.id)),characterPool:campaignCatalog.filter(c=>c.cinematicPortrait||c.pfpId).map(c=>({name:c.name,photoURL:c.cinematicPortrait||('pfp/pfp'+c.pfpId+'.png')})),db:store.db,cardPool:campaignCards.map(c=>String(c.id)),makeDeck:()=>campaignDeck({includeStar:false}),
   readBattle:id=>manager.actor(id)?.state,
   startBattle(run){
     const matchId='CAMPAIGN_'+run.id+'_'+run.stage+'_'+run.attempt;
@@ -800,7 +809,7 @@ const campaigns=new Campaigns({characterPool:campaignCatalog.filter(c=>c.cinemat
     const settings=resolvePhase7GameSettings({},matchId);
     const stage=run.stages[run.stage];
     const result=manager.createMatch({matchId,seed:matchId,mode:'headmasters-challenge',players,hostId:run.hostId,requireTurnChoice:true,doubleHeadmasterDeck:false,landscapeId:stage.landscapeId||['igb1','igb3','igb4','igb2','igb5','igb6','igb7','igb8'][run.stage%8],gameSettings:settings,turnTimerSeconds:settings.turnTimerSeconds,
-      campaign:{id:run.id,stage:run.stage,buff:stage.buff,style:stage.style,bossDeckId:stage.bossDeckId,outpost:run.party.reduce((n,p)=>n+3*(p?.assets?.outpost||0),0),extraHands:run.party.map(p=>(p?.assets?.handPlus||0)+(p?.nextBuffs?.includes('hand')?3:0)),zoneBonus:10*run.party.filter(p=>p?.nextBuffs?.includes('fate')).length,partyMorale:200+run.party.filter(Boolean).reduce((n,p)=>n+5*(p.assets?.spirit||0)+p.wards*10+(p.nextBuffs?.includes('morale')?30:0),0)}});
+      campaign:{id:run.id,stage:run.stage,offset:run.offset||0,fatePercent:stage.fatePercent,buff:stage.buff,style:stage.style,bossDeckId:stage.bossDeckId,outpost:run.party.reduce((n,p)=>n+3*(p?.assets?.outpost||0),0),extraHands:run.party.map(p=>(p?.assets?.handPlus||0)+(p?.nextBuffs?.includes('hand')?3:0)),zoneBonus:10*run.party.filter(p=>p?.nextBuffs?.includes('fate')).length,partyMorale:200+run.party.filter(Boolean).reduce((n,p)=>n+5*(p.assets?.spirit||0)+p.wards*10+(p.nextBuffs?.includes('morale')?30:0),0)}});
     for(const member of run.party.filter(Boolean))scheduleDisconnectForfeit(matchId,member.id,true);
     scheduleAuthorityTimers(manager.actor(matchId));return result;
   }

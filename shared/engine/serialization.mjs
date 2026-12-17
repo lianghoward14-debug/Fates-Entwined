@@ -45,15 +45,17 @@ export function cloneSerializable(value){
 // without Node APIs so browser, server, AI, and tests calculate the same value.
 export function canonicalHash(value){
   const input = typeof value === 'string' ? value : stableStringify(value);
-  let hash = 0xcbf29ce484222325n;
-  const prime = 0x100000001b3n;
-  const mask = 0xffffffffffffffffn;
-  for(let i = 0; i < input.length; i += 1){
+  // FNV prime = 2^40 + 435. Keep the two unsigned words separate.
+  // The low product fits exactly in a JS number, including the carry.
+  let high = 0xcbf29ce4, low = 0x84222325;
+  for(let i = 0; i < input.length; i++){
     const code = input.charCodeAt(i);
-    hash ^= BigInt(code & 0xff);
-    hash = (hash * prime) & mask;
-    hash ^= BigInt((code >>> 8) & 0xff);
-    hash = (hash * prime) & mask;
+    for(let shift=0; shift<16; shift+=8){
+      low = (low ^ ((code >>> shift) & 255)) >>> 0;
+      const product = low * 435;
+      high = (Math.imul(high,435) + (low << 8) + Math.floor(product / 4294967296)) >>> 0;
+      low = product >>> 0;
+    }
   }
-  return `fe3_${hash.toString(16).padStart(16, '0')}`;
+  return 'fe3_' + high.toString(16).padStart(8,'0') + low.toString(16).padStart(8,'0');
 }

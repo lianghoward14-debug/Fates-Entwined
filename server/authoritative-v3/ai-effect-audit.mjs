@@ -13,6 +13,9 @@ function fixture(id){
   for(const p of s.players)p.hand.push(...p.deck.splice(0));
   const put=(p,id,z,r,c)=>{const i=s.players[p].hand.findIndex(c=>c.id===id);const card=s.players[p].hand.splice(i,1)[0];s.board[z][r][c]=card;return card;};
   const source=put(0,id,0,2,0);put(0,id==='120'?'121':'28',0,2,1);
+  const resource=cardRule(id,s)?.counterResourceKey;
+  if(resource)source.counters[resource]=2;
+  if(id==='86')s.successfulWhenSetHistory=[{cardId:'32'}];
   if(id==='36')source.counters.deterranceCounters=1;
   if(id==='121')source.counters.infernoCounters=1;put(1,'28',0,1,0);
   s.players[0].deck.push(...s.players[0].hand.splice(0));s.phase='main';s.pendingPrompt=null;s.turn=8;

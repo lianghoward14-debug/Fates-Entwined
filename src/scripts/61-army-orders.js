@@ -18,10 +18,15 @@
   });
   window.appendArmyOrdersButton=(card,fromHand,container)=>{
     const ctx=context();if(!ctx||!fromHand||!card?.iid)return;
+    if(!ctx.seats.slice(0,3).some((s,id)=>id!==ctx.local&&s.kind!=='empty'&&s.controller!=='empty'))return;
     const seat=ctx.seats[ctx.local],hand=seat.hand||G.players?.[0]?.hand||[];
     if(!hand.some(c=>c.iid===card.iid)||card.type==='Counter')return;
     const button=document.createElement('button');button.className='btn sm army-orders-button';button.textContent='Army Orders';
-    button.onclick=()=>window.openArmyOrders(card);container.appendChild(button);
+    button.onclick=()=>window.openArmyOrders(card);const wrap=document.createElement('span'),help=document.createElement('span');
+    wrap.className='fourplayer-mark-help';help.className='fourplayer-mark-tooltip';
+    help.id='army-orders-tooltip';help.setAttribute('role','tooltip');
+    help.textContent='Choose an ally to receive this card when you play it. You spend your own set or consolidation. Your ally controls the card, receives its effects and can mark it.';
+    button.setAttribute('aria-describedby',help.id);wrap.append(button,help);container.appendChild(wrap);
   };
   window.openArmyOrders=card=>{
     const ctx=context();if(!ctx)return;

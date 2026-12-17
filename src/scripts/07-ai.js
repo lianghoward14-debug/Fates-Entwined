@@ -540,8 +540,9 @@ async function aiChooseMoveWithMCTS(moves, settings, ctx) {
   let bestBaseScore = -Infinity;
 
   const expeditionPrior = G._expedition?.prior?.(G,G.aiPlayer,G._expedition.stage.bossDeckId);
+  const mixedPlan=aiMixedDeckActive()?aiMixedPlan():null;
   const scored = await aiRunSearchQueue(moves, function(move){
-    const baseScore = aiEvaluateMove(move) + (expeditionPrior?.(move.card,move,(move.tributes||[]).map(t=>t.card)) || 0);
+    const baseScore = aiEvaluateMove(move,mixedPlan) + (expeditionPrior?.(move.card,move,(move.tributes||[]).map(t=>t.card)) || 0);
     moveScores.push({ move, baseScore, combined: baseScore });
     if(baseScore > bestBaseScore) bestBaseScore = baseScore;
   }, ctx, 'score-moves', cfg.maxChunkMs);
@@ -923,7 +924,7 @@ function aiGenerateAllMoves() {
       pool.forEach(t=>{ if(!seenIids.has(t.card.iid)){ seenIids.add(t.card.iid); uniquePool.push(t); } });
       const cost = typeof getDisplayedCardCost === 'function' ? getDisplayedCardCost(ch) : ch.cost;
       const totalReinforcement = uniquePool.reduce((s,t)=>s+t.reinforcement,0);
-      if(cost===0 || totalReinforcement < cost) continue;
+      if(cost===0) continue;
       for(const target of uniquePool){
         if(isArtilleryLockedForAI(target.z)) continue;
         if(typeof isBlockedForConsolidate === 'function' && isBlockedForConsolidate(target.z, target.r, target.c)) continue;
@@ -959,6 +960,7 @@ function aiPickTributes(mySups, cost, preferredTarget=null) {
   const preservationPenalty = function(entry){
     const id = String(entry?.card?.id || '');
     const onlyCopy = aiOwnBoardCardsById(id).length <= 1;
+    if(aiMixedDeckActive() && ['24','49','93'].includes(id)) return onlyCopy?18:6;
     if(G._expedition?.plan?.keep.includes(id)) return onlyCopy ? 2400 : 750;
     if(strat === 'ai_crown_of_five') {
       if(onlyCopy && ['15','19','57','01','77'].includes(id)) return 5000;
@@ -1409,6 +1411,24 @@ function aiRecentCardMoveBonus(move){
 
 // Compare the whole transaction. A tribute may give up a different zone
 // or simply replace the Fate of the character moving into its square.
+function aiGardenPressure(move){
+  let bonus=0;
+  for(let z=0;z<G.board.length;z++){
+    const filled=Number(move.z===z)-(move.tributes||[]).filter(t=>t.z===z).length;
+    if(!filled)continue;
+    let size=0,empty=0,targets=0,sources=0;
+    G.board[z].forEach((row,r)=>row.forEach((card,c)=>{
+      size++;
+      if(!card){empty++;return;}
+      if(card.owner!==1-G.aiPlayer)return;
+      targets++;
+      if(!card.faceDown && cardContributesAura(card,'136') && !isCoordinatorSuppressedAt(z,r,c))sources++;
+    }));
+    if(sources)bonus+=filled*sources*Math.min(12,3*targets+6*empty/size);
+  }
+  return bonus;
+}
+
 function aiZoneSwingBonus(move){
   const cp=G.aiPlayer,delta=[0,0,0];
   const fate=card=>Number(card?.currentFate ?? card?.fate ?? card?.baseFate ?? 0);
@@ -1425,7 +1445,115 @@ function aiZoneSwingBonus(move){
   return bonus;
 }
 
-function aiEvaluateMove(move) {
+// Rebuild once per search, since a draw or sacrifice can change the next play.
+function aiMixedDeckActive(){
+  return !G._expedition && (G._selectedAI?._randomizedDeck || G._selectedAI?._sameDeck);
+}
+
+function aiMixedPlan(){
+  const cp=G.aiPlayer, p=G.players[cp], {hand,deck}=p;
+  const discard=typeof getRecoverableDiscardCards==='function'
+    ? getRecoverableDiscardCards(cp,()=>true) : p.discard;
+  const support=c=>c.type==='Supporter';
+  const cost=c=>Number(typeof getDisplayedCardCost==='function'?getDisplayedCardCost(c):c.cost)||0;
+  let available=0;
+  const allies=[];
+  forEachBoardCard((card,z,r,c)=>{
+    if(!card || card.owner!==cp) return;
+    if(!card.faceDown) allies.push(card);
+    if(!support(card) || !canUseAsConsolidationTribute(card,cp,z,r,c) || (G._artilleryLockedZone===z && G._artilleryLockOwner===cp && G._artilleryLockTurnsLeft>0)) return;
+    available+=getSupportReinforcementValue(card)+countFriendlyRalphAdjacency(z,r,c,cp);
+  });
+  const deficits=hand.filter(c=>!support(c)).map(c=>cost(c)-available).filter(n=>n>0);
+  const need=deficits.length>0;
+  const short=hand.filter(support).length<2 && (need || !available);
+  const sources=deck.concat(discard);
+  const effects={
+    '06':deck.some(c=>c.rarity!=='star')?13:-16,
+    '07':Math.min(3,deck.filter(support).length)*9,
+    '08':sources.some(c=>c.aff==='reality')?23:-23,
+    '09':need?16:3,
+    '13':Math.min(2,deck.filter(support).length)*9-4,
+    '27':deck.length<3?-20:hand.length<=4?22:8,
+    '29':Math.min(2,sources.filter(c=>c.aff==='third_great_war').length)*13-10,
+    '32':deck.length?8:-10,
+    '42':deck.length<3?-20:short?8:1,
+    '48':(deck.some(c=>c.aff==='expanded_worlds')?14:0)
+      +(discard.some(c=>c.aff==='expanded_worlds'&&c.rarity!=='star')?14:0)-9,
+    '58':p.morale<=15?-100:discard.some(support)?2:-40,
+    '60':deck.some(c=>support(c)&&c.id!=='60')?12:-5,
+    '68':deck.some(c=>c.type==='Coordinator'&&c.rarity!=='star')?9:-6,
+    '93':10,
+    '94':deck.some(c=>c.rarity==='triangle')?4:-5,
+    '108':deck.length<=3?26:hand.length<=3?14:hand.length>=6?-38:-6
+  };
+  function value(c,kind){
+    const free=kind==='lina';
+    let score=2*(c.currentFate??c.fate??0)+(effects[c.id]||0);
+    if(!free){
+      if(support(c)){
+        score+=short?15:0;
+        // Break a tie in favor of paying for a character already in hand.
+        if(deficits.includes(1) || (c.id==='09' && deficits.includes(2))) score+=6;
+      }
+      else score-=Math.max(0,cost(c)-available)*7;
+      if(kind!=='keep' && (c.id==='28'||c.id==='07') && deck.includes(c)) score-=40;
+      if(kind!=='keep' && c.id==='74' && (need||hand.some(support))) score+=24;
+    } else score+=3*cost(c);
+    if(c.type==='Coordinator' && allies.some(a=>['15','19','57'].includes(a.id))) score+=8;
+    if(hand.some(a=>a!==c&&a.id===c.id)) score-=6;
+    return score;
+  }
+  return {effects,value,sources};
+}
+
+function aiMixedPriority(kind){
+  const {sources,value}=aiMixedPlan();
+  const scores=new Map();
+  for(const c of sources) scores.set(c.id,Math.max(scores.get(c.id)??-Infinity,value(c,kind)));
+  return [...scores.keys()].sort((a,b)=>scores.get(b)-scores.get(a));
+}
+
+function aiApparitionTarget(chars,p){
+  if(p.deck.length<2 || p.hand.length>=7) return null;
+  const fate=c=>c.currentFate??c.fate??0;
+  const spent=chars.filter(({card:c})=>c.type==='Initiator' && !c.faceDown &&
+    (c.effectUsedInitial || c.whenSetActivated) &&
+    fate(c)<=(p.hand.length<=2?5:3));
+  return spent.sort((a,b)=>fate(a.card)-fate(b.card))[0];
+}
+
+function aiMixedMoveBonus(move,plan){
+  const {card,z,r,c,tributes=[]}=move, cp=G.aiPlayer;
+  const survives=a=>a && a.owner===cp && !a.faceDown && !tributes.some(t=>t.card===a);
+  const zone=G.board[z].flat().filter(survives);
+  const near=getAdjacentCards(z,r,c).filter(e=>survives(e.card));
+  let bonus=plan.effects[card.id]||0;
+  if(move.fromDeck) bonus+=18;
+  if(card.id==='31') bonus+=G.board[z].some(row=>row.some(a=>a&&a.owner!==cp))?12:-14;
+  if(card.id==='80'){
+    const choices=[];
+    G.board[z].forEach((row,i)=>row.forEach((a,j)=>{
+      if(survives(a)&&canApparitionDiscard(card,a,z,i,j,cp)) choices.push({card:a});
+    }));
+    bonus+=aiApparitionTarget(choices,G.players[cp])?13:-7;
+  }
+  if(card.id==='01') bonus+=near.length*7;
+  if(card.id==='24') bonus+=near.filter(e=>e.card.type==='Supporter').length*9;
+  if(card.type==='Supporter') bonus+=near.filter(e=>e.card.id==='24').length*7;
+  bonus+=near.filter(e=>e.card.id==='01').length*6;
+  if(card.type==='Coordinator'){
+    const coords=zone.filter(a=>a.type==='Coordinator');
+    if(card.id==='19') bonus+=coords.length*6;
+    if(card.id==='57') bonus+=coords.some(a=>['15','19','77','01'].includes(a.id))?13:-8;
+    if(card.id==='77') bonus+=5*Math.max(0,...zone.map(a=>zone.filter(b=>a.aff&&a.aff===b.aff).length));
+    for(const a of coords) bonus+=a.id==='15'?2*(zone.length+1):a.id==='19'?6:0;
+  }
+  for(const t of tributes) if(['24','49','93'].includes(t.card.id)) bonus-=10;
+  return bonus;
+}
+
+function aiEvaluateMove(move,mixedPlan=null) {
   let score = 0;
   if(move.type==='place'){
     const card = move.card;
@@ -1483,8 +1611,12 @@ function aiEvaluateMove(move) {
   // The AI adjusts its priorities based on which starter deck it's playing.
   // This makes each deck play correctly according to its intended strategy.
   const deckStrat = G._selectedAI?._deckStrategy || '';
+  if(aiMixedDeckActive()) score += aiMixedMoveBonus(move,mixedPlan||aiMixedPlan());
   score += aiDeckStrategyBonus(move, deckStrat);
-  score += aiZoneSwingBonus(move);
+  if(move.card?.id==='parakeettoken')score+=9;
+  if(move.card?.cost>0 && G.board[move.z]?.some(row=>row?.some(c=>c?.owner===G.aiPlayer && c.id==='138' && !c.faceDown)))score+=5;
+  if(move.card?.id==='137' && G.turn<G.maxTurns && G._timeStopSide!==1-G.aiPlayer)score+=8;
+  score += aiZoneSwingBonus(move) + aiGardenPressure(move);
   score += aiChangedCardTimingBonus(move);
   score += aiLandscapeMoveBonus(move);
   score += aiPersonalityMoveBonus(move, getAIStyleModifiers(G._selectedAI?.style || ''));
@@ -1497,6 +1629,7 @@ function aiEvaluateMove(move) {
 }
 
 function aiDeckSearchPriority(deckId, kind) {
+  if(aiMixedDeckActive()) return aiMixedPriority(kind);
   const plan=G._expedition?.plan;
   if(plan){
     const held=new Set(G.players[G.aiPlayer].hand.map(c=>c.id));
@@ -3488,7 +3621,7 @@ function aiSimulateOutcome(move) {
   } else if(move.type === 'consolidate'){
     hypoMy[move.z] += aiProjectedMoveFate(move);
     for(const t of move.tributes){
-      hypoMy[t.z] -= (t.card.currentFate || t.card.fate || 1);
+      hypoMy[t.z] -= (t.card.currentFate ?? t.card.fate ?? 1);
     }
   }
 
@@ -3534,7 +3667,7 @@ function aiDeepEval(move) {
     hypoMy[move.z] += aiProjectedMoveFate(move);
   } else if(move.type === 'consolidate'){
     hypoMy[move.z] += aiProjectedMoveFate(move);
-    for(const t of move.tributes) hypoMy[t.z] -= (t.card.currentFate || t.card.fate || 1);
+    for(const t of move.tributes) hypoMy[t.z] -= (t.card.currentFate ?? t.card.fate ?? 1);
   }
 
   const response = aiProjectedOpponentAction(hypoMy, hypoOp);
@@ -4357,7 +4490,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     window.recordLegacyMoralePressureCardSet(inst, {resolveWhenSetEffects:true});
   }
 
-  if(['129','131','132','135','139'].includes(id)) return window.resolveYachimataCard(inst,cp);
+  if(['129','131','132','135','139','140','141','142'].includes(id)) return window.resolveYachimataCard(inst,cp);
   switch(id) {
     case '130': { // Choose affiliations from cards the AI can actually play soon.
       const weights=new Map(Object.keys(AFF_LABEL).map(aff=>[aff,0]));
@@ -4435,7 +4568,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     }
     case '122': {
       const pile=G.players[cp].discard;
-      const candidate=pile.filter(card=>card?.id).sort((a,b)=>(Number(b.fate)||0)-(Number(a.fate)||0))[0];
+      const candidate=pile.filter(card=>card?.id && freeSetWithinCap(card,cp)).sort((a,b)=>(Number(b.fate)||0)-(Number(a.fate)||0))[0];
       if(candidate){
         const index=pile.findIndex(card=>card.iid===candidate.iid);
         if(index>=0){
@@ -4719,7 +4852,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     case '08': { // Lina: search for a Reality inst from deck/discard, set for free
       // Deck strategy: Incel deck always searches for Jimmy (41)
       const recoverableReality = typeof getRecoverableDiscardCards === 'function' ? getRecoverableDiscardCards(cp, c=>c.aff==='reality') : G.players[cp].discard.filter(c=>c.aff==='reality');
-      const sources = [...G.players[cp].deck.filter(c=>c.aff==='reality'), ...recoverableReality];
+      const sources = [...G.players[cp].deck.filter(c=>c.aff==='reality'), ...recoverableReality].filter(c=>freeSetWithinCap(c,cp));
       if(sources.length) {
         const strat = G._selectedAI?._deckStrategy || '';
         // Prioritize Jimmy (41) for Incel deck, otherwise pick highest fate
@@ -4812,11 +4945,11 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     }
     case '21': break; // Henry's discard-pile Fate bonus is passive.
     case '77': { // Duncan Heyward: declare affiliation — ALWAYS pick third_great_war for Free World deck
-      // Count affiliation presence on board to pick the best declaration
+      // Only cards in Duncan's zone receive this aura.
       const affCounts = {};
-      G.board.forEach(zone => zone.forEach(row => row.forEach(cell => {
-        if(cell && cell.owner === cp) affCounts[cell.aff] = (affCounts[cell.aff]||0) + 1;
-      })));
+      for(const cell of G.board[z].flat()){
+        if(cell && cell.owner===cp && cell.aff && !cell.faceDown) affCounts[cell.aff]=(affCounts[cell.aff]||0)+1;
+      }
       // Free World deck: unconditionally declare third_great_war
       const strat = G._selectedAI?._deckStrategy || '';
       let declaredAff = 'third_great_war';
@@ -4826,7 +4959,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       } else if(strat === 'ai_selva_tidal_strike') {
         declaredAff = 'eventide';
       } else if(strat !== 'starter_freeworld') {
-        // For other decks, pick the most common affiliation on board
+        // For other decks, pick the most common affiliation in this zone
         let best = 'third_great_war', bestCount = 0;
         for(const [aff, count] of Object.entries(affCounts)) {
           if(count > bestCount) { bestCount = count; best = aff; }
@@ -5023,7 +5156,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     case '94': {
       const strat = G._selectedAI?._deckStrategy || '';
       const conversionActive = typeof isBlameGameActive === 'function' && isBlameGameActive(cp);
-      const winterPriority = [];
+      const winterPriority = aiMixedDeckActive()?aiMixedPriority('triangle'):[];
       if(strat === 'ai_wintertide_family_reunion') {
         if(!conversionActive && !G.players[cp].hand.some(c=>c.id === '99') && !aiOwnBoardCardsById('99').length) winterPriority.push('99');
         if(!G.players[cp].hand.some(c=>c.id === '89') && !aiOwnBoardCardsById('89').length) winterPriority.push('89');
@@ -5145,9 +5278,10 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     case '42': { // draw 3, discard 3
       await drawCard(cp,3,{afterSetOrCinematic:true, activatedDrawEffect:true, effectSource:inst, deferJoiePassive:true});
       const h = G.players[cp].hand;
-      // Discard worst 3 cards (lowest fate supporters)
+      const keep=aiMixedDeckActive()?aiMixedPlan():null;
       const strat = G._selectedAI?._deckStrategy || '';
       const sorted = [...h].sort((a,b)=>{
+        if(keep) return keep.value(a,'keep')-keep.value(b,'keep');
         if(strat === 'ai_alis_handcuffs' || strat === 'ai_hand_quarantine') {
           const aGuerilla = a && a.id === '70' ? 1 : 0;
           const bGuerilla = b && b.id === '70' ? 1 : 0;
@@ -5571,7 +5705,8 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       G.board[z].forEach((row,ri)=>row.forEach((cell,ci)=>{
         if(canApparitionDiscard(inst,cell,z,ri,ci,cp)) chars.push({r:ri,c:ci,card:cell});
       }));
-      if(chars.length){const t=chars[0];discardBoardCard(t.card,z,t.r,t.c);if(G.board[z][t.r][t.c]!==t.card){await drawCard(cp,2,{activatedDrawEffect:true, effectSource:inst});log('p2',`AI: Apparition discarded ${t.card.name}, drew 2`);}}
+      const t=aiApparitionTarget(chars,G.players[cp]);
+      if(t){discardBoardCard(t.card,z,t.r,t.c);if(G.board[z][t.r][t.c]!==t.card){await drawCard(cp,2,{activatedDrawEffect:true, effectSource:inst});log('p2',`AI: Apparition discarded ${t.card.name}, drew 2`);}}
       break;
     }
     case '84': {
@@ -5672,7 +5807,7 @@ async function aiActivateEffects() {
     }
   });
   // Sort: activate high-impact effects first (doublers, halvers, buff-all)
-  const effectPriority = {'40':13,'bh16':12,'07':12,'21':11,'03':10,'bh01':10,'30':9,'01':8,'46':8,'57':8,'29':7,'27':7,'08':7,'06':7,'38':7,'23':6,'11':6,'15':6,'19':6,'10':5,'bh25':14};
+  const effectPriority = {'134':14,'40':13,'bh16':12,'07':12,'21':11,'03':10,'bh01':10,'30':9,'01':8,'46':8,'57':8,'29':7,'27':7,'08':7,'06':7,'38':7,'23':6,'11':6,'15':6,'19':6,'10':5,'bh25':14};
   // A less experienced player may swap two similar actions, but still
   // recognizes a high-priority setup. Roll once per card, never per comparison.
   const priorities=new Map(toActivate.map(({card})=>{
@@ -5952,6 +6087,10 @@ async function aiRunEffect(card, z, r, c, options = {}) {
         ? getRecoverableDiscardCards(cp, candidate=>eligible(candidate)&&candidate.rarity!=='star')
         : G.players[cp].discard.filter(candidate=>eligible(candidate)&&candidate.rarity!=='star');
       discarded.sort((a,b)=>(b.currentFate??b.fate??0)-(a.currentFate??a.fate??0));
+      if(G._selectedAI?._randomizedDeck || G._selectedAI?._sameDeck){
+        const {value}=aiMixedPlan();
+        for(const pool of [deckCards,discarded]) pool.sort((a,b)=>value(b)-value(a));
+      }
       const selected = [deckCards[0], discarded[0]].filter(Boolean);
       for(const target of selected){
         G.players[cp].deck=G.players[cp].deck.filter(c=>c.iid!==target.iid);
@@ -6014,6 +6153,7 @@ async function aiRunEffect(card, z, r, c, options = {}) {
       log('p2','AI: Jake discarded '+spent.card.name+' from Zone '+(spent.z+1)+' and gained 4 Fate');
       break;
     }
+    case '134': rollGatcha(card); break;
     case 'bh01': { // Ani\u010dka Voyager: reposition anywhere and gain Fate and a counter
       if(typeof hasAnickaVoyagerMovedThisTurn !== 'function' || hasAnickaVoyagerMovedThisTurn(card)) break;
       const options = typeof getAnickaVoyagerMoveOptions === 'function' ? getAnickaVoyagerMoveOptions(card, z, r, c) : [];

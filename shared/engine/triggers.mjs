@@ -54,6 +54,15 @@ export function collectTriggeredOperations(state, event){
   const operations = collectAnneNewPath(state, event);
   if(event.type==='CARD_SET'){
     const placed=boardEntries(state).find(entry=>String(entry.card.iid)===String(event.cardIid));
+    if(placed && ['Dauntless','Coordinator'].includes(placed.card.type)){
+      for(const source of boardEntries(state)){
+        if(runtimeRuleId(source.card)!=='134' || source.card.faceDown || source.card===placed.card
+          || controllerOf(source.card)!==Number(event.playerIndex) || isEffectSourceSuppressed(state,source)
+          || (state.fourPlayer && source.card.seatId!==placed.card.seatId)) continue;
+        operations.push({type:'SET_CARD_COUNTER',targetIid:source.card.iid,sourceIid:source.card.iid,
+          counterKey:'gatchaCounters',value:Number(source.card.counters?.gatchaCounters||0)+1});
+      }
+    }
     const counterKey=placed && cardRule(runtimeRuleId(placed.card),state)?.counterResourceKey;
     if(counterKey && !placed.card.counters?.wodnyCounterFirstSetChecked){
       operations.push({type:'SET_CARD_COUNTER',targetIid:placed.card.iid,
@@ -354,6 +363,13 @@ export function collectTriggeredOperations(state, event){
     const consolidated = boardEntries(state).find(entry=>
       String(entry.card.iid) === String(event.cardIid)
     );
+    if(consolidated) for(const source of boardEntries(state)){
+      if(source.z!==consolidated.z || source.card.iid===event.cardIid || runtimeRuleId(source.card)!=='138'
+        || source.card.faceDown || controllerOf(source.card)!==Number(event.playerIndex)
+        || (state.fourPlayer && source.card.seatId!==consolidated.card.seatId) || isEffectSourceSuppressed(state,source)) continue;
+      operations.push({type:'CREATE_TOKENS',tokenKind:'PARAKEET',count:1,playerIndex:1-event.playerIndex,
+        sourceController:Number(event.playerIndex),sourceIid:source.card.iid,semanticSourceCardId:'138',reason:'POKING_ATTACK'});
+    }
     if(consolidated && !isEffectImmutable(consolidated.card)){
       const playerIndex = Number(event.playerIndex);
       const opponentIndex = playerIndex === 0 ? 1 : 0;
@@ -436,15 +452,17 @@ export function collectTriggeredOperations(state, event){
     }
   }
   if(event.type === 'TURN_STARTED'){
+    const stopped=event.timeStopped===true;
     for(const entry of boardEntries(state).filter(item=>runtimeRuleId(item.card)==='106')){
+      if(stopped && controllerOf(entry.card)===event.playerIndex)continue;
       const turns = Math.max(0, Number(entry.card.counters?.joseFieldTurns) || 0) + 1;
       operations.push({type:'SET_CARD_COUNTER',targetIid:entry.card.iid,counterKey:'joseFieldTurns',value:turns,sourceIid:entry.card.iid});
       if(!entry.card.faceDown && !isEffectSourceSuppressed(state,entry)) operations.push({type:'MODIFY_MORALE',playerIndex:controllerOf(entry.card),amount:-5,sourceIid:entry.card.iid,sourceController:controllerOf(entry.card),semanticSourceCardId:'106',reason:'JOSE_LONG_GAME_COST'});
     }
-    for(const entry of boardEntries(state).filter(item=>runtimeRuleId(item.card)==='65'&&controllerOf(item.card)===Number(event.playerIndex)&&!isEffectSourceSuppressed(state,item))){
+    if(!stopped)for(const entry of boardEntries(state).filter(item=>runtimeRuleId(item.card)==='65'&&controllerOf(item.card)===Number(event.playerIndex)&&!isEffectSourceSuppressed(state,item))){
       operations.push({type:'MODIFY_MORALE',playerIndex:1-Number(event.playerIndex),amount:-3,sourceIid:entry.card.iid,sourceController:Number(event.playerIndex),semanticSourceCardId:'65',reason:'WEST_CARIBBEA_MARINES'});
     }
-    if(state.landscapeId === 'igb15'){
+    if(!stopped && state.landscapeId === 'igb15'){
       for(const entry of boardEntries(state).filter(item=>
         runtimeRuleId(item.card) === '100'
         && controllerOf(item.card) === Number(event.playerIndex)

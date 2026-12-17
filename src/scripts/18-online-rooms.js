@@ -3765,6 +3765,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       _phase7Outcome:cloneOnlinePlain(projected.outcome || null),
       _phase7Geometry:cloneOnlinePlain(projected.geometry || null),
       _phase7Statuses:cloneOnlinePlain(projected.statuses || []),
+      _campaignFatePercent:projected.campaign?.fatePercent || (projected.campaign ? (projected.campaign.stage===7?125:100) : null),
       _fourPlayerOnline:cloneOnlinePlain(projected.fourPlayer || null),
       _saboteurConcealment:cloneOnlinePlain(projected.saboteurConcealment || null),
       _phase7ZoneScores:cloneOnlinePlain(projected.zoneScores || null),

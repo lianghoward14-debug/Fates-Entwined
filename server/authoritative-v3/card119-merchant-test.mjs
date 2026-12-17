@@ -36,11 +36,11 @@ for(const seat of [0,1]){
 }
 const source=fs.readFileSync('src/scripts/05-gameplay-core.js','utf8');
 const block=source.slice(source.indexOf("  if(id === '119'){"),source.indexOf("  if(id === '118'){"));
-const drawBlock=source.slice(source.indexOf('  // Draw 1 card unless'),source.indexOf('  if(typeof tickCarpathianSpecters'));
+const drawBlock=source.slice(source.indexOf('  // Draw 1 card unless'),source.indexOf('  if(!timeStopped && typeof tickCarpathianSpecters'));
 const render=fs.readFileSync('src/scripts/06-rendering-and-helpers.js','utf8');
 for(const seat of [0,1]){
  let calls=0,draws=0,notifications=0;
- const ctx={G:{players:[{},{}]},window:{showMerchantDrawSkippedBanner:p=>{assert.equal(p,seat);notifications++;},location:{search:''},resolveHopliteCallToArms:async()=>calls++},URLSearchParams,log(){},toast(){},drawCard:async()=>draws++,getStatusEffectIcon:x=>x};
+ const ctx={timeStopped:false,G:{players:[{},{}]},window:{showMerchantDrawSkippedBanner:p=>{assert.equal(p,seat);notifications++;},location:{search:''},resolveHopliteCallToArms:async()=>calls++},URLSearchParams,log(){},toast(){},drawCard:async()=>draws++,getStatusEffectIcon:x=>x};
  vm.createContext(ctx);vm.runInContext('async function set(cp,id){const inst={};'+block+'}\nasync function phase(currentPlayer){'+drawBlock+'}\n'+render.slice(render.indexOf('function getMerchantStatusBanners'),render.indexOf('function getSaboteurStatusBanner')),ctx);
  await ctx.set(seat,'119');assert.equal(calls,1);assert.equal(ctx.getMerchantStatusBanners(ctx.G).length,1);
  await ctx.set(seat,'119');assert.equal(ctx.G.players[seat]._merchantDrawPhases,6);

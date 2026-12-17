@@ -1363,6 +1363,11 @@ function fatePushDiscard(playerIndex, cardOrCards, options = {}) {
   const discarded = [];
   cards.forEach(function(card){
     if(card) {
+      delete card._umbrellaReady;
+      delete card._parasiteTarget;
+      if(card.iid)for(const source of (G.board||[]).flat(2)){
+        if(source?._parasiteTarget===card.iid)delete source._parasiteTarget;
+      }
       delete card._igb19HandTurnsRemaining;
       delete card._igb19HandOwner;
       delete card._igb19LastCountedHandTurn;
@@ -1605,6 +1610,7 @@ function resetMatchTransientState() {
   G._polishUsedThisTurn = false;
   G._prevZoneCtrl = null;
   G._prevZoneScores = null;
+  G._timeStopSide = null;
   G._revealedCards = {};
   G._riveraBuffs = [];
   G._riveraActiveEffects = {};

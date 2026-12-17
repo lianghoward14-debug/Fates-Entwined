@@ -4,8 +4,19 @@ const REGISTRY = Object.freeze({
   '131':{timings:['WHEN_SET'],operations:['MODIFY_FATE'],prompts:[],program:[{kind:'SANDOMAN_CHARGE'}]},
   '132':{timings:['WHEN_SET'],operations:['REMOVE_STATUS','MODIFY_MORALE'],prompts:['MODAL_CHOICE'],program:[{kind:'CHOOSE_OPTION',statusChoices:true,local:'clearedStatus',title:'Magic Steak',prompt:'Choose an active status effect to clear.'},{kind:'TANAKA_CLEAR'}]},
   '133':{timings:['PASSIVE'],operations:[],prompts:[],program:[]},
+  '134':{manualOnly:true,counterResourceKey:'gatchaCounters',timings:['PASSIVE','ACTIVATE'],havanoTargeting:'OPPONENT',operations:['SET_CARD_COUNTER','CREATE_MATCH_STATUS'],prompts:[],program:[
+    {kind:'OPERATION',operation:{type:'CREATE_MATCH_STATUS',status:{type:'GATCHA_ROLL',playerIndex:'$opponent',sourceIid:'$sourceIid'}}}
+  ]},
+  '138':{timings:['PASSIVE'],operations:['CREATE_TOKENS','MODIFY_MORALE'],prompts:[],triggerSubscriptions:['CARD_CONSOLIDATED']},
+  '137':{timings:['WHEN_SET'],havanoTargeting:'OPPONENT',operations:['CREATE_MATCH_STATUS'],prompts:[],program:[
+    {kind:'OPERATION',operation:{type:'CREATE_MATCH_STATUS',status:{type:'TIME_STOP',negative:true,playerIndex:'$opponent',sourceIid:'$sourceIid'}}}
+  ]},
   '136':{timings:['PASSIVE'],effectLabels:['ZONE_FATE_AURA'],operations:[],prompts:[]},
   '135':{timings:['WHEN_SET'],operations:['CREATE_MATCH_STATUS'],prompts:[],program:[{kind:'YACHIMATA_STATUS',statusType:'DOCILE_TEMPERAMENT'}]},
+  '140':{timings:['WHEN_SET'],havanoTargeting:'OPPONENT',operations:['CREATE_MATCH_STATUS'],prompts:[],program:[{kind:'YACHIMATA_STATUS',statusType:'POOP_THROW'}]},
+  '141':{timings:['WHEN_SET'],operations:['SET_CARD_COUNTER'],prompts:[],program:[{kind:'MOBILE_UMBRELLA'}]},
+  '142':{timings:['WHEN_SET'],operations:['MODIFY_FATE','SET_CARD_COUNTER'],prompts:['BOARD_TARGET'],program:[
+    {kind:'SELECT_BOARD',local:'targetIid',filter:{excludeSource:true,effectMutable:true,targetable:'MODIFY_FATE'}},{kind:'PARASITE_LINK'}]},
   '139':{timings:['WHEN_SET'],operations:['CREATE_MATCH_STATUS'],prompts:[],program:[{kind:'YACHIMATA_STATUS',statusType:'TO_DECEIVE'}]},
   '128':{timings:['ACTIVATE'],manualOnly:true,maxUses:2,operations:['CREATE_MATCH_STATUS'],prompts:[],program:[
     {kind:'OPERATION',operation:{type:'CREATE_MATCH_STATUS',status:{type:'PAMPERED_KITTY',playerIndex:'$controller',sourceIid:'$sourceIid',remainingOwnerTurns:1,reason:'PAMPERED_KITTY'}}}
@@ -809,7 +820,7 @@ const REGISTRY = Object.freeze({
     timings:['WHEN_SET'],
     operations:['REVEAL_HAND'],
     prompts:[],
-    program:[{kind:'OPERATION', operation:{type:'REVEAL_HAND', viewerPlayerIndex:'$controller', targetPlayerIndex:'$opponent'}}]
+    program:[{kind:'OPERATION', operation:{type:'REVEAL_HAND', persistHand:true, viewerPlayerIndex:'$controller', targetPlayerIndex:'$opponent'}}]
   },
   '27':{
     timings:['ACTIVATE'],

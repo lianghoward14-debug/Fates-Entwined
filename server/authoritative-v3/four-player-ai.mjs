@@ -15,7 +15,12 @@ export function readyFourPlayerAiSeats(state){
    seat.side===state.activePlayer && (seat.side===1 || (!state.fourPlayer.ended[seat.seatId] && state.fourPlayer.seats.slice(0,3).filter(s=>s.kind==='human').every(s=>state.fourPlayer.ended[s.seatId]))))).map(s=>s.seatId);
 }
 const isCardAction=command=>['SET_CARD','SET_CARD_FROM_DECK','CONSOLIDATE_CARD','SET_ADAPTIVE_TOKEN'].includes(command.type);
-const commandKey=command=>JSON.stringify(warfrontAiCommand(command));
+// Legal templates carry UI metadata that the authoritative command schema rejects.
+function dispatchAction(template){
+ const {type,payload}=warfrontAiCommand(template);
+ return {type,payload:payload||{}};
+}
+const commandKey=command=>JSON.stringify(dispatchAction(command));
 export function createFourPlayerAiDriver({chooseCommand=chooseWarfrontCommand}={}){
  const plans=new Map();
  const lastAlliedSeat=new Map();
@@ -33,10 +38,11 @@ export function createFourPlayerAiDriver({chooseCommand=chooseWarfrontCommand}={
     const candidateView=actor.snapshotForPlayer(candidate);
     const candidateKey=state.matchId+':'+candidate+':'+state.turn;
     let candidatePlan=plans.get(candidateKey);
-    if(!candidatePlan){candidatePlan={sequence:[],actions:0,attempts:0,recruitments:0};plans.set(candidateKey,candidatePlan);}
+    if(!candidatePlan){candidatePlan={sequence:[],actions:0,attempts:0,recruitments:0,declined:new Set()};plans.set(candidateKey,candidatePlan);}
     if(candidatePlan.revision!==state.revision){candidatePlan.revision=state.revision;candidatePlan.rejected=new Set();}
     const commands=candidateView.legalCommands.filter(c=>c.type!=='CONCEDE'
       && (candidate===3 || !commandTouchesProtectedCard(state,c))
+      && !(c.type==='ACTIVATE_EFFECT' && candidatePlan.declined.has(c.payload?.sourceIid))
       && !candidatePlan.rejected.has(commandKey(c)));
     if(!commands.length)continue;
     seat=candidate;view=candidateView;key=candidateKey;plan=candidatePlan;legal=commands;break;
@@ -68,7 +74,16 @@ export function createFourPlayerAiDriver({chooseCommand=chooseWarfrontCommand}={
   choice=warfrontAiCommand(choice||recover(legal)||playable||legal.find(c=>c.type==='END_TURN')||legal[0]);
   if(actor.state.revision!==state.revision)return null;
   const attempt=++plan.attempts;
-  const result=await actor.dispatch(player.id,{...choice,matchId:state.matchId,expectedRevision:state.revision,commandId:'four-ai:'+state.revision+':'+seat+':'+attempt});
+  const result=await actor.dispatch(player.id,{...dispatchAction(choice),matchId:state.matchId,expectedRevision:state.revision,commandId:'four-ai:'+state.revision+':'+seat+':'+attempt});
+  // Do not reopen the same cancelled optional picker until the board changes.
+  if(result.response.kind==='accepted'){
+    if(choice.type==='ANSWER_PROMPT' && choice.payload?.cancel && state.pendingPrompt?.sourceIid){
+      plan.declined.add(state.pendingPrompt.sourceIid);
+      plan.sequence=[];
+    }else if(isCardAction(choice)||choice.type==='MOVE_CARD'||choice.type==='DISCARD_CARD'){
+      plan.declined.clear();
+    }
+  }
   plan.actions++;
   if(seat<3 && result.response.kind==='accepted')lastAlliedSeat.set(state.matchId,seat);
   if(lastAlliedSeat.size>128)lastAlliedSeat.delete(lastAlliedSeat.keys().next().value);
@@ -80,7 +95,7 @@ export function createFourPlayerAiDriver({chooseCommand=chooseWarfrontCommand}={
     // card action before surrendering the rest of this seat's turn.
     const alternatives=legal.filter(c=>!plan.rejected.has(commandKey(c)));
     const fallback=recover(alternatives)||alternatives.find(isCardAction)||alternatives.find(c=>c.type!=='END_TURN')||alternatives.find(c=>c.type==='END_TURN');
-    if(fallback && actor.state.revision===state.revision){const retry=await actor.dispatch(player.id,{...fallback,matchId:state.matchId,expectedRevision:state.revision,commandId:'four-ai-fallback:'+state.revision+':'+seat+':'+attempt});if(retry.response.kind==='rejected')plan.rejected.add(commandKey(fallback));if(retry.response.kind==='accepted'&&fallback.type==='SUPPORT_COMPANY')plan.recruitments++;return retry;}
+    if(fallback && actor.state.revision===state.revision){const retry=await actor.dispatch(player.id,{...dispatchAction(fallback),matchId:state.matchId,expectedRevision:state.revision,commandId:'four-ai-fallback:'+state.revision+':'+seat+':'+attempt});if(retry.response.kind==='rejected')plan.rejected.add(commandKey(fallback));if(retry.response.kind==='accepted'&&fallback.type==='SUPPORT_COMPANY')plan.recruitments++;return retry;}
   }
   return result;
  };

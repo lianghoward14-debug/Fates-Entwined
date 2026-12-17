@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {Campaigns} from './campaigns.mjs';
+const db=new DatabaseSync(':memory:');
+const options={db,cardPool:['08','32','09'],makeDeck:()=>Array(40).fill('08')};
+let service=new Campaigns(options);
+for(const size of [2,3]){
+  const party=['host','ally','third'].slice(0,size);
+  const {id}=service.create('host',{name:'Save test',listed:true});
+  const send=(uid,type)=>service.action(uid,id,{type,revision:service.load(id).revision});
+  for(const uid of party.slice(1))service.join(uid,id);
+  for(const uid of party)send(uid,'ready');
+  const map=send('host','confirm');
+  send('host','ready');
+  assert.equal(send('host','leave').closed,false);
+  assert.equal(service.get('host',id).party[0].online,false);
+  const ally=service.get('ally',id);
+  assert.equal(ally.phase,'map');
+  assert.equal(ally.party[0].ready,false);
+  assert.equal(ally.party[1].online,true);
+  assert.equal(send('ally','ready').inventory.ready,true);
+  assert.equal(send('host','openSave').phase,'map');
+  assert.equal(service.get('ally',id).inventory.ready,true);
+  const revision=service.load(id).revision;
+  for(const uid of party){
+    const response=service.action(uid,id,{type:'leave',revision});
+    assert.equal(response.closed,uid===party.at(-1));
+  }
+  assert.equal(send('ally','leave').closed,true);
+  service=new Campaigns(options);
+  assert.equal(service.load(id).sessionClosed,true);
+  assert.equal(service.openCampaigns('ally').some(r=>r.id===id),false);
+  assert.throws(()=>service.join('ally',id),/host/);
+  assert.throws(()=>send('ally','openSave'),/host/);
+  const lobby=send('host','openSave');
+  assert.equal(lobby.phase,'lobby');
+  assert.equal(lobby.resumePhase,'map');
+  assert.ok(service.openCampaigns('ally').some(r=>r.id===id && r.rejoin));
+  for(const uid of party.slice(1))service.join(uid,id);
+  for(const uid of party)send(uid,'ready');
+  const resumed=send('host','confirm');
+  assert.equal(resumed.phase,'map');
+  assert.deepEqual(resumed.inventory.deck,map.inventory.deck);
+  assert.deepEqual(resumed.offers,map.offers);
+  assert.equal(resumed.inventory.marks,map.inventory.marks);
+  for(const uid of party.slice(1))assert.equal(send(uid,'leave').closed,false);
+  assert.equal(send('host','leave').closed,true);
+}
+db.close();
+console.log('PASS: host first or last, lingering allies, stale polls, duplicate exits, restart and reserved rejoin.');

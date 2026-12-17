@@ -1,5 +1,9 @@
 (function(){'use strict';if(window.FateSignatureActivationFx)return;
 const studies={
+'134':['134','Meromero (choyo)','Gatcha!','Capsule draw','capsule','#efacb4',2000],
+'138':['138','Mikanchan Guntai (choyo)','Poking Attack!','Pecking attack','peck','#fbe486',2000],
+'137':['137','Sorcerer of Curses (Sasabiki)','Time Stop','Stopped clock','stopClock','#e88479',2000],
+'136':['136','Onana Fua (choyo)',"The School's Flower Bed",'Petal Shower','petals','#ffb9d2',2000],
 '131':['131','Sandoman (choyo)','Lightning Charge','Three charged cards','lightning','#b0d5e8',2000],
 '132':['132','Chef Tanaka (Sasabiki)','Magic Steak','A fresh start','steak','#efbd86',2000],
 
@@ -118,7 +122,60 @@ function frame(x,y,w,h,col,a){line([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],col,a,1.5,t
 function draw(){const d=study,k=d[4],col=cardPalettes[id]?.[0]||d[5],gold=cardPalettes[id]?.[1]||'#efd29a',x=W/2,y=H*.50,s=Math.min(82,W*.235)*(["03","27","48"].includes(id)?1.45:id==='40'?1.65:id==='131'?1.65:1),a=ease(seg(t,0,.2))*(1-ease(seg(t,.8,1))),u=ease(seg(t,.08,.58));ctx.clearRect(0,0,W,H);
 
 if(false){ring(x,y,s*.7,s*.7,col,.65);txt('ACTIVATE EFFECT',x,y+5,18,gold);return;}
+if(window.FateReviewedTakes?.handles(id))return window.FateReviewedTakes.draw(ctx,id,t);
 if(window.FateApprovedActivationArt?.handles(id)){window.FateApprovedActivationArt.draw(ctx,id,t,W,H,options);return;}
+if(k==='peck'||k==='capsule'){
+ ctx.save();ctx.globalAlpha=a;
+ for(let i=-2;i<=2;i++){
+  const p=Math.max(0,Math.min(1,(t-.04*(i+2))*1.5)),r=s*.17;
+  ctx.save();ctx.translate(x+i*r*2.2,y-s*(1-p)*2+Math.sin(p*12+i)*r*.7);
+  ctx.rotate(k==='peck'?Math.sin(p*16+i)*.35:p*9);
+  ctx.fillStyle=['#8ac9cd','#c5df85','#ffdc68','#eba9b3','#ede3db'][i+2];
+  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+  if(k==='peck'){
+   ctx.fillStyle='#432d32';for(const j of [-1,1]){ctx.beginPath();ctx.arc(j*r*.38,-r*.2,r*.1,0,7);ctx.fill();}
+   ctx.fillStyle='#e68b37';ctx.beginPath();ctx.moveTo(-r*.24,0);ctx.lineTo(r*.24,0);ctx.lineTo(0,r*.45);ctx.fill();
+  }else{ctx.fillStyle='#fff6da';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI);ctx.fill();}
+  ctx.restore();
+ }
+ ctx.restore();return;
+}
+if(k==='stopClock'){
+ const radius=s*(.72+.2*u),angle=Math.min(1,t/.48)*Math.PI*2;
+ ctx.save();ctx.translate(x,y);ctx.globalAlpha=a;
+ ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.fillStyle='#251325b8';
+ ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+ for(let i=0;i<12;i++){
+   ctx.rotate(Math.PI/6);ctx.beginPath();ctx.moveTo(0,-radius*.94);ctx.lineTo(0,-radius*(i%3?.85:.75));ctx.stroke();
+ }
+ ctx.rotate(angle);ctx.beginPath();ctx.moveTo(0,-radius*.66);ctx.lineTo(0,0);ctx.lineTo(radius*.38,radius*.23);ctx.stroke();
+ ctx.strokeStyle=col;ctx.lineWidth=3;
+ ctx.beginPath();ctx.arc(0,0,radius*1.09,0,angle);ctx.stroke();
+ if(t>.48){ctx.globalAlpha*=Math.max(0,1-(t-.48)*3);ctx.beginPath();ctx.arc(0,0,radius*(1+2*(t-.48)),0,2*Math.PI);ctx.stroke()}
+ ctx.restore();return;
+}
+if(k==='petals'){
+ const pink='#ffb9d2',gold='#ffe19b',a=seg(t,0,.1)*(1-seg(t,.83,1));
+ function bloom(x,y,r,n,q,c=pink){
+ if(!q)return;
+ ctx.save();ctx.translate(x,y);ctx.rotate((1-q)*.48);
+ for(let i=0;i<n;i++){
+  ctx.rotate(TAU/n);
+  const h=r*ease(q),w=h*Math.sin(PI/n)*.55;
+  ring(0,-h*.62,w,h*.39,c,a);
+ }
+ ring(0,0,r*.2*q,r*.2*q,gold,a);glow(0,0,r*.5,gold,a*.26);ctx.restore()
+}
+
+ glow(350,215,170,pink,a*.11);
+ for(let j=0;j<23;j++){
+ const u=seg(t,j*.012,.65+j*.012),s=Math.sin(u*PI),x=60+585*u,y=225+94*Math.sin(6*u+j*.44)*(1-u)+47*Math.cos(j*5);
+ ring(x,y,13*s,5*s,j%2?pink:gold,a*s,u*8+j)
+ }
+ for(let i=0;i<5;i++){const x=142+i*104,y=235+45*Math.cos(i*PI/2);bloom(x,y,i===2?63:37,7,seg(t,.11+i*.092,.38+i*.092),i%2?gold:pink)}
+
+ return;
+}
 glow(x,y,s*1.9,col,a*.13);
 if(['mushroom','lightning','steak','basketball','reroll','fox'].includes(k)){
  ctx.save();ctx.translate(x,y);ctx.scale(s/50,s/50);
@@ -257,7 +314,9 @@ ctx.restore();
 }
 }
 
-function playSignatureSound(cardId){if(window.FateCaribbeaActivationSfx?.handles(cardId)){signatureSound=window.FateCaribbeaActivationSfx.play(cardId);return;}if(window.FateApprovedActivationSfx?.handles(cardId)){signatureSound=window.FateApprovedActivationSfx.play(cardId);return;}try{if(typeof getAudioCtx!=='function'||typeof getSfxBus!=='function')return;const ac=getAudioCtx(),out=ac.createGain(),master=(typeof _masterVol==='number'?_masterVol:1),sfx=(typeof _sfxVol==='number'?_sfxVol:.8),now=ac.currentTime;out.gain.setValueAtTime(Math.max(.0001,master*sfx*(String(cardId)==='128'?1.1:.22)),now);out.connect(getSfxBus(ac).input);const tone=(type,f0,f1,at,dur,level=.7)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,now+at);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),now+at+dur);g.gain.setValueAtTime(.0001,now+at);g.gain.exponentialRampToValueAtTime(level,now+at+.025);g.gain.exponentialRampToValueAtTime(.0001,now+at+dur);o.connect(g);g.connect(out);o.start(now+at);o.stop(now+at+dur+.03)};const chime=(freq,at)=>{tone('sine',freq,freq*1.012,at,.42,.42);tone('triangle',freq*2,freq*2.02,at+.015,.3,.13)};
+function playSignatureSound(cardId){
+ if(window.FateReviewedTakes?.newSound(cardId)){try{signatureSound=window.FateReviewedTakes.play(cardId);return}catch(e){console.warn('Cinematic audio',cardId,e)}}
+if(window.FateCaribbeaActivationSfx?.handles(cardId)){signatureSound=window.FateCaribbeaActivationSfx.play(cardId);return;}if(window.FateApprovedActivationSfx?.handles(cardId)){signatureSound=window.FateApprovedActivationSfx.play(cardId);return;}try{if(typeof getAudioCtx!=='function'||typeof getSfxBus!=='function')return;const ac=getAudioCtx(),out=ac.createGain(),master=(typeof _masterVol==='number'?_masterVol:1),sfx=(typeof _sfxVol==='number'?_sfxVol:.8),now=ac.currentTime;out.gain.setValueAtTime(Math.max(.0001,master*sfx*(String(cardId)==='128'?1.1:.22)),now);out.connect(getSfxBus(ac).input);const tone=(type,f0,f1,at,dur,level=.7)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,now+at);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),now+at+dur);g.gain.setValueAtTime(.0001,now+at);g.gain.exponentialRampToValueAtTime(level,now+at+.025);g.gain.exponentialRampToValueAtTime(.0001,now+at+dur);o.connect(g);g.connect(out);o.start(now+at);o.stop(now+at+dur+.03)};const chime=(freq,at)=>{tone('sine',freq,freq*1.012,at,.42,.42);tone('triangle',freq*2,freq*2.02,at+.015,.3,.13)};
  const motionDuration=Math.max(.5,Number(options?.duration||study[6]||2000)/1000);
  const breath=(at,dur,frequency,level)=>{
    const buffer=ac.createBuffer(1,Math.ceil(ac.sampleRate*dur),ac.sampleRate),data=buffer.getChannelData(0);
@@ -267,7 +326,15 @@ function playSignatureSound(cardId){if(window.FateCaribbeaActivationSfx?.handles
    gain.gain.setValueAtTime(.0001,now+at);gain.gain.exponentialRampToValueAtTime(level,now+at+Math.min(.03,dur*.2));gain.gain.exponentialRampToValueAtTime(.0001,now+at+dur);
    source.connect(filter);filter.connect(gain);gain.connect(out);source.start(now+at);source.stop(now+at+dur+.01);
  };
- if(cardId==='132'){
+ if(cardId==='136'){
+   breath(0,.64*motionDuration,1450,.22);
+   breath(.30*motionDuration,.62*motionDuration,2600,.14);
+   [523.25,659.25,784,988,1046.5].forEach((hz,i)=>{
+     const at=(.155+i*.092)*motionDuration;
+     chime(hz,at);
+     tone('sine',hz*.49,hz*.5,at,.35,.26);
+   });
+ }else if(cardId==='132'){
    // Silver cover starts lifting immediately; the steak and steam appear at 30%.
    tone('sine',640,970,.04*motionDuration,.3*motionDuration,.22);
    tone('triangle',1280,1580,.05*motionDuration,.22*motionDuration,.09);
@@ -299,7 +366,7 @@ function playSignatureSound(cardId){if(window.FateCaribbeaActivationSfx?.handles
  signatureSound={stop(){try{out.gain.cancelScheduledValues(ac.currentTime);out.gain.setValueAtTime(.0001,ac.currentTime);out.disconnect()}catch(e){}},finish(){}};setTimeout(()=>{try{out.disconnect()}catch(e){}},Math.max(2200,(motionDuration+.6)*1000))}catch(e){}}
 function dispose(options={}){if(disposed)return;disposed=true;if(options.allowAudioTail && signatureSound?.finish)signatureSound.finish();else signatureSound?.stop();cancelAnimationFrame(raf);removeEventListener('resize',resize)}
  function tick(now){if(disposed)return;if(!overlay.isConnected){dispose();return}try{t=clamp((now-start)/Math.max(1,Number(options?.duration)||study[6]));draw();if(t<1)raf=requestAnimationFrame(tick)}catch(e){dispose();overlay.replaceChildren(...previous)}}
-resize();addEventListener('resize',resize);return{start(){if(started||disposed)return;started=true;start=performance.now();if(options?.sfx!==false)playSignatureSound(id);raf=requestAnimationFrame(tick)},dispose}}
+resize();addEventListener('resize',resize);return{start(){if(started||disposed)return;started=true;if(options?.sfx!==false)playSignatureSound(id);start=performance.now();raf=requestAnimationFrame(tick)},dispose}}
 function playPlacement(card,options={}){
  // Placement owns both the banner and the signature. Do not split passive
  // cards between a banner here and a second activation in gameplay/replay.
@@ -308,7 +375,7 @@ function playPlacement(card,options={}){
  return playCoordinator(card,{...options,placement:true});
 }
 function playCoordinator(card,options={}){
- if(!(options.placement===true && studies[String(card?.id||'')] && ['Dauntless','Improvisor'].includes(card?.type)) && !['04','17','106','01','bh07','bh11','10','19','bh12','11','bh02','bh08','57','12','23','15','34','77','130'].includes(String(card?.id||'')))return false;
+ if(!(options.placement===true && studies[String(card?.id||'')] && ['Dauntless','Improvisor'].includes(card?.type)) && !['04','17','106','01','bh07','bh11','10','19','bh12','11','bh02','bh08','57','12','23','15','34','77','130','136'].includes(String(card?.id||'')))return false;
  if(typeof window.isHiddenEffectForViewer==='function' ? window.isHiddenEffectForViewer(card) : card.faceDown)return false;
  if(document.documentElement.classList.contains('fate-animations-off') || document.documentElement.classList.contains('fate-super-performance-mode') || document.hidden)return false;
  const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:999998;opacity:1;visibility:visible';overlay.setAttribute('aria-hidden','true');

@@ -792,6 +792,7 @@ export class FateAuthoritativeV3SinglePlayerScreen {
     const type = String(status?.statusType || status?.type || '').toUpperCase();
     const remaining = Math.max(0, Number(status?.remainingTargetTurns ?? status?.remainingOwnerTurns ?? status?.remaining ?? status?.deliveryTurnsRemaining) || 0);
     const definitions = {
+      MOBILE_UMBRELLA:['141','umbrella','Mobile Umbrella','Redirects the next opposing single-card effect to this Supporter.','effect-pill-yachimata'],
       MAJA_EXTRA_SUPPORTERS:['07','maja_unlimited','Oblique Order',`+${Number(status?.extraSupports) || 2} Supporter placements this turn.`,'effect-pill-maja'],
       SELVA_EXTRA_SUPPORTER:['74','selva','A New Pacifica',`+${Number(status?.extraSupports) || 1} Supporter placement this turn.`,'effect-pill-selva'],
       SUPPORTERS_AS_CHARACTERS:['99','blame_game','The Blame Game','Supporters are classified as Characters for consolidation.','effect-pill-blame-game'],
@@ -832,7 +833,8 @@ export class FateAuthoritativeV3SinglePlayerScreen {
     if(!left || !right) return;
     left.replaceChildren();
     right.replaceChildren();
-    for(const status of view?.state?.statuses || []){
+    const guards=this.window.umbrellaBanners?.(view.state.board,view.playerIndex)||[];
+    for(const status of [...(view?.state?.statuses || []),...guards]){
       const item = this.statusPresentation(status);
       if(!item) continue;
       const pill = makeElement(this.document, 'div', `effect-pill ${item.extraClass}`);
@@ -842,6 +844,10 @@ export class FateAuthoritativeV3SinglePlayerScreen {
       icon.innerHTML = typeof this.window.getStatusEffectIcon === 'function'
         ? this.window.getStatusEffectIcon(item.iconKind)
         : '&#9670;';
+      if(item.iconKind==='umbrella'){
+        pill.classList.add(Number(item.owner)===Number(view.playerIndex)?'effect-pill-mine':'effect-pill-opp');
+        icon.innerHTML=this.window.mobileUmbrellaIcon();
+      }
       pill.appendChild(icon);
       pill.appendChild(makeElement(this.document, 'span', 'effect-pill-label', item.ability));
       const tip = makeElement(this.document, 'span', 'effect-pill-tooltip');
@@ -887,7 +893,9 @@ export class FateAuthoritativeV3SinglePlayerScreen {
       endTurn.hidden = !!view.state.outcome;
     }
     this.renderOpponentHand(ai.handCount);
-    this.renderHand(human.hand || []);
+    const masked=view.state.statuses?.some(s=>s.type==='POOP_THROW' && s.playerIndex===view.state.players.indexOf(human) && s.activeFromTurn===view.state.turn);
+    this.renderHand(human.hand || [],masked);
+    this.window.syncPoopThrow?.(this,masked?String(view.state.turn):null);
     this.renderBoard(view.state.board);
     this.renderStatusRails(view);
     this.renderActions();
@@ -944,13 +952,20 @@ export class FateAuthoritativeV3SinglePlayerScreen {
     return element;
   }
 
-  renderHand(cards){
+  renderHand(cards,masked=false){
     cards=cards.filter(card=>!this.window.isSebastianFishHidden?.(card));
     const root = this.document.getElementById('hand-cards');
     if(!root) return;
     root.replaceChildren();
     for(const card of cards){
       const element = this.cardElement(card, 'fate-v3-hand-card');
+      if(masked){
+        const art=this.document.createElement('img');
+        art.src='gorillatoken.png';
+        art.alt='Gorilla Poop';
+        art.style.cssText='width:100%;height:100%;object-fit:contain';
+        element.replaceChildren(art);
+      }
       element.dataset.fateV3HandIid = card.iid;
       element.draggable = true;
       element.addEventListener('pointerdown', event=>{

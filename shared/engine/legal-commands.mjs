@@ -1,3 +1,4 @@
+import {opponentAlondraBlocksSupporterSet} from './modifiers.mjs';
 import {supporterFaceDownAllowed} from './cards/yachimata.mjs';
 import {supporterAllowance} from './four-player-seats.mjs';
 import {emeraldChildrenEligible,emeraldChildrenFreeSet} from './emerald-children.mjs';
@@ -35,16 +36,7 @@ function ownSetDestination(state, playerIndex, destination){
   return owner === -1 || owner === playerIndex;
 }
 
-function opponentAlondraBlocksSupporterSet(state, playerIndex, destination){
-  return boardEntries(state).some(entry=>
-    entry.z === Number(destination.z)
-    && runtimeRuleId(entry.card) === '14'
-    && controllerOf(entry.card) !== Number(playerIndex)
-    && !isEffectSourceSuppressed(state, entry)
-    && Math.abs(entry.r - Number(destination.r))
-      + Math.abs(entry.c - Number(destination.c)) === 1
-  );
-}
+
 
 function ruleForCard(card, state){
   if(['37','bh05'].includes(String(card?.id)) && runtimeRuleId(card)==='93')return cardRule('93',state);
@@ -375,7 +367,7 @@ export function legalCommandTemplates(state, playerIndex){
   }
   const moraleAllowsConsolidation = moraleConsolidationsUsed(state, player) < moraleConsolidationLimit(state, player);
   for(const card of state.players[player].hand){
-    if(card.counters?.whisperLandscapeToken === true || card.counters?.fishCounter === true) continue;
+    if(card.counters?.whisperLandscapeToken || card.counters?.fishCounter || card.statuses?.includes('CANNOT_CONSOLIDATE')) continue;
     if(!moraleAllowsConsolidation) continue;
     if(String(card.type || '') === 'Supporter') continue;
     const tributeCandidates = boardEntries(state)
@@ -439,13 +431,6 @@ export function legalCommandTemplates(state, playerIndex){
         );
         if(colomboRestricted && tributes.some(entry=>entry.z !== destination.z)) continue;
         if(!consolidationPlacementCheck(state, card, player, destination, tributes.map(entry=>entry.card.iid)).ok) continue;
-        const preview = placementPreview(
-          state,
-          player,
-          card,
-          {z:destination.z, r:destination.r, c:destination.c},
-          tributes.map(entry=>entry.card.iid)
-        );
         // Placement legality is independent of whether an auto-activated
         // effect currently has a legal target. The card is consolidated first;
         // an unavailable optional/activate effect then cleanly fizzles, exactly
@@ -490,7 +475,8 @@ export function legalCommandTemplates(state, playerIndex){
     }
     // Single-player parity: during the active main phase a player may manually
     // discard any controlled board card except immutable ALPINE Infantry.
-    if(String(entry.card.id || '') !== '76'){
+    if(String(entry.card.id || '') !== '76' &&
+      !squareStatuses(state,entry,'FIELD_LEAVE_LOCKED').some(status=>Number(status.blockedPlayer)===player)){
       commands.push({
         type:'DISCARD_CARD',
         payload:{targetIid:entry.card.iid, sourceIid:entry.card.iid, reason:'MANUAL_DISCARD'}
@@ -512,6 +498,7 @@ export function legalCommandTemplates(state, playerIndex){
       && rule.program
       && !isEffectSourceSuppressed(state, entry)
       && !zoneActionBlock(state, player, entry.z)
+      && (runtimeRuleId(entry.card)!=='134' || (!entry.card.faceDown && Number(entry.card.counters?.gatchaCounters||0)>=2))
       && (runtimeRuleId(entry.card)!=='bh01' || Number(entry.card.counters?.braveHorizonsCounters||0)>=2)
       && (runtimeRuleId(entry.card)!=='36' || Number(entry.card.counters?.deterranceCounters||0)>=1)
       && (runtimeRuleId(entry.card)!=='86' || (Number(entry.card.counters?.boleslawCounters||0)>=2

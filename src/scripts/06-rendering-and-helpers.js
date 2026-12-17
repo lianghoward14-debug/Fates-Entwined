@@ -506,7 +506,7 @@ function isElectronCardImageRuntime() {
 }
 function getRuntimeCardImageSrc(src, role) {
   if(/^128\.png(?:[?#]|$)/.test(String(src||'')))return '128.png?v=6d09e4276551';
-  const refreshedArtVersions={"20":"20261211-shield-wall","86": "20261125-new-art", "103": "20261125-new-art", "bh21": "eafe10d4d5b1", "108": "3a31783c0a90", "109": "20261109-new-art", "110": "9a612fa44a10", "111": "74d40b6aa868", "112": "e4f6f817509c", "113": "6f1a7a14be76", "114": "311af41dcce1", "115": "b85cd436dea2", "116": "b779d5cc4592", "117": "4b8a523f8e83", "118": "3c4bd09948da", "120": "b549245e0626"};
+  const refreshedArtVersions={"136":"garden3","20":"20261211-shield-wall","86": "20261125-new-art", "103": "20261125-new-art", "bh21": "eafe10d4d5b1", "108": "3a31783c0a90", "109": "20261109-new-art", "110": "9a612fa44a10", "111": "74d40b6aa868", "112": "e4f6f817509c", "113": "6f1a7a14be76", "114": "311af41dcce1", "115": "b85cd436dea2", "116": "b779d5cc4592", "117": "4b8a523f8e83", "118": "3c4bd09948da", "120": "b549245e0626"};
   const refreshedArtId=String(src||'').split(/[.?]/)[0];
   if(refreshedArtVersions[refreshedArtId]) src=refreshedArtId+'.png?v='+refreshedArtVersions[refreshedArtId];
   if(/^109\.png(?:[?#]|$)/.test(String(src||'')))return src;
@@ -671,6 +671,11 @@ function getCachedZoneScore(z, player) {
   if(!_renderCalcCache || typeof getZoneScore !== 'function') return getZoneScore(z, player);
   const key = z + ':' + player;
   if(_renderCalcCache.zoneScores.has(key)) return _renderCalcCache.zoneScores.get(key);
+  if(G?._expedition?.milestone){
+    const total=getZoneScore(z,player);
+    _renderCalcCache.zoneScores.set(key,total);
+    return total;
+  }
   let score = getCachedBaseZoneScore(z, player);
   if(G?._phase7CurrentMultiplayer === true && typeof applyMoraleZoneFatePenalty === 'function'){
     score = applyMoraleZoneFatePenalty(score, player);
@@ -1558,7 +1563,7 @@ function getHandRenderSignature() {
   const tutorialSig = typeof tutorialHandRenderStateSignature === 'function' ? tutorialHandRenderStateSignature() : '';
   const hand = G.players?.[cp]?.hand || [];
   return [
-    cp, G.currentPlayer, G.phase, canActFromHand ? 1 : 0, canInspectHand ? 1 : 0, G.selectedHandCard ?? '',
+    cp, G.currentPlayer, G.phase, window.isPoopHand?.(cp), canActFromHand ? 1 : 0, canInspectHand ? 1 : 0, G.selectedHandCard ?? '',
     G.supportsPlacedThisTurn, G.maxSupportsPerTurn, G.extraSupportsThisTurn,
     JSON.stringify(G.supportersSetForCapThisTurn || []),
     JSON.stringify(G._bh24DefenseInDepth || []), JSON.stringify(G._phase7Statuses || []) + ":seat:" + (window.getFourPlayerStatusSeat?.()??''),
@@ -3945,7 +3950,7 @@ function patchChangedBoardCells(nextCellSigs, prevCellSigs) {
 function renderBoard() {
   const board = document.getElementById('board');
   if(!board || typeof G === 'undefined' || !G || !G.board) return;
-  window.FuaGarden?.observe(board);
+  window.FuaGarden?.observe();
   const expandedContestedRow = window.FATE_ZONE_CONTROL_REWORK_ENABLED !== false
     && window.FATE_EXPANDED_CONTESTED_ROW_ENABLED !== false
     && G.board.some(function(zone){ return Array.isArray(zone?.[1]) && zone[1].length > 3; });
@@ -4362,6 +4367,8 @@ if(typeof window !== 'undefined') window.getStatusEffectIcon = getStatusEffectIc
 // authoritative single-player screen. Card rules remain engine-owned; this
 // descriptor only selects the established transient crest and label.
 function getAuthoritativeEffectOverlayDescriptor(event, source, target) {
+  if(event?.type==='FATE_CHANGED' && event.reason==='SOCIETAL_PARASITE' && source && !source.hidden && !isHiddenEffectForViewer(source))
+    return {kind:'societal_parasite',label:'Societal Parasite'};
   // Conceal the source's identity, not the public Fate delta on its target.
   if(source?.faceDown) return null;
   const type = String(event?.type || '').toUpperCase();
@@ -4597,6 +4604,7 @@ function renderHand() {
     return;
   }
   const cp = getPerspectivePlayerIndex();
+  window.syncLocalPoopThrow?.(cp);
   const canActFromHand = (cp === G.currentPlayer) && !window.isFourPlayerHandReadOnly?.();
   const canInspectHand = !G._isSpectator || G._onlineRole === 'spectator';
   const visibleHandPlayer = ((G._fourPlayerOnline?window.getLiveFourPlayerVisiblePlayer?.(cp):G._fourPlayer && window.getFourPlayerVisiblePlayer?.(cp))) || G.players[cp];
@@ -4665,13 +4673,14 @@ function renderHand() {
       },{once:true});
     }
     const fate = getLiveCardFate(card);
-    const runtimeImg = !spectatorHidden && card.img ? getRuntimeCardImageSrc(card.img, 'hand') : '';
+    const masked=!spectatorHidden && window.isPoopHand?.(cp);
+    const runtimeImg = masked ? 'gorillatoken.png' : !spectatorHidden && card.img ? getRuntimeCardImageSrc(card.img, 'hand') : '';
     const handEffectRows = typeof getHandCardEffectModifiers === 'function' ? getHandCardEffectModifiers(card) : [];
     const handEffectSig = JSON.stringify(handEffectRows);
     const visualSig = [runtimeImg, card.img || '', card.name || '', card.aff || '', fate, handEffectSig].join('|');
     if(el.__fateHandVisualSig !== visualSig){
       el.__fateHandVisualSig = visualSig;
-      el.innerHTML=spectatorHidden ? '<div class="opp-card-back" aria-label="Hidden card"></div>' : `
+      el.innerHTML=masked ? '<div class="bc-art"><img src="gorillatoken.png" alt="Gorilla Poop"></div>' : spectatorHidden ? '<div class="opp-card-back" aria-label="Hidden card"></div>' : `
         <div class="bc-art">${card.img?`<img src="${runtimeImg}" alt="${escapePlacementAnimHtml(card.name)}" decoding="async" loading="eager" fetchpriority="high" data-full-src="${getFullCardImageFallbackSrc(runtimeImg)}" onerror="this.onerror=null;this.src=this.dataset.fullSrc||'${runtimeImg}';">`:''}<span class="bc-ico" style="${card.img?'display:none':''}">${getAffIcon(card.aff)}</span></div>
         <div class="bc-fate">${fate}</div>
         <div class="bc-name">${escapePlacementAnimHtml(card.name)}</div>
@@ -4734,7 +4743,7 @@ function getActiveHandLimit(player) {
       && String(card.id || '') === 'bh03'
       && card._bh03OpponentHand === true
       && card._bh03HandLimitPendingUntilTurnStart !== true;
-  }) ? 6 : 12;
+  }) ? Math.max(6,hand.filter(c=>c.id==="parakeettoken"||c._bh03OpponentHand).length) : Math.max(12,hand.filter(c=>c.id==="parakeettoken").length);
 }
 
 function isAliPendingTransferForOriginalOwner(card, player) {
@@ -4783,7 +4792,7 @@ function enforceHandLimit(player, options = {}) {
     const autoDiscarded = [];
     while(getHandLimitCount(player) > handLimit){
       const discardIndex = G.players[player].hand.map(function(card, index){ return {card:card,index:index}; }).reverse().find(function(entry){
-        return !(entry.card && String(entry.card.id || '') === 'bh03' && (entry.card._bh03OpponentHand === true || entry.card._bh03TransferPending === true));
+        return entry.card?.id!=='parakeettoken' && !(entry.card && String(entry.card.id || '') === 'bh03' && (entry.card._bh03OpponentHand === true || entry.card._bh03TransferPending === true));
       });
       if(!discardIndex) break;
       const card = G.players[player].hand.splice(discardIndex.index, 1)[0];
@@ -4836,7 +4845,7 @@ function openHandLimitDiscardModal(player) {
   const viewer = getPerspectivePlayerIndex();
   const isViewer = player === viewer;
   const cards = p.hand.filter(function(card){
-    return !(card && String(card.id || '') === 'bh03' && (card._bh03OpponentHand === true || card._bh03TransferPending === true));
+    return card?.id!=='parakeettoken' && !(card && String(card.id || '') === 'bh03' && (card._bh03OpponentHand === true || card._bh03TransferPending === true));
   });
   const bodyHtml = `
     <div class="hand-limit-discard" data-player="${player}" data-hand-limit="${handLimit}" data-needed="${needed}" data-hand-signature="${escapePlacementAnimHtml(handSignature)}">
@@ -5882,6 +5891,13 @@ function renderTopbarEffects() {
   if(typeof normalizeRiveraEffects === 'function') normalizeRiveraEffects();
   const allEffects = [];
   allEffects.push(...getMerchantStatusBanners(G));
+  for(const owner of [0,1]){
+    if(G._timeStopSide!==owner && !(G._phase7Statuses||[]).some(st=>st.type==='TIME_STOP' && st.playerIndex===owner))continue;
+    const boss=(G._fourPlayer||G._fourPlayerOnline)&&owner===1;
+    allEffects.push({owner,icon:'⌛',label:'Time Stop',cardName:'Sorcerer of Curses (Sasabiki)',cardAbility:'Time Stop',
+      cardEffect:(boss?'Draw one fewer card':'Skip the next normal draw')+' and skip timed card effects next turn.',
+      extraClass:'effect-pill-chaparral',statusInstanceKey:'time-stop:'+owner});
+  }
   allEffects.push(...(window.getYachimataBanners?.()||[]));
   if(G._fourPlayer && G.players[0]?._emeraldDrawPhaseLocked)allEffects.push({icon:getStatusEffectIcon('emerald-draw-lock'),label:'Draw Phase Locked',cardName:'The Children with Emerald Eyes',cardAbility:'Draw Phase Locked',cardEffect:'This ally cannot draw during their Draw Phase. Other card effects can still draw cards.',owner:0,extraClass:'effect-pill-chaparral'});
   const saboteurBanner=getSaboteurStatusBanner(G);
@@ -7337,7 +7353,7 @@ function buildCardDetailTrackerHTML(card, viewerP, hideCard) {
     const {empty,amount,active}=window.FuaGarden.aura({...pos,card:G.board[pos.z][pos.r][pos.c]});
     label="The School's Flower Bed";
     value='Aura: +'+amount+' Fate';
-    sub=active ? empty+' empty square'+(empty===1?'':'s')+' × '+(4+getWhisperAuraPotencyBoost({...pos,card}))+' Fate' : 'Aura suppressed';
+    sub=active ? empty+' empty square'+(empty===1?'':'s')+' × '+(3+getWhisperAuraPotencyBoost({...pos,card}))+' Fate' : 'Aura suppressed';
   } else if(trackerId==='106'){
     const turns=Math.max(0,Number(card.counters?.joseFieldTurns ?? card._joseFieldTurns)||0);
     const untilNext=3-(turns%3);
@@ -7648,7 +7664,7 @@ function discardBerkeleyHomelessWithHandCost(card, z, r, c, options = {}) {
     renderBoardActionForPlayer(actionPlayer, {hand:true, piles:true});
     return true;
   }
-  const hand = G.players[actionPlayer].hand;
+  const hand = G.players[actionPlayer].hand.filter(c=>c.id!=='parakeettoken');
   if(hand.length < 2){
     toast('Cannot discard Berkeley Homeless - you need 2 cards in hand to expend');
     return true;
@@ -7678,6 +7694,9 @@ function discardBerkeleyHomelessWithHandCost(card, z, r, c, options = {}) {
 }
 
 function openCardDetail(card, fromHand=false, fromBoard=false) {
+  if(card && fromHand && window.isPoopHand?.(G.currentPlayer) && G.players[G.currentPlayer].hand.some(c=>c.iid===card.iid)){
+    card={iid:card.iid,id:'gorillatoken',owner:card.owner,img:'gorillatoken.png',name:'Gorilla Poop',ability:'Disgusting!',effect:'This card replaces the visuals of all cards in your hand.'};
+  }
   if(fromBoard && typeof G !== 'undefined' && G && G._consolidating) return;
   if(!card){
     if(G.selectedHandCard!==null) card=G.players[G.currentPlayer].hand[G.selectedHandCard];
@@ -7838,6 +7857,8 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
     if(Number.isInteger(G.viewerPlayerIndex)) return G.viewerPlayerIndex;
     return null;
   };
+  // Display the disguise, but build placement and activation actions from the actual slot.
+  if(card.id==='gorillatoken')card=G.players[G.currentPlayer].hand.find(c=>c.iid===card.iid)||card;
   const handActionPlayer = G._onlineRoomCode
     ? resolveOnlineActionPlayer('card detail hand actions')
     : getPerspectivePlayerIndex();
@@ -7933,7 +7954,7 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
     if(window.canMarkFourPlayerCard?.(bc)){
       const mark=document.createElement('button');
       mark.className='btn sm pri';
-      const refreshMark=()=>{mark.textContent=bc._fourPlayerProtected?'Unmark':'Mark';mark.setAttribute('aria-pressed',String(!!bc._fourPlayerProtected));mark.title='Marked cards cannot be used or targeted by allied AI. Unmark to allow it again.';};
+      const refreshMark=()=>{mark.textContent=bc._fourPlayerProtected?'Unmark':'Mark';mark.setAttribute('aria-pressed',String(!!bc._fourPlayerProtected));mark.title='Marked cards cannot be used or targeted by other allies. Unmark to allow it again.';};
       refreshMark();
       mark.onclick=()=>{
         if(G.board?.[z]?.[r]?.[c]!==bc || !window.canMarkFourPlayerCard?.(bc))return;
@@ -7949,7 +7970,7 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
       };
       const markWrap=document.createElement('span');markWrap.className='fourplayer-mark-help';
       const help=document.createElement('span');help.className='fourplayer-mark-tooltip';help.id='fourplayer-mark-tooltip';help.setAttribute('role','tooltip');
-      help.textContent='Mark this card to protect it from allied AI. They will not use it for consolidation, move it, discard it, or activate its effects. Click Unmark to let them use it again.';
+      help.textContent='Mark this card to protect it from teammates and allied AI. They will not use it for consolidation, move it, discard it, or activate its effects. Click Unmark to let them use it again.';
       mark.setAttribute('aria-describedby',help.id);markWrap.append(mark,help);acts.appendChild(markWrap);
     }
     const boardActionPlayer = G._onlineRoomCode
@@ -7998,7 +8019,7 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
         // No button needed — coordinators are automatic
       } else if(bc.type==='Initiator' && bc.effectUsedInitial && !['38','40'].includes(typeof getCardRuntimeEffectId === 'function' ? getCardRuntimeEffectId(bc) : String(bc.id || ''))){
         // Initiator already fired — no button
-      } else if((bc.type==='Improvisor' && !['36','40','86','102','103','104','105','121','128','bh16','bh01'].includes(String(bc.id || ''))) || bc.id==='89'){
+      } else if((bc.type==='Improvisor' && !['36','40','86','102','103','104','105','121','128','134','bh16','bh01'].includes(String(bc.id || ''))) || bc.id==='89'){
         // Improvisors are conditional/reactive and should not show a manual activation button.
       } else {
         const act=document.createElement('button');
@@ -8007,7 +8028,7 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
           ? 'Move'
           : (String(bc.id || '') === '120' ? 'Daring Adventures'
           : (String(bc.id || '') === '36' ? 'Expend 1 counter'
-          : (String(bc.id || '') === '86' || String(bc.id || '') === '103' ? 'Expend 2 counters'
+          : (bc.id==='134' || String(bc.id || '') === '86' || String(bc.id || '') === '103' ? 'Expend 2 counters'
           : (String(bc.id || '') === '121' ? 'Expend 1 counter'
           : (String(bc.id || '') === '38' ? 'Fat Fuck' : (String(bc.id || '') === 'bh16' ? 'Storm of Ten Thousand Blades' : (String(bc.id || '') === '20' ? 'Shield Wall' : 'Activate Effect')))))));
         act.onclick=()=>{playEffectActivationButtonSound(); closeModal(); triggerCharacterEffect(bc,z,r,c);};
@@ -8556,7 +8577,7 @@ function pickAnyBoardCard(owner, callback) {
   }, (chosen)=>{
     if(!chosen.length) return;
     const picked = entries.find(e=>e.card===chosen[0]);
-    if(picked && callback) callback(picked.card, picked.z, picked.r, picked.c);
+    if(picked && callback) window.resolveSinglePick(callback,picked.card,picked.z,picked.r,picked.c);
   });
 }
 
@@ -8627,7 +8648,7 @@ function pickCardInZone(z, prompt, callback, filter=null, onCancel=null, sourceC
   return showZonePicker(z, prompt, entries, 1, viewerP, (chosen)=>{
     if(!chosen.length) return;
     const picked = chosen[0];
-    callback(picked.card, picked.z, picked.r, picked.c);
+    window.resolveSinglePick(callback,picked.card,picked.z,picked.r,picked.c);
   }, filter, onCancel, sourceCard);
 }
 
@@ -11396,9 +11417,7 @@ function showConsolidationCinematic(card, opts) {
     cardWrap.appendChild(fb);
   }
   overlay.appendChild(cardWrap);
-  var rarityFx = String(card.id) === "136" && window.FuaGarden
-    ? window.FuaGarden.mount(overlay,timing.overlayRemoveAt,opts.playSfx !== false)
-    : window.FateRarityConsolidationFx?.mount(overlay, card, {
+  var rarityFx = window.FateRarityConsolidationFx?.mount(overlay, card, {
     rarity:rarity, image:cardWrap.querySelector('img'), duration:timing.overlayRemoveAt, playSfx:opts.playSfx !== false && String(card.id || '') !== 'whisper17',
     tributeCount:Array.isArray(opts.tributes) ? opts.tributes.length : (opts.tributeCount ?? card._cinematicTributeCount ?? 0)
   });
@@ -12265,7 +12284,7 @@ function pickCardFromAnyZone(prompt, callback, filter) {
   }, function(chosenEntries){
     if(!chosenEntries.length) return;
     const picked = chosenEntries[0];
-    if(picked) callback(picked.card, picked.z, picked.r, picked.c);
+    if(picked) window.resolveSinglePick(callback,picked.card,picked.z,picked.r,picked.c);
   });
   return;
   const body = document.createElement('div');
@@ -12364,7 +12383,7 @@ function showFaceDownEffectChoice(card, onFlip, onActivate, options = {}) {
   const portraitId = ({'101':126,'102':127,'103':128})[String(card?.id)] || card?.pfpId
     || (/^bh0?(\d+)$/i.test(String(card?.id)) ? 100 + Number(String(card.id).match(/\d+/)[0]) : Number(card?.id));
   const dedicatedPortrait = String(card?.id) === '107' ? 'pfp/card-107-portrait.svg?v=20261010' : ['104','105','106'].includes(String(card?.id)) ? 'pfp/card-'+card.id+'-portrait.png?v=20261009' : '';
-  const art=e(dedicatedPortrait || card?.cinematicPortrait || (portraitId ? (typeof PFP_PATH === 'function' ? PFP_PATH(portraitId, 'square') : 'pfp/pfp'+portraitId+'.png') : card?.runtimeImg || card?.img || 'back.png'));
+  const art=e(window.FateActivationBanner?.portraitFor?.(card) || dedicatedPortrait || card?.cinematicPortrait || (portraitId ? (typeof PFP_PATH === 'function' ? PFP_PATH(portraitId, 'square') : 'pfp/pfp'+portraitId+'.png') : card?.runtimeImg || card?.img || 'back.png'));
   showModal(title,
     '<section class="hidden-effect-choice tactical-choice'+(placement?' placement-choice':'')+'"><aside class="tactical-art"><img src="'+art+'" alt=""><div class="tactical-art-shade"></div>'+(placement?'':'<span class="tactical-edition">HIDDEN IN PLAIN SIGHT</span>')+'<div class="tactical-identity"><small>'+e(card?.ability || 'Tactical decision')+'</small><h3>'+e(card?.name || 'Your card')+'</h3></div></aside>'+
     '<div class="tactical-content"><div class="hidden-effect-eyebrow">YOUR NEXT MOVE</div><h3>'+title+'</h3><p>'+e(options.description || 'Control what your opponent sees.')+'</p><div class="hidden-effect-options">'+

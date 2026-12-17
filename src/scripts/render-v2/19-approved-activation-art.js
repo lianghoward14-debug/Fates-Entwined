@@ -384,6 +384,71 @@ function drawKotohaMoonbound(ctx,t,w=700,h=430){
  const halo=ease((t-.45)/.25);for(let j=0;j<12;j++){ctx.save();ctx.rotate(j*Math.PI/6);ctx.translate(0,-131*(.7+.3*halo));path('M0-4V4M-4 0H4','#e3d2a7',halo*.8,1.4);ctx.restore();}ctx.restore();
 }
 function draw(ctx,id,t,w=700,h=430,options={}){
+function drawEncoreChoice(ctx,id,t,w,h,j=0){
+ctx.save();try{ctx.clearRect(0,0,w,h);ctx.translate(w/2,h/2);let scale=Math.min(w/700,h/430);ctx.scale(scale,scale);
+const c=ctx,clamp=x=>Math.max(0,Math.min(x,1)),ease=x=>1-(1-clamp(x))**3,T=Math.PI*2,P=Math.PI,S=Math.sin,C=Math.cos,u=t*T,m=ease(t*3),h1=ease((t-.35)*4),sec=t*2,A=(s,d)=>clamp((sec-s)/d),E=(s,d)=>ease(A(s,d)),B=(s,d)=>S(P*A(s,d)),D=[-1,1],fade=(z,f)=>{c.save();c.globalAlpha*=clamp(z);f();c.restore()},trace=(N,f,k,w=1.6)=>L(Array.from({length:N},(_,i)=>f(i/(N-1))),k,w),a=id==='10'?'#daabff':'#ffb382',b='#ffe586',gold='#ffe19b',white='#fff3db';
+ctx.globalAlpha*=clamp(10*t)*clamp(8*(1-t));ctx.lineJoin=ctx.lineCap='round';ctx.shadowColor=a;ctx.shadowBlur=6;
+function line(p,c=gold,w=1.8,fill=false){
+ ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.lineWidth=w;ctx.strokeStyle=c;if(fill){ctx.fillStyle=c;ctx.fill()}else ctx.stroke()
+}
+function oval(x,y,w,h,c,fill=false,r=0){ctx.beginPath();ctx.ellipse(x,y,Math.abs(w),Math.abs(h),r,0,T);ctx.lineWidth=1.8;ctx.strokeStyle=c;ctx.fillStyle=c;fill?ctx.fill():ctx.stroke()}
+function local(x,y,r,s,fn){ctx.save();ctx.translate(x,y);ctx.rotate(r);ctx.scale(s,s);fn();ctx.restore()}
+function burst(x,y,q,c,n=18,R=70){
+ if(q<=0||q>=1)return;
+ ctx.save();ctx.globalAlpha*=1-q*q;for(let i=0;i<n;i++)local(x,y,i*2.4,1,()=>{const d=R*(.4+i%7*.1)*ease(q);line([[d*q,0],[d,0]],i%2?c:gold,i%3?1.6:3)});ctx.restore()
+}
+const L=(p,k=a,w=2)=>line(p,k,w),O=(x,y,r,k=a)=>oval(x,y,r,r,k),each=(N,f)=>{for(let i=0;i<N;i++)f(i,i*T/N)},at=local;
+function path(s,k=a,fill='#111328'){let P=new Path2D(s);if(fill){c.fillStyle=fill;c.fill(P)}c.strokeStyle=k;c.lineWidth=2;c.stroke(P)}
+function star(x,y,r,k=gold,d=0){at(x,y,d,r/12,()=>path('M0 -14 Q1 -1 11 0 Q1 1 0 14 Q-1 1 -11 0 Q-1 -1 0 -14Z',k,k))}
+function halo(x,y,r,k){let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,k+'88');g.addColorStop(1,k+'00');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)}
+function dust(N=65){each(N,i=>fade(.46+.37*S(i+u*2),()=>star(291*C(i*31),170*S(i*23),1+i%4,i%3?a:gold,u)))}
+function lens(x,y,r,tilt){at(x,y,tilt,r,()=>{halo(0,0,176,a);each(9,i=>{let rr=232-13*i;fade(.45+.37*S(i+u),()=>oval(0,0,rr,43-i*2,i%3?a:gold))});oval(0,0,76,76,'#050515',true);O(0,0,76,white);O(0,0,82,a);each(4,i=>trace(70,l=>[246*l-123,-(93+i*3)*S(P*l)**3],i%2?b:a,1.6));trace(72,l=>[231*C(l*P),36*S(l*P)],white,3);each(5,i=>{let d=i*1.256+u*1.7;if(S(d)>0||Math.abs(C(d))>.39)star(202*C(d),36*S(d),9,gold,d)})})}
+if(id==='81'){const j=0,W=white,a='#ffcd90',exit=A(1.56,.42)**2,beat=(s,d)=>Math.exp(-(((sec-s)/d)**2)),sm=(s,d)=>(1-C(P*A(s,d)))/2;c.shadowColor=a;
+function spray(x,y,s,k=a,size=1){let p=A(s,.54);if(!p||p>=1)return;fade(1-p*p,()=>each(19,i=>{let dx=C(i*17)*(45+i*6)*size,dy=-(50+130*S(i*8)**2)*size;L([[x+dx*p,y+dy*p+149*p*p],[x+dx*(p-.057),y+dy*(p-.057)+149*(p-.057)**2]],i%3?k:gold,1+i%3)}))}
+function shell(x,y,r,size,k=a){at(x,y,r,size,()=>{path('M-53 7Q-45 -30 0 -32Q46 -30 53 7Q16 26 -53 7Z',gold,'#433043');trace(32,p=>[88*p-44,5-28*S(P*p)],k);each(9,i=>{let d=(i+.5)*P/9;L([[45*C(d),4-27*S(d)],[51*C(d),5-36*S(d)]],gold,3)});L([[-17,2],[-3,-1],[8,0]],k,1.5)})}
+function steam(x,y,l){each(3,i=>{let p=(t*2+i*.33)%1;fade(l*S(p*P),()=>trace(16,q=>[x+(i-1)*31+9*S(7*q+u*3+i),y-49*p-55*q],W,1.6))})}
+
+const landings=[
+[[-246,-86],[185,-123],[-158,114],[251,55],[-33,-122]],
+[[-235,82],[234,89],[-175,-95],[172,-99],[0,-140]],
+[[-242,-112],[-144,67],[30,-105],[230,-54],[170,135]],
+[[246,-118],[-247,108],[184,64],[-179,-71],[4,-136]],
+[[-248,31],[249,-25],[-120,-125],[117,-124],[0,118]]
+][j],lid=E(.28,.82),boil=1-E(.92,.7);
+steam(0,-15,m*boil)
+at(0,38+54*exit,.026*S(9*u)*boil,1.26*m,()=>{
+D.forEach(d=>oval(d*115,7,22,12,gold));path('M-118 -18H118L89 94H-89Z',a,'#302037')
+trace(57,k=>[200*k-100,66+12*S(P*k)],gold,2)
+oval(0,-18,120,16,'#673d3b',true);oval(0,-18,120,16,gold)
+each(10,i=>{let r=(t*4+.382*i)%1;fade(boil*S(P*r),()=>O(90*S(i*7),-15-r*48,2+6*r,white))})
+fade(1-E(.56,.58),()=>at(181*lid,-34-94*B(.28,1.13),4.6*lid,1,()=>{path('M-117 0Q-88 -41 0 -41Q85 -41 117 0Z',a,'#35233b');oval(0,0,118,10,gold);O(0,-51,11,gold)}))
+})
+each(5,i=>{let start=.29+.14*i,p=A(start,.86),[x,y]=landings[i],land=beat(start+.86,.065),f=sm(start,.86)
+if(!p)return
+let xx=x*f+S(P*p)*[24*C(i*3),0,90*C(i*2),-56*S(i+2),49*C(i)][j],yy=16+(y-16)*f-(y<0?64:153)*S(P*p)
+spray(0,16,start,gold,.42)
+at(xx,yy,(i%2?1:-1)*((j===1?P:2*P)*(p-1)+.28*S(i+2)),.4+f*(j===4?1.12:.94),()=>{c.scale(1+.18*land,1-.24*land);halo(0,0,60*land,gold);shell(0,0,0,1)})
+})
+
+}else if(id==='67'){const k=0;
+let p=E(.6,.86),close=E(1.4,.44),x=-207+414*p;at(0,0,0,m*(1-close),()=>{
+path('M-219 -118H219V73H39L-39 139V73H-219Z',gold,k===1?'#163a3d':'#2c243a');L([[-206,52],[-206,-105],[206,-105],[206,52]],a,1.3);
+each(3,i=>{let y=-67+45*i,end=161-31*i;each(4,j=>{let l=-168+(end+168)*j/4,r=l+(end+168)/4-8;if(r>x)L([[Math.max(x,l),y],[r,y]],i===1?a:white,6)})});
+if(k===2)fade(1-p,()=>path('M168 -117L218 -67H168Z',a));if(k===3)D.forEach(j=>arc(256*j,-19,28,68,j>0?-1.57:1.57,a));
+at(x,-18,-.17,1,()=>{path('M-29 -89H29V89H-29Z',gold,k===1?'#95684f':'#723938');L([[-28,42],[28,42]],white,5);each(4,i=>L([[-15,-61+i*9],[15,-61+i*9]],a,1))});
+if(k===1||k===4)each(43,i=>{let q=(i*.618+t*4)%1;fade(S(P*q)*S(P*p),()=>oval(x-22-q*83,121*q*q-86+69*S(i),2,2,silver,true))})
+});if(k===4)pulse(0,0,1.56)}
+
+else{
+const p=E(.18,.78),size=1.32,twist=[-.43,.32,-.14,-.53,.08][j];dust(39);
+D.forEach(d=>{const f=1-p,angle=u*(j===1?2:1),X=[149*f,164*f*C(angle),158*f,180*f*f,147*f*C(angle*.6)][j],Y=[71*S(u)*f,117*f*S(angle),94*f*C(angle),82*f*S(angle*2),109*f*S(angle*.6)][j];lens(d*X,d*Y,.66*m,d*angle)});
+const impact=Math.exp(-(((sec-.93)/.13)**2));let tilt=twist+(j===1?.66*(1-h1):j===2?.25*S(u*2):j===4?1.17*(1-h1):0)
+lens(0,0,(size+.06*impact)*h1,tilt);burst(0,0,A(.93,.8),gold,39,287);halo(0,0,1+74*impact,white);
+if(j===2||j===4)fade(B(.93,.86),()=>oval(0,0,303*E(.93,.86),163*E(.93,.86),a,false,tilt))
+if(j===3)fade(B(.91,.64),()=>at(0,0,tilt,1,()=>L([[-322,0],[322,0]],white,4)))
+}
+}finally{ctx.restore()}}
+if(['10','67','81'].includes(String(id)))return drawEncoreChoice(ctx,String(id),t,w,h);
 if(String(id)==='123')return drawKotohaMoonbound(ctx,t,w,h);
 if(['121','122','124','125','126','127'].includes(String(id)))return drawRecentSignature(ctx,String(id),t,w,h);
 if(String(id)==='130')return drawNytressSunward(ctx,t,w,h);

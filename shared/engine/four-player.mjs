@@ -44,14 +44,14 @@ export function createFourPlayerState(input){
   return base;
 }
 
-export function commandTouchesProtectedCard(state,command){
-  const protectedCards=state.board.flat(2).filter(card=>card?.aiProtected && Number(card.controller??card.owner)===0);
+export function commandTouchesProtectedCard(state,command,seatId=null){
+  const protectedCards=state.board.flat(2).filter(card=>card?.aiProtected && card.seatId!==seatId && Number(card.controller??card.owner)===0);
   const values=new Set();
   const visit=value=>{if(typeof value==='string')values.add(value);else if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object')Object.values(value).forEach(visit);};
   visit(command.payload);
   if(protectedCards.some(card=>values.has(card.iid)))return true;
   const d=command.payload?.destination;
-  return !!(d && state.board[d.z]?.[d.r]?.[d.c]?.aiProtected);
+  return !!d && protectedCards.includes(state.board[d.z]?.[d.r]?.[d.c]);
 }
 
 function rejection(code,reason){return {ok:false,rejection:{code,reason}};}
@@ -85,8 +85,8 @@ export function reduceFourPlayerCommand(current,command,{playerId}={}){
     state.revision++;synchronizeSeats(state);
     return {ok:true,command:originalCommand,status:'applied',state,revision:state.revision,stateHash:canonicalHash(state),events:[]};
   }
-  if(state.fourPlayer.seats[seatId].kind==='ai' && side===0 && commandTouchesProtectedCard(state,command))
-    return rejection('AI_PROTECTED_CARD','Allied AI cannot use a marked card');
+  if(side===0 && commandTouchesProtectedCard(state,command,seatId))
+    return rejection('AI_PROTECTED_CARD','Only the owner can use a marked card');
   if(command.type==='ACTIVATE_EFFECT'){
     const card=state.board.flat(2).find(card=>card?.iid===command.payload?.sourceIid);
     if(card && Number.isInteger(card.seatId) && card.seatId!==seatId)return rejection('CARD_SEAT_MISMATCH','Only the player who controls this card can activate it');
@@ -200,6 +200,7 @@ export function projectFourPlayerState(state,playerId){
     }
   }
   return {state:projection,playerIndex:side,seatId,legalCommands:legalCommands.filter(command=>{
+    if(side===0 && commandTouchesProtectedCard(viewState,command,seatId))return false;
     if(command.type!=='ACTIVATE_EFFECT')return true;
     const card=viewState.board.flat(2).find(card=>card?.iid===command.payload?.sourceIid);
     return !Number.isInteger(card?.seatId)||card.seatId===seatId;

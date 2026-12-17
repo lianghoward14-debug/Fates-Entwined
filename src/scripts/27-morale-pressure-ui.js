@@ -965,8 +965,10 @@
     const morale = Math.max(0, Number(system?.morale?.[seat] || 0));
     const hand = handOwner ? handOwner.hand : state?.players?.[seat]?.hand;
     if(!system || morale <= 0 || !legacyMoralePenaltyActive(seat,40) || !Array.isArray(hand) || !hand.length) return null;
-    const index = Math.floor(Math.random()*hand.length);
-    const card = hand.splice(Math.max(0,Math.min(hand.length-1,index)),1)[0];
+    const eligible=hand.filter(c=>c.id!=='parakeettoken');
+    if(!eligible.length)return null;
+    const card=eligible[Math.floor(Math.random()*eligible.length)];
+    hand.splice(hand.indexOf(card),1);
     if(!card) return null;
     if(typeof window.fatePushDiscard === 'function') window.fatePushDiscard(seat,card,{sound:false});
     else if(typeof fatePushDiscard === 'function') fatePushDiscard(seat,card,{sound:false});

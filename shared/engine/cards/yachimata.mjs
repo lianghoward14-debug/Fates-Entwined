@@ -2,6 +2,7 @@
 export const YACHIMATA_STATUS = Object.freeze({
   POISON_POISON_FRUIT:{cardId:'129',name:'Poison Poison Fruit',description:'The affected side has half its normal timer on its next turn.'},
   DOCILE_TEMPERAMENT:{cardId:'135',name:'Docile Temperament',description:'On your next Call to Arms, you may reroll the offered cards once.'},
+  POOP_THROW:{cardId:'140',name:'Poop Throw',description:'Your next turn’s hand is shuffled and obscured.'},
   TO_DECEIVE:{cardId:'139',name:'To Deceive',description:'During your next turn, you may set Supporters face down. Their effects still work.'}
 });
 export function personalStatus(state,type,player,seat=state.fourPlayer?.boundSeats?.[player]){
@@ -11,7 +12,7 @@ export function personalStatus(state,type,player,seat=state.fourPlayer?.boundSea
     && (s.expiresTurn==null || state.turn<=s.expiresTurn));
 }
 export function supporterFaceDownAllowed(state,player,card){
-  return card?.type==='Supporter' && !!personalStatus(state,'TO_DECEIVE',player);
+  return card?.id==='141' || card?.type==='Supporter' && !!personalStatus(state,'TO_DECEIVE',player);
 }
 export function poisonTimerMultiplier(state){
   return personalStatus(state,'POISON_POISON_FRUIT',state.activePlayer,null)?0.5:1;
@@ -31,7 +32,7 @@ export function clearableStatusChoices(state){
     const name=YACHIMATA_STATUS[type]?.name||statusNames[type]||title(type);
     return [{value:String(index),label:name,playerIndex:type==='MORALE_DAMAGE_INFLICTED_ZERO'?s.sourceController:s.playerIndex??s.sourceController,
       description:YACHIMATA_STATUS[type]?.description||title(type),sourceIid:s.sourceIid,
-      statusId:s.statusId,positive:!['SUPPORTER_EFFECTS_BLOCKED','ZONE_ACTIONS_BLOCKED','FORT_CALVIN_WATCHER','CONSOLIDATION_COST_MODIFIER','POISON_POISON_FRUIT'].includes(type)}];
+      statusId:s.statusId,positive:!['SUPPORTER_EFFECTS_BLOCKED','ZONE_ACTIONS_BLOCKED','FORT_CALVIN_WATCHER','CONSOLIDATION_COST_MODIFIER','POISON_POISON_FRUIT','POOP_THROW'].includes(type)}];
   });
   for(const card of state.board.flat(2).filter(Boolean)){
     for(const status of card.statuses||[]){

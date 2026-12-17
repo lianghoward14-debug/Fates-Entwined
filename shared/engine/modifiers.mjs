@@ -209,7 +209,7 @@ export function effectiveFate(state, entryOrCard, ignoredDylanIid = null){
     if(sourceController !== targetController) continue;
     if(sourceId === '136'){
       const empty = state.board[source.z].reduce((n, row)=>n + row.filter(square=>square == null).length, 0);
-      modifier += empty * (4 + coordinatorAuraPotencyBoost(state, source));
+      modifier += empty * (3 + coordinatorAuraPotencyBoost(state, source));
     }
     if(sourceId === '106' && !source.card.faceDown){
       const longGameTier = Math.floor(Math.max(0, Number(source.card.counters?.joseFieldTurns) || 0) / 3);
@@ -490,6 +490,8 @@ export function isEffectImmutable(card){
 
 export function canTarget(state, source, target, operation){
   if(!target) return rejection('TARGET_NOT_FOUND', 'the target card no longer exists');
+  if(target.id==='parakeettoken' && operation?.type==='DISCARD_CARD' && findCard(state,target.iid)?.zone==='hand')
+    return rejection('CANNOT_DISCARD','Parakeet cannot be discarded from hand',{targetIid:target.iid});
   const intrinsicSelfEffect = String(source?.iid || '') === String(target.iid || '');
   if(isEffectImmutable(target) && !intrinsicSelfEffect){
     return rejection('TARGET_IMMUNE', 'the target is immune to card effects', {targetIid:target.iid});
@@ -554,4 +556,22 @@ export function recordDylanReductionUses(state){
     source.card.counters.jimmyReductionEffectCounted = true;
     state.fateReductionEffectUses[owner] += 1;
   }
+}
+
+export function opponentAlondraBlocksSupporterSet(state, playerIndex, destination){
+  return boardEntries(state).some(entry=>
+    entry.z === Number(destination.z)
+    && !entry.card.faceDown && runtimeRuleId(entry.card) === '14'
+    && controllerOf(entry.card) !== Number(playerIndex)
+    && !isEffectSourceSuppressed(state, entry)
+    && Math.abs(entry.r - Number(destination.r))
+      + Math.abs(entry.c - Number(destination.c)) === 1
+  );
+}
+
+export function zoeFieldLeaveLock(state, entry){
+  if(!entry||entry.zone&&entry.zone!=='board'||!entry.card)return null;
+  const immune=isEffectImmutable(entry.card)||(entry.card.statuses||[]).some(status=>['IMMUNE_TO_OPPONENT_EFFECTS','EFFECT_IMMUNE','FULL_EFFECT_IMMUNITY'].includes(String(status&&typeof status==='object'?status.type:status)));
+  if(immune)return null;
+  return squareStatuses(state,entry,'FIELD_LEAVE_LOCKED').find(status=>Number(status.blockedPlayer)===controllerOf(entry.card))||null;
 }

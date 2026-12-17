@@ -47,8 +47,8 @@
   window.addEventListener('fate-screen-changed',event=>{
     if(event.detail.from==='s-game' && event.detail.to!=='s-game')cleanupFourPlayerMatch();
   });
-  window.isFourPlayerAIProtected = card => !!(active() && busy && G.aiPlayer===0 && team.seats[team.view].controller==='ai' && card?.owner===0 && card._fourPlayerProtected);
-  window.canMarkFourPlayerCard = card => G._fourPlayerOnline ? !!(G._fourPlayerOnline.seatId<3 && G.currentPlayer===0 && !G._fourPlayerOnline.ended[G._fourPlayerOnline.seatId] && card?._fourPlayerSeat===G._fourPlayerOnline.seatId && card.owner===0 && G._fourPlayerOnline.seats.some(s=>s.side===0&&s.kind==='ai')) : !!(active() && !busy && G.currentPlayer===0 && card?.owner===0 && card._fourPlayerSeat===team.localSeat && team.seats.some(s=>s.controller==='ai'));
+  window.isFourPlayerAIProtected = card => !!(active() && team.view<3 && card?.owner===0 && card._fourPlayerSeat!==team.view && card._fourPlayerProtected);
+  window.canMarkFourPlayerCard = card => G._fourPlayerOnline ? !!(G._fourPlayerOnline.seatId<3 && G.currentPlayer===0 && !G._fourPlayerOnline.ended[G._fourPlayerOnline.seatId] && card?._fourPlayerSeat===G._fourPlayerOnline.seatId && card.owner===0 && G._fourPlayerOnline.seats.filter(s=>s.side===0&&s.kind!=='empty').length>1) : !!(active() && !busy && G.currentPlayer===0 && card?.owner===0 && card._fourPlayerSeat===team.localSeat && team.seats.slice(0,3).filter(s=>s.controller!=='empty').length>1);
   window.getFourPlayerPromptSeat = function(opts={}){
     if(!active())return null;
     if(Number.isInteger(opts.fourPlayerSeat))return opts.fourPlayerSeat;

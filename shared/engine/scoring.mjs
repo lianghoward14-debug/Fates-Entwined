@@ -1,3 +1,4 @@
+import {campaignFatePercent} from '../campaign-fate.mjs';
 import {boardEntries, controllerOf} from './selectors.mjs';
 import {effectiveFate, activeAuraSource} from './modifiers.mjs';
 
@@ -43,6 +44,7 @@ export function zoneScoreBreakdown(state, zone, playerIndex){
   const penaltyAmount = moralePenalty.percent > 0
     ? Math.ceil(subtotal * moralePenalty.percent / 100)
     : 0;
+  const percent=player!==1?100:state.campaign?campaignFatePercent(state.campaign.offset,state.campaign.stage):state.fourPlayer?125:100;
   return {
     zone:z,
     playerIndex:player,
@@ -51,7 +53,7 @@ export function zoneScoreBreakdown(state, zone, playerIndex){
     modifierTotal,
     subtotal,
     moralePenalty:{...moralePenalty, amount:penaltyAmount + Number(moralePenalty.flat || 0)},
-    score:Math.floor(Math.max(0, subtotal - penaltyAmount) * (state.fourPlayer && !state.campaign && player===1 ? 1.25 : 1))
+    score:Math.floor(Math.max(0, subtotal - penaltyAmount) * percent / 100)
   };
 }
 

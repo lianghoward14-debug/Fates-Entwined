@@ -1,6 +1,6 @@
 import {clearableStatusChoices,clearChosenStatus,supporterFaceDownAllowed,personalStatus} from './cards/yachimata.mjs';
 import {supporterAllowance,bindSeat,seatsOnSide,synchronizeSeats,sourceSeat,playerForSeat} from './four-player-seats.mjs';
-import {recordDylanReductionUses,canTarget} from './modifiers.mjs';
+import {zoeFieldLeaveLock,recordDylanReductionUses,canTarget} from './modifiers.mjs';
 import {emeraldChildrenEligible,emeraldChildrenFreeSet} from './emerald-children.mjs';
 import {havanoDestinations} from './havano-destinations.mjs';
 import {projectStateForPlayer,projectStateForSpectator} from './projections.mjs';
@@ -980,6 +980,10 @@ function openInstructionPrompt(state, frame, instruction, ctx){
         : Math.max(min, Number(instruction.max ?? 1) || 1))
       : exactAvailable;
     if(eligibleIids.length < min){
+      if(frame.kind==='GREAT_OAK_LANDSCAPE'){
+        frame.instructionIndex=frame.program.length;
+        return false;
+      }
       if(fizzleUnavailableWhenSet()) return false;
       throw Object.assign(new Error('effect has too few legal card targets'), {code:'NO_LEGAL_TARGETS'});
     }
@@ -1223,14 +1227,26 @@ function runEffectStack(state, ctx){
     if(frame.waitingFor) return;
     const instruction = frame.program[frame.instructionIndex];
     if(instruction?.kind==='YACHIMATA_STATUS'){
-      const type=instruction.statusType, opponent=type==='POISON_POISON_FRUIT';
+      const type=instruction.statusType, opponent=['POOP_THROW','POISON_POISON_FRUIT'].includes(type);
       const playerIndex=opponent?1-frame.controller:frame.controller;
       const seatId=opponent?null:state.fourPlayer?.boundSeats?.[frame.controller];
       const nextTurn=state.turn+(playerIndex===state.activePlayer?2:1);
       state.statuses=state.statuses.filter(s=>!(s.type===type && s.playerIndex===playerIndex && s.seatId===seatId));
-      const status={type,statusId:nextId(state,'status'),sourceIid:frame.sourceIid,sourceController:frame.controller,playerIndex,seatId,
+      const status={type,...(type==='POOP_THROW'?{negative:true}:{}),statusId:nextId(state,'status'),sourceIid:frame.sourceIid,sourceController:frame.controller,playerIndex,seatId,
         ...(type==='DOCILE_TEMPERAMENT'?{}:{activeFromTurn:nextTurn,expiresTurn:nextTurn})};
       state.statuses.push(status);ctx.events.push({...status,type:'STATUS_CREATED',statusType:type});
+      frame.instructionIndex++;continue;
+    }
+    if(instruction?.kind==='MOBILE_UMBRELLA'||instruction?.kind==='PARASITE_LINK'){
+      const source=findBoardCard(state,frame.sourceIid)?.card;
+      if(source){
+        source.counters??={};
+        if(instruction.kind==='MOBILE_UMBRELLA'){
+          source.counters.umbrellaReady=1;
+          if(source.faceDown)source.counters.umbrellaPrivate=1;
+        }
+        else source.counters.parasiteTarget=frame.locals.targetIid;
+      }
       frame.instructionIndex++;continue;
     }
     if(instruction?.kind==='SANDOMAN_CHARGE'){
@@ -1989,19 +2005,29 @@ function completeEndTurn(state, ctx, actorIndex){
   state.extraSupportersThisTurn[state.activePlayer] = 0;
   resetMoraleTurnCounters(state, state.activePlayer);
   resetLandscapeTurnCounters(state, state.activePlayer);
-  processTurnStartMechanics(state, state.activePlayer, ctx);
-  emitRuleEvent(ctx, {type:RULE_EVENT_TYPES.TURN_STARTED, playerIndex:state.activePlayer, turn:state.turn});
+  // Consume once per side, before binding individual allied seats.
+  const stopped=state.statuses.some(s=>s.type==='TIME_STOP' && s.playerIndex===state.activePlayer);
+  if(stopped){
+    state.statuses=state.statuses.filter(s=>s.type!=='TIME_STOP'||s.playerIndex!==state.activePlayer);
+    ctx.events.push({type:'TIME_STOP',playerIndex:state.activePlayer,turn:state.turn});
+  }else processTurnStartMechanics(state, state.activePlayer, ctx);
+  emitRuleEvent(ctx, {type:RULE_EVENT_TYPES.TURN_STARTED, ...(stopped?{timeStopped:true}:{}), playerIndex:state.activePlayer, turn:state.turn});
   const landscapeDrawSkipped = shouldSkipLandscapeDraw(state, state.activePlayer);
   const moraleDrawSkipped = shouldSkipMoraleDraw(state, state.activePlayer);
   const drawSeats=state.fourPlayer?seatsOnSide(state.activePlayer,state):[null];
   const originalSeat=state.fourPlayer?.boundSeats[state.activePlayer];
+  let parasitesProcessed=false;
   for(const drawSeat of drawSeats){
     if(drawSeat!==null){
       bindSeat(state,drawSeat);
       state.supportersSetThisTurn[state.activePlayer]=0;
       state.supportersSetForCapThisTurn[state.activePlayer]=0;
-      if(drawSeat!==originalSeat){state.extraSupportersThisTurn[state.activePlayer]=0;processTurnStartMechanics(state,state.activePlayer,ctx);}
+      if(drawSeat!==originalSeat){state.extraSupportersThisTurn[state.activePlayer]=0;if(!stopped)processTurnStartMechanics(state,state.activePlayer,ctx);}
     }
+  if(personalStatus(state,'POOP_THROW',state.activePlayer)){
+    const hand=state.players[state.activePlayer].hand;
+    for(let i=hand.length-1;i>0;i--){const j=nextInt(state.rngState,i+1);[hand[i],hand[j]]=[hand[j],hand[i]];}
+  }
   // Draw alternation is evaluated once above for the shared side turn.
   const emeraldDrawSkipped = state.statuses.some(status=>status.type==='PERMANENT_DRAW_PHASE_LOCK' && Number(status.playerIndex)===state.activePlayer && (!state.fourPlayer || status.seatId==null || status.seatId===state.fourPlayer.boundSeats[state.activePlayer]));
   const merchantDenials=state.statuses.filter(status=>status.type==='MERCHANT_DRAW_DENIAL' && Number(status.playerIndex)===state.activePlayer && status.remainingDrawPhases>0 && (!state.fourPlayer || status.seatId==null || status.seatId===state.fourPlayer.boundSeats[state.activePlayer]));
@@ -2009,19 +2035,38 @@ function completeEndTurn(state, ctx, actorIndex){
   if(merchantDrawSkipped)merchantDenials[0].remainingDrawPhases--;
   state.statuses=state.statuses.filter(status=>status.type!=='MERCHANT_DRAW_DENIAL'||status.remainingDrawPhases>0);
   const headmaster=!!state.fourPlayer && state.activePlayer===1;
-  const drawSkipped = (!headmaster && merchantDrawSkipped) || emeraldDrawSkipped || landscapeDrawSkipped || moraleDrawSkipped;
+  const drawSkipped = (stopped && (!headmaster || merchantDrawSkipped)) || (!headmaster && merchantDrawSkipped) || emeraldDrawSkipped || landscapeDrawSkipped || moraleDrawSkipped;
   if(drawSkipped){
     ctx.events.push({
       type:'DRAW_PHASE_SKIPPED',
       playerIndex:state.activePlayer,
       turn:state.turn,
       remainingDrawPhases:merchantDenials.reduce((sum,status)=>sum+Math.max(0,status.remainingDrawPhases),0),
-      reason:merchantDrawSkipped ? 'MERCHANT_DRAW_DENIAL' : emeraldDrawSkipped ? 'PERMANENT_DRAW_PHASE_LOCK' : landscapeDrawSkipped ? 'LANDSCAPE_IGB13_ALTERNATING_SKIP' : 'MORALE_60_ALTERNATING_DRAW'
+      reason:stopped ? 'TIME_STOP' : merchantDrawSkipped ? 'MERCHANT_DRAW_DENIAL' : emeraldDrawSkipped ? 'PERMANENT_DRAW_PHASE_LOCK' : landscapeDrawSkipped ? 'LANDSCAPE_IGB13_ALTERNATING_SKIP' : 'MORALE_60_ALTERNATING_DRAW'
     });
   }else{
-    applyOperation(ctx, {type:'DRAW_CARD', playerIndex:state.activePlayer, count:headmaster ? (merchantDrawSkipped?1:2) : 1, activatedEffect:false});
+    if(!stopped && !parasitesProcessed){
+      parasitesProcessed=true;
+      for(const source of boardEntries(state)){
+        const id=source.card.counters?.parasiteTarget;
+        if(!id||controllerOf(source.card)!==state.activePlayer||isEffectSourceSuppressed(state,source))continue;
+        const target=findBoardCard(state,id);
+        if(!target||id===source.card.iid||Number(target.card.currentFate)<=0||effectiveFate(state,target)<=0)continue;
+        const op={type:'MODIFY_FATE',sourceIid:source.card.iid,sourceController:state.activePlayer,reason:'SOCIETAL_PARASITE'};
+        const loss={...op,targetIid:id,amount:-1},gain={...op,targetIid:source.card.iid,amount:1};
+        if(!inspectOperation(state,loss).ok||!inspectOperation(state,gain).ok)continue;
+        const before=target.card.currentFate;
+        applyOperation(ctx,loss);
+        if(target.card.currentFate<before)applyOperation(ctx,gain);
+      }
+    }
+    if(!stopped) for(const bird of state.players[state.activePlayer].hand.filter(c=>c.id==='parakeettoken')){
+      applyOperation(ctx,{type:'MODIFY_MORALE',playerIndex:state.activePlayer,amount:-5,sourceIid:bird.iid,
+        sourceController:1-state.activePlayer,semanticSourceCardId:'138',reason:'POKING_ATTACK'});
+    }
+    applyOperation(ctx, {type:'DRAW_CARD', playerIndex:state.activePlayer, count:headmaster ? (merchantDrawSkipped||stopped?1:2) : 1, activatedEffect:false});
   }
-  emitRuleEvent(ctx, {
+  if(!stopped)emitRuleEvent(ctx, {
     type:RULE_EVENT_TYPES.DRAW_PHASE_COMPLETED,
     playerIndex:state.activePlayer,
     turn:state.turn
@@ -2087,7 +2132,8 @@ function resolveMoraleSupporterExpiry(state, ctx, playerIndex){
       continue;
     }
     entry.card.counters.moraleSupporterExpiryTurns = Math.max(0, Number(entry.card.counters.moraleSupporterExpiryTurns || 0)) + 1;
-    if(entry.card.counters.moraleSupporterExpiryTurns < 2) continue;
+    // A locked Supporter stays overdue until it can legally leave the field.
+    if(entry.card.counters.moraleSupporterExpiryTurns < 2 || zoeFieldLeaveLock(state,entry)) continue;
     expired.push(String(entry.card.iid));
   }
   for(const targetIid of expired){
@@ -2566,6 +2612,19 @@ function resolvePrompt(state, ctx, actorIndex, payload){
       || selected.some(iid=>!prompt.eligibleIids.includes(iid))){
       throw Object.assign(new Error('selected cards are not eligible'), {code:'INVALID_CHOICE'});
     }
+    if(prompt.type===PROMPT_TYPES.BOARD_TARGET && selected.length===1 && Number(prompt.max||1)===1){
+      const target=findBoardCard(state,selected[0]);
+      if(target && controllerOf(target.card)!==frame.controller){
+        const umbrella=boardEntries(state).find(e=>controllerOf(e.card)===controllerOf(target.card)
+          && e.card.counters?.umbrellaReady && !isEffectSourceSuppressed(state,e));
+        if(umbrella){
+          umbrella.card.counters.umbrellaReady=0;
+          umbrella.card.faceDown=false;
+          selected[0]=String(umbrella.card.iid);
+          ctx.events.push({type:'MOBILE_UMBRELLA',sourceIid:umbrella.card.iid,originalIid:target.card.iid});
+        }
+      }
+    }
     frame.locals[prompt.local || frame.program[frame.instructionIndex]?.local] =
       Number(prompt.max || 1) === 1 ? (selected[0] || null) : selected;
     frame.instructionIndex += 1;
@@ -2983,17 +3042,7 @@ function performCommand(state, ctx, command, actorIndex, options){
     }else if(destinationOwner !== actorIndex && destinationOwner !== -1){
       throw Object.assign(new Error('a normal set cannot use the opponent safe row'), {code:'ILLEGAL_PLACEMENT'});
     }
-    const alondraBlock = boardEntries(state).some(source=>
-      source.z === Number(payload.destination?.z)
-      && String(source.card.id || '') === '14'
-      && controllerOf(source.card) !== actorIndex
-      && !source.card.statuses?.includes('EFFECTS_SUPPRESSED')
-      && Math.abs(source.r - Number(payload.destination?.r))
-        + Math.abs(source.c - Number(payload.destination?.c)) === 1
-    );
-    if(!isPierogi && !isFish && alondraBlock){
-      throw Object.assign(new Error('Alondra blocks an adjacent opponent Supporter set'), {code:'ILLEGAL_PLACEMENT'});
-    }
+    // SET_CARD enforces Alondra against active sources and Supporters only.
     if((payload.contributesFate !== undefined || payload.contributesAuras !== undefined) && !supporterFaceDownAllowed(state,actorIndex,entry.card) && !['102','104','105','107'].includes(String(entry.card.id||''))){
       throw Object.assign(new Error('contribution choices require a hidden-placement option'), {code:'CONTRIBUTION_CHOICE_NOT_ALLOWED'});
     }
@@ -3156,8 +3205,8 @@ function performCommand(state, ctx, command, actorIndex, options){
     if(!entry || entry.zone !== 'hand' || entry.playerIndex !== actorIndex){
       throw Object.assign(new Error('the selected card is not in the actor hand'), {code:'CARD_NOT_IN_HAND'});
     }
-    if(entry.card.counters?.fishCounter === true || String(entry.card.type || '') === 'Supporter'){
-      throw Object.assign(new Error('Supporters and Fish counters cannot be consolidated'), {code:'INVALID_CONSOLIDATION_CARD'});
+    if(entry.card.statuses?.includes('CANNOT_CONSOLIDATE') || entry.card.counters?.fishCounter === true || String(entry.card.type || '') === 'Supporter'){
+      throw Object.assign(new Error('This card cannot be consolidated'), {code:'INVALID_CONSOLIDATION_CARD'});
     }
     const consolidationBlock = zoneActionBlock(state, actorIndex, payload.destination?.z);
     if(consolidationBlock){
@@ -3366,6 +3415,9 @@ function performCommand(state, ctx, command, actorIndex, options){
       return;
     }
     const rule = cardRule(activationRuleId, state);
+    if(activationRuleId==='134' && (entry.card.faceDown || Number(entry.card.counters?.gatchaCounters||0)<2)){
+      throw Object.assign(new Error('Gatcha! requires two counters'),{code:'INSUFFICIENT_COUNTERS'});
+    }
     if(activationRuleId==='bh01' && Number(entry.card.counters?.braveHorizonsCounters||0)<2){
       throw Object.assign(new Error('Brave Horizons needs two counters'),{code:'INSUFFICIENT_COUNTERS'});
     }
@@ -3422,6 +3474,10 @@ function performCommand(state, ctx, command, actorIndex, options){
       program:rule.program
     }, rule.program)){
       throw Object.assign(new Error('the effect has no eligible resolution'), {code:'NO_LEGAL_TARGETS'});
+    }
+    if(activationRuleId==='134'){
+      entry.card.counters.gatchaCounters-=2;
+      ctx.events.push({type:'CARD_COUNTER_SET',cardIid:entry.card.iid,counterKey:'gatchaCounters',value:entry.card.counters.gatchaCounters});
     }
     if(activationRuleId==='bh01'){
       entry.card.counters.braveHorizonsCounters-=2;
@@ -3483,6 +3539,9 @@ export function reduceCommand(currentState, rawCommand, options = {}){
   try{
     performCommand(state, ctx, command, actorIndex, options);
     if((state.effectStack.length || state.villagerArrivals?.length) && !state.pendingPrompt) runEffectStack(state, ctx);
+    for(const {card} of boardEntries(state)){
+      if(card.counters?.parasiteTarget&&!findBoardCard(state,card.counters.parasiteTarget)) delete card.counters.parasiteTarget;
+    }
     reconcileSovietGrenadierTargets(state, ctx);
     recordDylanReductionUses(state);
     refreshMoralePressure(ctx);

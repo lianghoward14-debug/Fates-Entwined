@@ -15,13 +15,14 @@ for(const player of [0,1]){
   const copied={id:'bh05',runtimeId:'38',iid:'copy',owner:player};
   const board=[...cards,hidden,copied];
   const events=[];
-  const ctx={G:{aiPlayer:player,currentPlayer:player,turn:1},window:{fateEffectRequiresManualActivationId:c=>['38','40'].includes(typeof c==='string'?c:c.id)},automaticBoardEffectsEnabled:()=>true,isFaceDownCard:c=>!!c.faceDown,canUseManualCharacterEffect:c=>!c.used,getCardRuntimeEffectId:c=>c.runtimeId || c.id,forEachBoardCard:fn=>board.forEach((c,i)=>fn(c,0,0,i)),playEffectActivationCinematic:async c=>events.push('show:'+c.id),aiRunEffect:async c=>{events.push('effect:'+c.id);c.used=true;}};
-  vm.createContext(ctx);vm.runInContext(helper,ctx);
+  const ctx={G:{aiPlayer:player,currentPlayer:player,turn:1},window:{fateEffectRequiresManualActivationId:c=>['38','40'].includes(typeof c==='string'?c:c.id)},automaticBoardEffectsEnabled:()=>true,isFaceDownCard:c=>!!c.faceDown,canUseManualCharacterEffect:c=>!c.effectUsedInitial,getCardRuntimeEffectId:c=>c.runtimeId || c.id,forEachBoardCard:fn=>board.forEach((c,i)=>fn(c,0,0,i)),playEffectActivationCinematic:async c=>events.push('show:'+c.id),modifyFate:()=>events.push("effect:03"),getEffectiveFate:()=>1,drawCard:async()=>events.push('effect:27'),log:()=>{},renderGame:()=>{}};
+  ctx.G.board=[[board]];
+  vm.createContext(ctx);vm.runInContext(helper+legacy.slice(legacy.indexOf('async function aiRunEffect(')),ctx);
   await ctx.aiResolveAutomaticBoardEffects();
   assert.deepEqual(events,['show:03','effect:03','show:27','effect:27']);
   await ctx.aiResolveAutomaticBoardEffects();
   assert.equal(events.length,4,'automatic effects cannot replay');
-  assert(!cards[1].used && !cards[2].used && !hidden.used && !copied.used);
+  assert(!cards[1].effectUsedInitial && !cards[2].effectUsedInitial && !hidden.effectUsedInitial && !copied.effectUsedInitial);
 
   const state=createInitialState({matchId:'automatic-'+player,seed:'automatic',activePlayer:player,handSize:99,cardDefinitions:definitions,players:[0,1].map(i=>({id:'p'+i,deckIds:['03','40','38','bh16','09','09']}))});
   const owner=state.players[player];

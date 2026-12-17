@@ -5,13 +5,29 @@ import {effectiveCardType,isEffectSourceSuppressed,runtimeRuleId} from '../engin
 import {controllerOf} from '../engine/selectors.mjs';
 
 export function createPlacementPrior(state,player,entries){
+  const gardens=entries.filter(e=>controllerOf(e.card)!==player && runtimeRuleId(e.card)==='136'
+    && !e.card.faceDown && e.card.contributesAuras!==false && !isEffectSourceSuppressed(state,e))
+    .map(e=>{
+      const zone=entries.filter(t=>t.z===e.z);
+      const targets=zone.filter(t=>controllerOf(t.card)!==player).length;
+      const size=state.board[e.z].reduce((n,row)=>n+row.length,0);
+      return {z:e.z,weight:Math.min(12,3*targets+6*(1-zone.length/size)),ids:new Set(zone.map(t=>t.card.iid))};
+    });
   const engines=entries.filter(entry=>['109','130','15'].includes(runtimeRuleId(entry.card))
     && !entry.card.faceDown && !isEffectSourceSuppressed(state,entry));
   return (command,card)=>{
     const p=command.payload || {};
     if(!card || !p.destination || !['SET_CARD','CONSOLIDATE_CARD','SET_CARD_FROM_DECK'].includes(command.type))return 0;
-    let score=0;
+    let score=card.id==='137' && state.turn<state.maxTurns && !state.statuses.some(s=>s.type==='TIME_STOP' && s.playerIndex!==player)?6:0;
     const z=p.destination.z;
+    if(card.id==='parakeettoken')score+=9;
+    if(command.type==='CONSOLIDATE_CARD' && entries.some(e=>e.z===z && e.card.id==='138' && controllerOf(e.card)===player
+      && !e.card.faceDown && !isEffectSourceSuppressed(state,e) && !p.tributeIids?.includes(e.card.iid)))score+=5;
+    // Leaving an empty square behind also restores Fate to every beneficiary.
+    for(const garden of gardens){
+      const filled=Number(z===garden.z)-(p.tributeIids||[]).filter(id=>garden.ids.has(id)).length;
+      score+=filled*garden.weight;
+    }
     for(const {card:source,z:sourceZone} of engines){
       if((p.tributeIids || []).includes(source.iid))continue;
       const id=runtimeRuleId(source),ally=controllerOf(source)===player;

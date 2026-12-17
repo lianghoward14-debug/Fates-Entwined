@@ -208,7 +208,22 @@ function verifyPlayerViews(state){
     const view = projectStateForPlayer(state, playerIndex);
     const opponent = view.players[playerIndex === 0 ? 1 : 0];
     if(state.landscapeId !== 'igb12' && Object.prototype.hasOwnProperty.call(opponent, 'hand')){
-      throw new Error(`player ${playerIndex} projection leaked the opponent hand`);
+      const veil=state.saboteurVeil;
+      if(veil && !state.outcome && state.turn<=veil.untilTurn && playerIndex!==veil.owner){
+        const frozen=veil.opponent.players[1-playerIndex];
+        if(JSON.stringify(opponent.hand)!==JSON.stringify(frozen.hand) || opponent.handCount!==frozen.handCount)
+          throw Error('Saboteur exposed a live hand change');
+        continue;
+      }
+      const allowed=state.revealedHands?.[playerIndex+':'+(1-playerIndex)];
+      if(!allowed || opponent.hand.length!==opponent.handCount)throw Error('unexpected opponent hand');
+      for(const [i,card] of opponent.hand.entries()){
+        const original=state.players[1-playerIndex].hand[i];
+        if(allowed.includes(original.iid)){
+          if(!card.revealed || card.iid!==original.iid || card.id!==original.id)throw Error('incorrect revealed card');
+        }else if(!card.hidden || !card.faceDown || card.img!=='back.png' || card.iid!=='phase7-hidden:'+(1-playerIndex)+':hand:'+i ||
+          Object.keys(card).some(k=>!['hidden','faceDown','iid','img','owner'].includes(k)))throw Error('opponent hand leaked hidden card');
+      }
     }
     if(!Number.isInteger(Number(opponent.handCount)) || Number(opponent.handCount) < 0){
       throw new Error(`player ${playerIndex} projection has an invalid opponent hand count`);
@@ -239,7 +254,29 @@ function runGame(gameIndex, settings){
       {id:'p1', name:'Soak Player 1', deckIds:rotatedDeck(eligibleIds, offset + 31, 11)}
     ]
   };
+  const focus=settings.focus?.[gameIndex%settings.focus.length];
+  // Preload five ordinary reinforcements so expensive cards actually resolve.
+  if(focus){
+    if(!eligibleSet.has(focus))throw Error('Unknown focus card '+focus);
+    stateInput.players[stateInput.activePlayer].deckIds.splice(0,6,focus,...Array(5).fill('32'));
+  }
   let state = createInitialState(stateInput);
+  let focusIid;
+  if(focus){
+    const side=state.activePlayer,p=state.players[side];
+    const take=id=>{
+      for(const pile of [p.hand,p.deck]){
+        const i=pile.findIndex(c=>c.id===id);
+        if(i>=0)return pile.splice(i,1)[0];
+      }
+      throw Error('Missing fixture card '+id);
+    };
+    const source=take(focus);
+    focusIid=source.iid;
+    for(let i=0;i<5;i++)state.board[Math.floor(i/3)][side===0?2:0][i%3]=take('32');
+    if(p.hand.length===12)p.deck.push(p.hand.pop());
+    p.hand.push(source);
+  }
   const initialState = state;
   const rng = makeRng(seed);
   const coverage = createCoverage();
@@ -269,7 +306,11 @@ function runGame(gameIndex, settings){
     if(!templates.length) throw Object.assign(new Error('game reached a state with no legal commands'), {trace});
     let template = null;
     try{
-      template = chooseTemplate(state, templates, {
+      if(!steps && focus){
+        template=templates.find(c=>c.type==='CONSOLIDATE_CARD' && c.payload.cardIid===focusIid);
+        if(!template)throw Error('No legal consolidation for '+focus);
+      }
+      template ||= chooseTemplate(state, templates, {
         rng,
         actionsThisTurn,
         maxActionsPerTurn:settings.maxActionsPerTurn,
@@ -292,7 +333,7 @@ function runGame(gameIndex, settings){
       matchId:state.matchId,
       expectedRevision:state.revision,
       type:template.type,
-      payload:template.payload || {}
+      payload:template.manualOnly?{...template.payload,userActivated:true}:template.payload || {}
     };
     const preHash = canonicalHash(preState);
     const result = reduceCommand(state, command, {playerId:`p${actor}`});
@@ -429,6 +470,7 @@ async function main(){
   const startIndex = integerOption('--start-index', 0, 0, 1000000);
   const workerCount = integerOption('--workers', Math.min(8, Math.max(1, os.cpus().length - 1)), 1, 16);
   const settings = {
+    focus:String(option('--focus','')).split(',').filter(Boolean),
     seed:String(option('--seed', 'authority-v3-local-soak-v1')),
     maxActionsPerTurn:integerOption('--max-actions-per-turn', 10, 1, 30),
     maxSteps:integerOption('--max-steps', 1200, 40, 5000)

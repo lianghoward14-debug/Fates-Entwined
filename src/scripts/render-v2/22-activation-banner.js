@@ -70,19 +70,33 @@
       if(pickerMatch === shownMatch && !shown.has(sourceKey)) play(card);
     };
   }
+  // Remote effects and picker prompts sometimes carry only an instance ID
+  // and catalogue ID. Resolve portrait metadata before using the card name.
+  function portraitFor(card){
+    if(!card)return '';
+    const id=String(card.id || '');
+    if(id === 'whisper17')return 'pfp/pfp-shizuku.png';
+    if(Number(id)===56)return 'pfp/pfp56-portrait.png';
+    const record=typeof CARDS!=='undefined' && CARDS.find(c=>catalogKey(c)===catalogKey(card));
+    const custom=record?.cinematicPortrait || card.cinematicPortrait;
+    if(custom)return custom;
+    const expansion=/^bh0?(\d+)$/i.exec(id);
+    const numeric=Number(id);
+    const mapped=expansion && Number(expansion[1])<=25 ? 100+Number(expansion[1])
+      : numeric>0 && numeric<=100 ? numeric : null;
+    const pfp=record?.pfpId || card.pfpId || mapped || portraits[card.name];
+    if(!pfp)return '';
+    return typeof PFP_PATH==='function'?PFP_PATH(pfp,'square'):'pfp/pfp'+pfp+'.png';
+  }
   function play(card, options = {}){
     // Every caller, including AI effects and picker fallbacks, shares this gate.
     if(consolidationActive()){ dismiss(); return null; }
     if(!card || String(card.type || '').toLowerCase() === 'supporter' || window.isHiddenEffectForViewer?.(card)) return null;
     const classes = document.documentElement.classList;
     if(classes.contains('fate-animations-off') || classes.contains('fate-super-performance-mode') || document.body.classList.contains('fate-super-performance-mode')) return null;
-    const id = String(card.id || '');
-    const expansion = /^bh0?(\d+)$/i.exec(id);
-    const numeric = Number(id);
-    const mapped = expansion && Number(expansion[1]) <= 25 ? 100 + Number(expansion[1]) : numeric > 0 && numeric <= 100 ? numeric : null;
-    const pfp = ({'101':126,'102':127,'103':128,'104':129,'105':130,'106':131,'107':132})[id] || card.pfpId || mapped || portraits[card.name];
-    const dedicatedPortrait = id === '126' ? 'pfp/card-126-portrait.png?v=20261122-full-art' : id === '130' ? 'pfp/card-130-portrait.png?v=20261122-art-refresh' : id === '107' ? 'pfp/card-107-portrait.svg?v=20261010' : ['104','105','106'].includes(id) ? 'pfp/card-'+id+'-portrait.png?v=20261009' : '';
-    if(!pfp && !card.img) return null;
+    const id=String(card.id || '');
+    const portrait=portraitFor(card);
+    if(!portrait)return null;
     syncMatch();
     shown.add(key(card));
     // Search helpers can carry only the catalogue ID, not the live instance.
@@ -96,13 +110,7 @@
     if(reduced) banner.classList.add('reduced-motion');
     const image = document.createElement('img');
     image.alt = '';
-    image.src = dedicatedPortrait || card.cinematicPortrait || (id === 'whisper17'
-      ? 'pfp/pfp-shizuku.png'
-      : Number(id) === 56
-        ? 'pfp/pfp56-portrait.png'
-        : pfp
-          ? (typeof PFP_PATH === 'function' ? PFP_PATH(pfp, 'square') : 'pfp/pfp'+pfp+'.png')
-          : card.img);
+    image.src = portrait;
     image.onerror = function(){ image.remove(); };
     const skin = document.createElement('div');
     skin.className = 'fate-relay-skin';
@@ -194,5 +202,5 @@
       return function(){out.gain.setTargetAtTime(0,ctx.currentTime,.01);setTimeout(()=>out.disconnect(),40);};
     } catch(e) { return null; }
   }
-  window.FateActivationBanner = {play, pickerConfirmation, dismiss, isActive:()=>!!active};
+  window.FateActivationBanner = {portraitFor, play, pickerConfirmation, dismiss, isActive:()=>!!active};
 })();

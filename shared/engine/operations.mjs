@@ -1,3 +1,4 @@
+import {zoeFieldLeaveLock,opponentAlondraBlocksSupporterSet} from './modifiers.mjs';
 import {seatsOnSide,bindSeat,playerForSeat,seatSide} from './four-player-seats.mjs';
 import {emeraldChildrenEligible,emeraldChildrenFreeSet} from './emerald-children.mjs';
 import {MAX_SUPPORTERS_SET_PER_TURN, OPERATION_TYPES, RULE_EVENT_TYPES} from './constants.mjs';
@@ -49,12 +50,7 @@ function operationError(code, reason, details = {}){
   return error;
 }
 
-function zoeFieldLeaveLock(state, entry){
-  if(!entry||entry.zone&&entry.zone!=='board'||!entry.card)return null;
-  const immune=isEffectImmutable(entry.card)||(entry.card.statuses||[]).some(status=>['IMMUNE_TO_OPPONENT_EFFECTS','EFFECT_IMMUNE','FULL_EFFECT_IMMUNITY'].includes(String(status&&typeof status==='object'?status.type:status)));
-  if(immune)return null;
-  return squareStatuses(state,entry,'FIELD_LEAVE_LOCKED').find(status=>Number(status.blockedPlayer)===controllerOf(entry.card))||null;
-}
+
 
 function assertZoeFieldDepartureAllowed(state,entry){
   const lock=zoeFieldLeaveLock(state,entry);
@@ -383,14 +379,7 @@ function setCard(ctx, operation){
     throw operationError('ILLEGAL_PLACEMENT', 'the destination is not on the player side');
   }
   if(String(player.hand[handIndex].type || '') === 'Supporter'){
-    const alondraBlock = boardEntries(ctx.state).some(source=>
-      source.z === z
-      && runtimeRuleId(source.card) === '14'
-      && controllerOf(source.card) !== playerIndex
-      && !isEffectSourceSuppressed(ctx.state, source)
-      && Math.abs(source.r - r) + Math.abs(source.c - c) === 1
-    );
-    if(alondraBlock){
+    if(opponentAlondraBlocksSupporterSet(ctx.state,playerIndex,{z,r,c})){
       throw operationError('ILLEGAL_PLACEMENT', 'Alondra blocks an adjacent opponent Supporter set');
     }
   }
@@ -455,9 +444,14 @@ function setCard(ctx, operation){
   );
   if(bombTrap){
     ctx.state.geometry.squareStatuses=ctx.state.geometry.squareStatuses.filter(status=>status!==bombTrap);
-    discardCard(ctx,{type:OPERATION_TYPES.DISCARD_CARD,targetIid:card.iid,sourceIid:bombTrap.sourceIid,sourceController:bombTrap.sourceController,bypassReaction:true,reason:'THE_BLACK_ROSE_BOMB'});
-    ctx.events.push({type:'HIDDEN_BOMB_EXPLODED',playerIndex,cardIid:card.iid,destination:{z,r,c},sourceIid:bombTrap.sourceIid,semanticSourceCardId:'102',sound:'black-rose-explosion'});
-    return {cardIid:card.iid,destination:{z,r,c},destroyedByBomb:true};
+    const discard={type:OPERATION_TYPES.DISCARD_CARD,targetIid:card.iid,sourceIid:bombTrap.sourceIid,
+      sourceController:bombTrap.sourceController,bypassReaction:true,reason:'THE_BLACK_ROSE_BOMB'};
+    // Immunity prevents destruction, not the placement that triggered the trap.
+    if(inspectOperation(ctx.state,discard).ok && !zoeFieldLeaveLock(ctx.state,{card,z,r,c})){
+      discardCard(ctx,discard);
+      ctx.events.push({type:'HIDDEN_BOMB_EXPLODED',playerIndex,cardIid:card.iid,destination:{z,r,c},sourceIid:bombTrap.sourceIid,semanticSourceCardId:'102',sound:'black-rose-explosion'});
+      return {cardIid:card.iid,destination:{z,r,c},destroyedByBomb:true};
+    }
   }
   if(defenseInDepthStatus){
     const fateBonus = Math.max(0, Number(defenseInDepthStatus.fateBonus) || 4);
@@ -671,9 +665,21 @@ function moveCard(ctx, operation){
   return {cardIid:entry.card.iid, destination:{z, r, c}, swappedIid:destinationCard?.iid || null};
 }
 
+function clearFieldLinks(state,card){
+  if(card.counters){
+    delete card.counters.umbrellaReady;
+    delete card.counters.umbrellaPrivate;
+    delete card.counters.parasiteTarget;
+  }
+  for(const entry of boardEntries(state)){
+    if(entry.card.counters?.parasiteTarget===card.iid)delete entry.card.counters.parasiteTarget;
+  }
+}
+
 function discardCard(ctx, operation){
   const entry = findCard(ctx.state, operation.targetIid);
   if(!entry) throw operationError('CARD_NOT_FOUND', 'the discarded card no longer exists');
+  if(entry.zone==='hand' && entry.card.id==='parakeettoken')throw operationError('CANNOT_DISCARD','Parakeet cannot be discarded from hand');
   if(entry.zone==='board')assertZoeFieldDepartureAllowed(ctx.state,entry);
   if(operation.bypassTargeting !== true){
     const check = inspectOperation(ctx.state, {
@@ -698,6 +704,7 @@ function discardCard(ctx, operation){
     if(entry.zone === 'board'){
       card = ctx.state.board[entry.z][entry.r][entry.c];
       ctx.state.board[entry.z][entry.r][entry.c] = null;
+      clearFieldLinks(ctx.state,card);
     }else{
       card = ctx.state.players[entry.playerIndex][entry.zone].splice(entry.index, 1)[0];
     }
@@ -754,6 +761,7 @@ function discardCard(ctx, operation){
   if(entry.zone === 'board'){
     card = ctx.state.board[entry.z][entry.r][entry.c];
     ctx.state.board[entry.z][entry.r][entry.c] = null;
+    clearFieldLinks(ctx.state,card);
   }else{
     card = ctx.state.players[entry.playerIndex][entry.zone].splice(entry.index, 1)[0];
   }
@@ -1027,7 +1035,12 @@ function revealHand(ctx, operation){
   if(!ctx.state.players[viewer] || !ctx.state.players[target]){
     throw operationError('PLAYER_NOT_FOUND', 'reveal hand player is invalid');
   }
-  if(ctx.state.fourPlayer){
+  if(operation.persistHand){
+    const seats=ctx.state.fourPlayer;
+    const records=seats || ctx.state;
+    const key=viewer+':'+(seats ? seats.boundSeats[target] : target);
+    (records.revealedHands ||= {})[key]=ctx.state.players[target].hand.filter(card=>!isEffectImmutable(card)).map(card=>card.iid);
+  }else if(ctx.state.fourPlayer){
     const key=viewer+':'+ctx.state.fourPlayer.boundSeats[target];
     (ctx.state.fourPlayer.revealedHands ||= {})[key]=ctx.state.players[target].hand.filter(card=>!operation.charactersOnly || !['Supporter','Counter'].includes(effectiveCardType(ctx.state,card))).map(card=>card.iid);
   }
@@ -1036,7 +1049,7 @@ function revealHand(ctx, operation){
     privateTo:[viewer],
     viewerPlayerIndex:viewer,
     targetPlayerIndex:target,
-    cards:ctx.state.players[target].hand.filter(card=>!operation.charactersOnly
+    cards:ctx.state.players[target].hand.filter(card=>operation.persistHand ? !isEffectImmutable(card) : !operation.charactersOnly
       || (!['Supporter','Counter'].includes(effectiveCardType(ctx.state,card)) && !isEffectImmutable(card))).map(card=>({
       iid:card.iid,
       id:card.id,
@@ -1072,6 +1085,7 @@ function transferCards(ctx, operation){
     if(entry.zone === 'board'){
       card = ctx.state.board[entry.z][entry.r][entry.c];
       ctx.state.board[entry.z][entry.r][entry.c] = null;
+      clearFieldLinks(ctx.state,card);
     }else{
       card = ctx.state.players[entry.playerIndex][entry.zone].splice(entry.index, 1)[0];
     }
@@ -1362,8 +1376,23 @@ function createMatchStatus(ctx, operation){
     throw operationError('INVALID_STATUS', 'match status requires a source and player');
   }
   const type = String(input.type).toUpperCase();
+  if(type==='GATCHA_ROLL'){
+    const rolled=['TIME_STOP','MERCHANT_DRAW_DENIAL','POOP_THROW'][nextInt(ctx.state.rngState,3)];
+    const status={...input,type:rolled,negative:true};
+    if(rolled==='POOP_THROW'){
+      status.seatId=null;
+      status.activeFromTurn=status.expiresTurn=ctx.state.turn+(playerIndex===ctx.state.activePlayer?2:1);
+    }
+    if(rolled==='MERCHANT_DRAW_DENIAL'){
+      status.remainingDrawPhases=3;
+      if(ctx.state.fourPlayer && playerIndex===0){
+        return seatsOnSide(0,ctx.state).map(seatId=>createMatchStatus(ctx,{...operation,status:{...status,seatId}}));
+      }
+    }
+    return createMatchStatus(ctx,{...operation,status});
+  }
   if(type === 'MERCHANT_DRAW_DENIAL'){
-    const seatId=ctx.state.fourPlayer?.boundSeats[playerIndex];
+    const seatId=input.seatId??ctx.state.fourPlayer?.boundSeats[playerIndex];
     const existing=ctx.state.statuses.filter(status=>status.type===type && Number(status.playerIndex)===playerIndex && (seatId===undefined || status.seatId===seatId));
     const remaining=existing.reduce((sum,status)=>sum+Math.max(0,Number(status.remainingDrawPhases)||0),0);
     const status={...input,type,sourceIid,playerIndex,...(seatId===undefined?{}:{seatId}),statusId:'rule:merchant_draw_denial:p'+playerIndex+':'+(seatId??'normal'),
@@ -1906,6 +1935,20 @@ function createTokens(ctx, operation){
   const count = Math.max(0, Number(operation.count || 0) || 0);
   const createdIids = [];
   for(let index = 0; index < count; index += 1){
+    if(operation.tokenKind==='PARAKEET'){
+      const state=ctx.state;
+      for(const seatId of state.fourPlayer?seatsOnSide(playerIndex,state):[null]){
+        const holder=seatId===null?state.players[playerIndex]:playerForSeat(state,seatId);
+        const card={iid:state.matchId+':p'+playerIndex+':c'+(++state.instanceCounter),id:'parakeettoken',
+          name:'Parakeet Token',ability:'Brave and Gentle',img:'parakeettoken.png',token:true,type:'Supporter',
+          effect:'Counts as 1 Reinforcement and uses a Supporter Set. Cannot be discarded from hand. Lose 5 Morale each Draw phase while held.',
+          baseFate:1,currentFate:1,cost:0,affiliation:'reality',rarity:'circle',owner:playerIndex,controller:playerIndex,
+          faceDown:false,statuses:[],counters:{},...(seatId===null?{}:{seatId})};
+        holder.hand.push(card);
+        createdIids.push(card.iid);
+      }
+      continue;
+    }
     const fish = String(operation.tokenKind || '') === 'FISH';
     const pierogi = String(operation.tokenKind || '') === 'PIEROGI';
     const base = fish ? {id:'token-fish', name:'Fish Token'} : pierogi

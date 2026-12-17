@@ -18,7 +18,14 @@ assert.throws(()=>service.get('outsider',id),/Join/);
 view=service.get('host',id);
 const act=(uid,type,extra={})=>{const current=service.get(uid,id);return service.action(uid,id,{type,revision:current.revision,...extra});};
 act('host','ready');act('ally','ready');act('host','confirm');
+assert.throws(()=>act('ally','reopen'),/host/);
+assert.equal(act('host','reopen').phase,'lobby');
+assert.equal(service.openCampaigns('ally').find(c=>c.id===id)?.rejoin,true);
+assert.throws(()=>service.join('outsider',id),/reserved/);
 assert.equal(service.openCampaigns('outsider').length,0);
+service.join('ally',id);
+act('host','ready');act('ally','ready');
+assert.equal(act('host','confirm').phase,'map');
 assert.equal(service.get('host',id).inventory.marks,100);
 assert.equal(act('ally','buy',{offerId:'morale'}).inventory.marks,60);
 assert.throws(()=>act('ally','buy',{offerId:'morale'}),/unavailable/);
@@ -36,12 +43,22 @@ const stock={party:[]};service.restock(stock);assert(!stock.offers.some(o=>o.kin
 service.heartAvailable=()=>true;
 battles.get(view.matchId).outcome={winner:0};
 view=service.get('host',id);assert.equal(view.phase,'shop');assert.equal(view.score,1800);assert.equal(view.inventory.embers,280);
+const savedOffers=view.offers;
+assert.equal(act('host','reopen').resumePhase,'shop');
+service.join('ally',id);
+act('host','ready');act('ally','ready');
+view=act('host','confirm');
+assert.equal(view.phase,'shop');
+assert.deepEqual(view.offers,savedOffers);
+assert.equal(view.inventory.embers,280);
 assert.equal(new Set(view.inventory.stageCards).size,3);
 const originalWallet=view.inventory.embers;
 assert.equal(service.get('host',id).inventory.embers,originalWallet,'reward is not repeated');
 act('host','buy',{offerId:'pack'});
 assert.throws(()=>act('host','buy',{offerId:'pack'}),/unavailable/);
-view=service.get('host',id);assert.equal(view.inventory.collection.length,52);
+view=service.get('host',id);assert.equal(view.inventory.collection.length,58);
+assert.equal(view.inventory.packCards.length,3);
+assert.deepEqual(view.inventory.collection.slice(-9),view.inventory.packCards.flatMap(id=>[id,id,id]));
 assert.equal(service.get('ally',id).inventory.collection.length,49);
 act('host','buy',{offerId:'heart'});assert.equal(service.get('host',id).endurance,6);
 act('host','ready');act('ally','ready');view=act('host','continue');assert.equal(view.stage,1);
@@ -62,6 +79,17 @@ applyOperation({state,events:[],ruleEvents:[]},{type:'RANDOM_STEAL_HAND',fromPla
 for(let i=0;i<3;i++)assert.equal(playerForSeat(state,i).hand.length,sizes[i]-2);
 const unit=state.players[1].hand.shift();unit.owner=1;unit.controller=1;state.board[0][0][0]=unit;
 assert.equal(zoneScore(state,0,1),10,'campaign boss gets no Fate bonus even with a legacy buff');
+state.campaign.stage=7;assert.equal(zoneScore(state,0,1),12);
+state.campaign.stage=0;assert.equal(zoneScore(state,0,1),10);
+for(const [offset,normal,boss] of [[0,100,125],[8,110,135],[16,120,145],[24,130,155]]){
+  state.campaign.offset=offset;
+  unit.currentFate=100;
+  for(let stage=0;stage<8;stage++){
+    state.campaign.stage=stage;
+    assert.equal(zoneScore(state,0,1),stage===7?boss:normal);
+  }
+}
+unit.currentFate=10;
 delete state.campaign;
 assert.equal(zoneScore(state,0,1),12,'ordinary Headmaster retains its multiplier');
 db.close();

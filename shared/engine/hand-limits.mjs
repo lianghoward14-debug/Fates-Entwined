@@ -29,7 +29,7 @@ export function activeHandLimit(state, playerIndex){
 }
 
 export function isProtectedHandLimitCard(card, playerIndex){
-  return isOpponentAli(card, playerIndex)
+  return card?.id==='parakeettoken' || isOpponentAli(card, playerIndex)
     || isSelfReplacingOpponentGuerilla(card, playerIndex)
     || card?.counters?.pierogiCounter === true
     || card?.statuses?.includes('HAND_EFFECT_IMMUNE');

@@ -1,3 +1,4 @@
+import {campaignFatePercent} from '../../shared/campaign-fate.mjs';
 import {assets,count,stock,prices,assetView,useAsset} from '../../shared/expedition-assets.mjs';
 import {SUPPORT_COMPANY_CATEGORIES} from '../../shared/support-company.mjs';
 import {campaignBossDeck,CAMPAIGN_BOSS_DECKS} from './campaign-boss-decks.mjs';
@@ -37,8 +38,8 @@ const randomIndex=max=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/
 
 /** Campaigns own their decks and wallets. Match results, never clients, award rewards. */
 export class Campaigns {
-  constructor({db,cardPool,makeDeck,startBattle,readBattle,characterPool=[],now=Date.now}){
-    Object.assign(this,{db,cardPool,makeDeck,startBattle,readBattle,characterPool,now});
+  constructor({db,cardPool,starPool=[],makeDeck,startBattle,readBattle,characterPool=[],now=Date.now}){
+    Object.assign(this,{db,cardPool,starPool,makeDeck,startBattle,readBattle,characterPool,now});
     db.exec('CREATE TABLE IF NOT EXISTS solo_results (id TEXT PRIMARY KEY, owner TEXT, profile TEXT, score INTEGER)');
     this.presence=new Map();
     db.exec('CREATE TABLE IF NOT EXISTS campaigns (id TEXT PRIMARY KEY, host_id TEXT NOT NULL, state_json TEXT NOT NULL, updated_at INTEGER NOT NULL)');
@@ -80,6 +81,7 @@ export class Campaigns {
     run.stages.forEach((stage,index)=>{
       stage.style??=['balanced','cautious','reckless','methodical','adaptive','disciplined','disruptive','resourceful'][randomIndex(8)];
       stage.morale=100*(size+1);
+      stage.fatePercent=campaignFatePercent(run.offset,index);
       if(stage.buff?.zoneMultiplier)stage.buff=null;
       stage.landscapeId||=['igb1','igb3','igb4','igb2','igb5','igb6','igb7','igb8'][index%8];
       if(!stage.bossCharacterName && this.characterPool.length){
@@ -110,7 +112,10 @@ export class Campaigns {
     return run;}
   member(run,uid){const member=run.party.find(p=>p?.id===uid);if(!member)throw Error('Join this campaign first.');return member;}
   touch(run,uid){this.presence.set(run.id+':'+uid,this.now());}
-  online(run,uid){return this.now()-(this.presence.get(run.id+':'+uid)||0)<90000;}
+  online(run,uid){
+    const seen=this.presence.get(run.id+':'+uid);
+    return !run.sessionClosed && seen!=null && this.now()-seen<90000;
+  }
   atLimit(uid){
     return this.db.prepare("SELECT count(*) AS n FROM campaigns WHERE host_id=? AND json_extract(state_json,'$.party[1]') IS NOT NULL").get(uid).n>=5;
   }
@@ -121,9 +126,11 @@ export class Campaigns {
     const rooms=[];
     for(const row of this.db.prepare("SELECT state_json FROM campaigns WHERE json_extract(state_json,'$.phase')='lobby' ORDER BY updated_at DESC").iterate()){
       const r=JSON.parse(row.state_json),party=r.party.filter(Boolean);
-      if((!party[1]&&this.atLimit(r.hostId))||!r.listed||party.length>=3||party.some(p=>p.id===uid)||!this.online(r,r.hostId))continue;
+      const returning=party.some(p=>p.id===uid);
+      if(r.sessionClosed||uid===r.hostId||!r.listed||!this.online(r,r.hostId))continue;
+      if(!returning&&(r.resumePhase||party.length>=3||(!party[1]&&this.atLimit(r.hostId))))continue;
       const host=party.find(p=>p.id===r.hostId);
-      rooms.push({id:r.id,name:r.name,host:host.name,photoURL:host.photoURL,count:party.length});
+      rooms.push({rejoin:returning,id:r.id,name:r.name,host:host.name,photoURL:host.photoURL,count:party.length});
     }
     return rooms;
   }
@@ -154,10 +161,12 @@ export class Campaigns {
   }
   newMember(uid,input){const deck=this.makeDeck();return {id:uid,name:String(input.playerName||'Player').slice(0,80),photoURL:normalizeMultiplayerPhoto(input.photoURL),rankElo:Math.max(0,Math.min(5000,Number(input.rankElo)||600)),deck:[...deck],collection:[...deck],embers:100,wards:0,ready:false,purchases:[]};}
   join(uid,id,input={}){
-    const run=this.load(id);if(!run.party.some(p=>p?.id===uid)){
+    const run=this.load(id);
+    if(run.sessionClosed)throw Error('Wait for the host to reopen this campaign.');
+    if(!run.party.some(p=>p?.id===uid)){
       if(run.soloOnly)throw Error('Singleplayer only.');
       if(!run.party[1]&&this.atLimit(run.hostId))throw Error('You can only host 5 multiplayer campaigns.');
-      if(run.phase!=='lobby')throw Error('This saved party is reserved for its original players.');
+      if(run.resumePhase||run.phase!=='lobby')throw Error('This saved party is reserved for its original players.');
       if(run.listed&&!this.online(run,run.hostId))throw Error('The host is offline. Refresh the list.');
       const index=run.party.indexOf(null);if(index<0)throw Error('The three human seats are full.');
       run.party[index]=this.newMember(uid,input);
@@ -165,27 +174,41 @@ export class Campaigns {
       else stock(run,run.party[index],run.offers,randomIndex);
       run.revision++;this.save(run);
     }
+    const member=this.member(run,uid);
+    if(member.away){delete member.away;this.save(run);}
     this.touch(run,uid);this.settle(run);return this.view(run,uid);
   }
-  get(uid,id){const run=this.load(id);this.member(run,uid);this.touch(run,uid);this.settle(run);return this.view(run,uid);}
+  get(uid,id){const run=this.load(id);const member=this.member(run,uid);
+    // A late poll must not undo a completed Save & Close.
+    if(!member.away&&!run.sessionClosed)this.touch(run,uid);
+    this.settle(run);return this.view(run,uid);
+  }
   settle(run){
     if(run.phase!=='battle'||!run.battle)return;
     const state=this.readBattle(run.battle.matchId);if(!state?.outcome)return;
     const won=state.outcome.winner===0;
     const morale=Math.max(0,Math.round(state.moralePressure?.morale?.[0]||0));
     const speed=Math.max(0,24-Number(state.turn||24))*25;
-    const points=won?clearPoints((run.offset||0)+run.stage)+morale*2+speed:0;
-    const reward={forfeit:state.outcome.type==='CONCEDED',matchId:run.battle.matchId,stage:(run.offset||0)+run.stage,won,points,embers:Math.floor(points/10),morale,turns:state.turn,breakdown:{victory:won?1000:0,stage:won?((run.offset||0)+run.stage+1)*100:0,morale:won?morale*2:0,speed:won?speed:0}};
+    const stage=(run.offset||0)+run.stage;
+    const full=clearPoints(stage)+morale*2+speed;
+    const points=won?full:Math.floor(full/4);
+    const credit=n=>won?n:Math.floor(n/4);
+    const breakdown={victory:credit(1000),stage:credit((stage+1)*100),morale:credit(morale*2)};
+    // Round once on the total, keeping the displayed rows additive.
+    breakdown.speed=points-breakdown.victory-breakdown.stage-breakdown.morale;
+    const reward={forfeit:state.outcome.type==='CONCEDED',matchId:run.battle.matchId,stage:(run.offset||0)+run.stage,won,points,embers:Math.floor(points/10),morale,turns:state.turn,breakdown};
     for(const p of run.party.filter(Boolean)){p.nextBuffs=[];p.scouted=false;}
+    reward.starReward=won && (stage+1)%8===0;
     run.history.push(reward);run.score+=points;run.lastResult=reward;run.battle=null;
     for(const member of run.party.filter(Boolean)){member.ready=false;
       member.stageCards=[];
       if(won){
-        const pool=[...new Set(this.cardPool)];
-        while(pool.length && member.stageCards.length<3){
+        const pool=[...new Set(reward.starReward?this.starPool:this.cardPool)];
+        while(pool.length && member.stageCards.length<(reward.starReward?1:3)){
           const [card]=pool.splice(randomIndex(pool.length),1);
           member.stageCards.push(card);
-          member.collection.push(card,card,card);
+          if(reward.starReward)member.collection.push(card);
+          else member.collection.push(card,card,card);
         }
       }
       member.assetIncome=won?Math.min(30,Math.floor(member.embers*count(member,'interest')/20)):30*count(member,'insurance');
@@ -229,7 +252,7 @@ export class Campaigns {
     if(input.type==='detach'&&this.db.prepare('SELECT id FROM solo_results WHERE id=? AND owner=?').get(id,uid))return {detached:true};
     if(input.type==='publishSolo'){
       const {wins,bonus,losses,skippedBonus=0}=input;
-      if(!Number.isSafeInteger(skippedBonus)||skippedBonus<0||skippedBonus%100||skippedBonus>wins*100*wins||![wins,bonus,losses].every(Number.isSafeInteger)||wins<0||losses<5||bonus<0||bonus>wins*1200)throw Error('Invalid expedition result.');
+      if(!Number.isSafeInteger(skippedBonus)||skippedBonus<0||skippedBonus%100||skippedBonus>wins*100*wins||![wins,bonus,losses].every(Number.isSafeInteger)||wins<0||losses<5||bonus<0||losses>5+6*(wins+1)||bonus>wins*1200+losses*(575+25*wins))throw Error('Invalid expedition result.');
       // Sum 1000 + 100 * stage for stages 1 through wins.
       const score=1050*wins+50*wins*wins+bonus+skippedBonus;
       if(!Number.isSafeInteger(score))throw Error('Invalid score.');
@@ -237,7 +260,44 @@ export class Campaigns {
       if(!this.db.prepare('SELECT id FROM solo_results WHERE id=? AND owner=? AND score=?').get(id,uid,score))throw Error('Invalid solo expedition.');
       return {published:true};
     }
-    const run=this.load(id),member=this.member(run,uid);this.touch(run,uid);this.settle(run);
+    const run=this.load(id),member=this.member(run,uid);this.settle(run);
+    // Use the latest checkpoint for departures, even when two players leave
+    // concurrently or one is still editing a deck on an older revision.
+    if(input.type==='leave'){
+      if(run.phase==='battle')throw Error('Finish the active stage before closing the campaign.');
+      if(!member.away){
+        member.away=true;
+        member.ready=false;
+        this.presence.delete(run.id+':'+uid);
+        run.sessionClosed=run.party.filter(Boolean).every(p=>p.away);
+        if(run.sessionClosed)run.revision++;
+        this.save(run);
+      }
+      return {left:true,closed:!!run.sessionClosed};
+    }
+    if(input.type==='openSave'){
+      const checkpoint=['map','shop'].includes(run.phase);
+      const multiplayer=!!run.party[1];
+      const occupied=run.party.some(p=>p && p.id!==uid && !p.away && this.online(run,p.id));
+      if(uid!==run.hostId && (run.sessionClosed || (checkpoint && !this.online(run,run.hostId)))){
+        throw Error('Wait for the host to reopen this campaign.');
+      }
+      const continuing=member.away && !run.sessionClosed && run.party.some(p=>p && !p.away);
+      if(multiplayer && checkpoint && uid===run.hostId && !continuing && !occupied){
+        run.revision++;
+        run.resumePhase=run.phase;
+        run.phase='lobby';
+        run.listed=true;
+        for(const p of run.party.filter(Boolean))p.ready=false;
+      }
+      delete run.sessionClosed;
+      delete member.away;
+      this.touch(run,uid);
+      this.save(run);
+      return this.view(run,uid);
+    }
+    if(input.type!=='delete' && (run.sessionClosed||member.away))throw Error('Rejoin this campaign first.');
+    if(input.type!=='delete')this.touch(run,uid);
     if(input.type==='delete'){
       if(run.phase==='battle')throw Error('Finish the active stage before deleting this campaign.');
       if(uid!==run.hostId)throw Error('Only the host can delete this campaign.');
@@ -252,13 +312,22 @@ export class Campaigns {
       this.db.prepare('DELETE FROM campaigns WHERE id=?').run(run.id);
       return {detached:true};
     }
-    if(input.type==='ready'){
+    if(input.type==='reopen'){
+      host();
+      if(!run.party[1]||!['map','shop'].includes(run.phase))throw Error('This campaign cannot reopen now.');
+      run.resumePhase=run.phase;
+      run.listed=true;
+      run.phase='lobby';
+      for(const p of run.party.filter(Boolean))p.ready=false;
+    }else if(input.type==='ready'){
       if(!['lobby','map','shop'].includes(run.phase))throw Error('Cannot change readiness now.');
       member.ready=!member.ready;
     }else if(input.type==='confirm'){
       host();if(run.phase!=='lobby')throw Error('Campaign is already confirmed.');
       if(!run.party.filter(Boolean).every(p=>p.ready))throw Error('Every human player must be ready.');
-      run.phase='map';for(const p of run.party.filter(Boolean))p.ready=false;
+      if(run.resumePhase&&!run.party.filter(Boolean).every(p=>this.online(run,p.id)))throw Error('Wait for your original party to rejoin.');
+      run.phase=run.resumePhase||'map';delete run.resumePhase;
+      for(const p of run.party.filter(Boolean))p.ready=false;
     }else if(input.type==='start'){
       host();if(run.phase!=='map')throw Error('The party is not at a stage checkpoint.');
       if(!run.party.filter(Boolean).every(p=>p.ready&&this.online(run,p.id)))throw Error('Every party member must rejoin and be ready.');
@@ -296,7 +365,8 @@ export class Campaigns {
       else if(offer.kind==='scout')member.scouted=true;
       else if(offer.kind==='pack'){
         member.packCards=Array.from({length:3},()=>offer.pool[randomIndex(offer.pool.length)]);
-        member.collection.push(...member.packCards);
+        member.packCopies=3;
+        for(const id of member.packCards)member.collection.push(id,id,id);
       }else (member.nextBuffs??=[]).push(offer.kind);
     }else if(input.type==='saveDeck'){
       if(!['map','shop'].includes(run.phase)||member.ready)throw Error('Unready before editing your campaign deck.');

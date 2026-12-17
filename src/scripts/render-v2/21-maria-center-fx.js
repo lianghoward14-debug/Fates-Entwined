@@ -18,14 +18,22 @@
     canvas.style.cssText=`position:fixed;left:${bounds.left}px;top:${bounds.top}px;width:${w}px;height:${h}px;pointer-events:none;z-index:12990`;
     canvas.dataset.characterBoardEffect='maria-center';canvas.setAttribute('aria-hidden','true');document.body.appendChild(canvas);
     window.FateActivationBanner?.play(source, {sfx:false, hasCenterAnimation:true});
-    const activationSound=window.FateApprovedActivationSfx?.play('61');
+    const takes=window.FateReviewedTakes;
+    const activationSound=takes?.newSound('61')?takes.play('61'):window.FateApprovedActivationSfx?.play('61');
     active=new Promise(resolve=>{
       const start=performance.now(),game=typeof G!=='undefined'?G:null,lockUntil=Date.now()+duration+250;
       let raf=0,timer=0,dead=false;
       if(game)game._cinematicUiLockUntil=Math.max(Number(game._cinematicUiLockUntil)||0,lockUntil);
       function finish(completed=false){if(dead)return;dead=true;if(completed && !document.hidden)activationSound?.finish();else activationSound?.stop();cancelAnimationFrame(raf);clearTimeout(timer);document.removeEventListener('visibilitychange',visibility);canvas.remove();if(game&&game._cinematicUiLockUntil===lockUntil)game._cinematicUiLockUntil=0;active=null;resolve(true);}
       function visibility(){if(document.hidden)finish();}
-      function tick(now){if(dead)return;if(disabled()||!canvas.isConnected){finish();return;}try{const t=Math.min(1,Math.max(0,(now-start)/duration));ctx.setTransform(dpr,0,0,dpr,0,0);window.FateApprovedActivationArt.draw(ctx,'61',t,w,h);if(t<1)raf=requestAnimationFrame(tick);else finish(true);}catch(e){finish();}}
+      function tick(now){if(dead)return;if(disabled()||!canvas.isConnected){finish();return;}try{const t=Math.min(1,Math.max(0,(now-start)/duration));ctx.setTransform(dpr,0,0,dpr,0,0);if(takes?.handles('61')){
+      ctx.clearRect(0,0,w,h);
+      ctx.translate(w/2,h/2);
+      const scale=Math.min(w/700,h/430);
+      ctx.scale(scale,scale);
+      ctx.translate(-350,-215);
+      takes.draw(ctx,'61',t);
+    }else window.FateApprovedActivationArt.draw(ctx,'61',t,w,h);if(t<1)raf=requestAnimationFrame(tick);else finish(true);}catch(e){finish();}}
       document.addEventListener('visibilitychange',visibility);raf=requestAnimationFrame(tick);timer=setTimeout(()=>finish(!disabled() && canvas.isConnected),duration+250);
     });
     return active;

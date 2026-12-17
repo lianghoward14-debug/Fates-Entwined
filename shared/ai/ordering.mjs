@@ -1,3 +1,4 @@
+import {MAX_SUPPORTERS_SET_PER_TURN} from '../engine/constants.mjs';
 import {createExpeditionPrior,expeditionPlan} from './expedition-strategy.mjs';
 import {counterImprovisorPrior,canChargeSantiago} from './counter-improvisors.mjs';
 import {createPlacementPrior} from './card-placement.mjs';
@@ -65,13 +66,13 @@ export function createCommandOrderer(state,player,personality='balanced'){
   const dependencyValues=new Map();
   function departureValue(iids){
     const key=[...iids].sort().join('|');
-    if(dependencyValues.has(key))return dependencyValues.get(key);
+    if(dependencyValues.has(key))return dependencyValues.get(key).loss;
     const removed=new Set(iids);
     const board=state.board.map(zone=>zone.map(row=>row.map(card=>removed.has(card?.iid)?null:card)));
     const hypothetical={...state,board};
     const after=[0,1,2].map(z=>zoneScore(hypothetical,z,player)-zoneScore(hypothetical,z,1-player));
     const loss=margins.reduce((sum,margin,z)=>sum+margin-after[z],0);
-    dependencyValues.set(key,loss);
+    dependencyValues.set(key,{loss,after});
     return loss;
   }
   function value(card){
@@ -165,7 +166,11 @@ export function createCommandOrderer(state,player,personality='balanced'){
     if(card && ['SET_CARD','SET_CARD_FROM_DECK','CONSOLIDATE_CARD'].includes(command.type)){
       const id=String(card.id||''),enemy=entries.filter(e=>controllerOf(e.card)===1-player&&!e.card.faceDown);
       if(id==='121')score+=4;
-      if(id==='122')score+=(state.players[player].discard||[]).length?5:-5;
+      if(id==='122'){
+        const room=(state.supportersSetForCapThisTurn?.[player]||0)+1<MAX_SUPPORTERS_SET_PER_TURN;
+        if(!state.players[player].discard.some(c=>room||c.type!=='Supporter'))return -12;
+        score+=5;
+      }
       if(id==='123')score+=Math.min(12,Math.max(0,...enemy.map(e=>Number(e.card.currentFate??e.card.fate)||0))*.6);
       if(id==='124')score+=5;
       if(id==='125')score+=Math.min(6,new Set([...enemy.map(e=>e.card.id),...(state.players[1-player].discard||[]).map(c=>c.id)]).size);
@@ -222,9 +227,11 @@ export function createCommandOrderer(state,player,personality='balanced'){
       const affinity=String(p.choice),ownCards=[...(state.players[player].hand||[]),...(state.players[player].deck||[])];
       score+=ownCards.filter(c=>String(c.affiliation||c.aff||'')===affinity).length*1.8;
     }
-    if(command.type==='ANSWER_PROMPT' && promptSource?.id==='122' && p.selectedIid){
-      const revived=cards.get(String(p.selectedIid));
-      score+=Math.max(0,Number(revived?.currentFate??revived?.fate)||0)*.8;
+    if(command.type==='ANSWER_PROMPT' && promptSource?.id==='122' && (p.selectedIid||p.selectedIids?.length)){
+      const revived=cards.get(p.selectedIid||p.selectedIids[0]);
+      if(revived?.type==='Supporter' && state.supportersSetForCapThisTurn?.[player]>=MAX_SUPPORTERS_SET_PER_TURN)return -1000;
+      // The revived card has no effects. Its printed ability and cost don't matter.
+      return 3+Number(revived?.currentFate??revived?.baseFate??revived?.fate??0);
     }
     if(command.type==='ANSWER_PROMPT' && promptSource?.id==='123' && p.selectedIid){
       const target=cards.get(String(p.selectedIid));
@@ -268,7 +275,14 @@ export function createCommandOrderer(state,player,personality='balanced'){
       else if(margin>0 && margin+delta<=0)score-=4;
       score-=Math.max(0,margin)*.08;
     }
-    if(p.tributeIids?.length)score-=departureValue(p.tributeIids)*.6;
+    if(p.tributeIids?.length){
+      score-=departureValue(p.tributeIids)*.6;
+      // Losing a second zone can outweigh flipping the destination.
+      const {after}=dependencyValues.get([...p.tributeIids].sort().join('|'));
+      for(let z=0;z<margins.length;z++){
+        if(z!==p.destination?.z)score+=3*(Math.sign(after[z])-Math.sign(margins[z]));
+      }
+    }
     score+=contestedCommandDelta(state,player,command,cards);
     return score+expedition(command);
   };

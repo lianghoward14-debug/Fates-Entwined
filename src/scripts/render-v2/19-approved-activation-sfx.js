@@ -232,7 +232,38 @@ return {stop(){torchNodes.forEach(n=>{try{n.stop()}catch(e){}});out.disconnect()
     let stopped=false;
     return {duration:2.14,stop(){if(stopped)return;stopped=true;for(const source of sources)try{source.stop();}catch(e){}for(const node of nodes)node.disconnect();}};
   }
-  function schedule(ac,destination,id,volume=1){
+  function kitchenBoil(ac,destination,volume){
+ const bus=ac.createGain(),zero=ac.currentTime;bus.gain.value=Math.max(0,Math.min(1,volume))*.82;bus.connect(destination)
+ function tone(t,f,to,d,v,x=0){
+ const o=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner(),s=zero+t
+ o.frequency.setValueAtTime(f,s);o.frequency.exponentialRampToValueAtTime(to,s+d)
+ g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+.004);g.gain.exponentialRampToValueAtTime(.0001,s+d)
+ p.pan.value=x;o.connect(g).connect(p).connect(bus);o.start(s);o.stop(s+d)}
+ const buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),data=buf.getChannelData(0)
+ for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+ function steam(t,f,d,v){
+ const o=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain(),s=zero+t
+ o.buffer=buf;b.type='bandpass';b.frequency.value=f;b.Q.value=.65;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v,s+d*.19);g.gain.exponentialRampToValueAtTime(.0001,s+d)
+ o.connect(b).connect(g).connect(bus);o.start(s);o.stop(s+d)}
+ steam(0,650,1.52,.28);steam(.29,3800,1.12,.15)
+ for(let i=0;i<32;i++){let f=218+210*Math.sin(i*13)**2;tone(i*.034,f,1.72*f,.054,.03+.024*Math.cos(i*17),.24*Math.sin(i))}
+ for(let f of [584,981,1558])tone(.302,f,f*.991,.32,.054)
+ ;[-.81,.6,-.53,.82,-.11].forEach((x,i)=>{let t=.29+.14*i;tone(t,193+i*26,490+i*33,.104,.112,x*.4);steam(t,1220,.11,.16);tone(t+.86,184-11*i,56,.145,.26,x);steam(t+.86,870,.095,.22)})
+ return {stop(){bus.disconnect()},finish(){}}
+}
+
+function schedule(ac,destination,id,volume=1){
+if(String(id)==='81')return kitchenBoil(ac,destination,volume);
+function singularitySound(ac,destination,volume){
+const out=ac.createGain(),now=ac.currentTime;out.gain.value=Math.max(0,Math.min(1,volume))*.74;out.connect(destination)
+function tone(t,f,end,d,v,pan=0,attack=.012,type='sine'){
+const o=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner(),b=now+t;o.type=type;o.frequency.setValueAtTime(f,b);o.frequency.exponentialRampToValueAtTime(end,b+d);g.gain.setValueAtTime(0,b);g.gain.linearRampToValueAtTime(v,b+attack);g.gain.exponentialRampToValueAtTime(.0001,b+d);p.pan.setValueAtTime(pan,b);p.pan.linearRampToValueAtTime(0,b+d);o.connect(g).connect(p).connect(out);o.start(b);o.stop(b+d)}
+for(let side of [-1,1]){tone(.02,104+side*6,370,.92,.083,side,.77,'triangle');tone(.11,1060+side*15,174,.78,.056,side,.58)}
+const noise=ac.createBufferSource(),buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),data=buf.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+let filter=ac.createBiquadFilter(),env=ac.createGain();filter.type='bandpass';filter.frequency.setValueAtTime(210,now);filter.frequency.exponentialRampToValueAtTime(3500,now+.85);filter.frequency.exponentialRampToValueAtTime(100,now+1.83);env.gain.setValueAtTime(0,now);env.gain.linearRampToValueAtTime(.18,now+.81);env.gain.linearRampToValueAtTime(0,now+.88);env.gain.linearRampToValueAtTime(.32,now+.94);env.gain.exponentialRampToValueAtTime(.0001,now+1.92);noise.buffer=buf;noise.connect(filter).connect(env).connect(out);noise.start(now)
+tone(.93,164,34,.94,.54);tone(.935,240,68,.4,.16,0,.004,'triangle');[146.83,220,293.66,587.32,881].forEach((f,i)=>tone(.945+i*.022,f*1.02,f,.94-i*.035,.104/(1+i*.32),i%2?.55:-.55,.046))
+return {stop(){out.disconnect()},finish(){}}}
+if(String(id)==='10')return singularitySound(ac,destination,volume);
 if(['04','17'].includes(String(id)))return scheduleGazeAndAtoms(ac,destination,id,volume);
 if(String(id)==='29')return scheduleDylanRadiance(ac,destination,volume);
 if(String(id)==='bh17'){const gain=ac.createGain();gain.gain.value=Math.min(1,volume);gain.connect(destination);const sound=scheduleJakobShield(ac,gain);return {stop(){sound.stop();gain.disconnect();}};}

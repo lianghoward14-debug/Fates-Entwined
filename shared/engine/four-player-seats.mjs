@@ -18,6 +18,10 @@ export function saveBoundSeat(state, side){
   if(!state.fourPlayer) return;
   const seat=state.fourPlayer.seats[state.fourPlayer.boundSeats[side]];
   for(const key of SEAT_PLAYER_FIELDS) seat.player[key]=state.players[side][key];
+  // Pre-offer-index snapshots have no counter array. Restore it lazily
+  // on the working state, after recovery has verified the saved hash.
+  state.callToArmsOfferCounts ??= state.fourPlayer.boundSeats.map(id=>
+    state.fourPlayer.seats[id].counters.callToArmsOfferCounts ?? 0);
   for(const key of SEAT_COUNTER_FIELDS) seat.counters[key]=state[key][side];
 }
 

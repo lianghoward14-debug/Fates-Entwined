@@ -74,7 +74,8 @@
   }
 
   function canRevealHandCard(g, card){
-    if(!card) return false;
+    if(!card || card.hidden) return false;
+    if(card.revealed===true) return true;
     try {
       if(typeof window.isLandscapeActive === 'function' && window.isLandscapeActive('igb12')) return true;
     } catch(e) {}
@@ -350,10 +351,15 @@
   function buildPlayerSnapshot(g, player, viewer){
     const p = ((g._fourPlayerOnline?window.getLiveFourPlayerVisiblePlayer?.(player):g._fourPlayer && window.getFourPlayerVisiblePlayer?.(player))) || (g.players && g.players[player] ? g.players[player] : {});
     const isViewer = player === viewer;
+    if(isViewer && typeof G!=="undefined" && g===G)window.syncLocalPoopThrow?.(viewer);
     const hand = Array.isArray(p.hand) ? p.hand.filter(function(card){ return !(card && card._drawPresentationPending) && !window.isSebastianFishHidden?.(card); }) : [];
     const handCards = hand.map(function(card){
       const index = p.hand.indexOf(card);
       const revealed = isViewer || canRevealHandCard(g, card);
+      if(revealed && window.isPoopHand?.(player)){
+        const mask={iid:card.iid,owner:player,id:'gorillatoken',img:'gorillatoken.png',name:'Gorilla Poop'};
+        return Object.assign({index,revealed:true},cardPublicState(mask,viewer,{forceHidden:false}));
+      }
       return revealed
         ? Object.assign({index, revealed:true}, cardPublicState(card, viewer, {forceHidden:false}))
         : {index, revealed:false, iid:card && card.iid != null ? String(card.iid) : '', hidden:true, visual:fallbackVisual(card, true)};

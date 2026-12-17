@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   function viewer(){var n=typeof getPerspectivePlayerIndex==='function'?Number(getPerspectivePlayerIndex()):0;return Number.isInteger(n)?n:0;}
-  function visible(card,owner,local){return owner===local||(typeof isLandscapeActive==='function'&&isLandscapeActive('igb12'))||!!(G&&G._revealedCards&&card&&G._revealedCards[card.iid]);}
+  function visible(card,owner,local){return !card?.hidden && (card?.revealed===true||owner===local||(typeof isLandscapeActive==='function'&&isLandscapeActive('igb12'))||!!(G&&G._revealedCards&&card&&G._revealedCards[card.iid]));}
   async function openHand(playerIndex,targetSeatId=null){
     if(G?._fourPlayer||G?._fourPlayerOnline)window.playHeadmasterUiSound?.('View hand');
     var player=G&&G.players&&G.players[playerIndex];if(!player)return;
@@ -30,7 +30,10 @@
     var body=document.getElementById('modal-body'),wrap=document.createElement('div');wrap.className='hand-viewer-window';
     if(!hand.length)wrap.innerHTML='<p class="hand-viewer-empty">No cards in hand</p>';
     hand.forEach(function(card){var face=G._fourPlayerOnline?!card.hidden:visible(card,playerIndex,local),slot=document.createElement('button');slot.type='button';slot.className='hand-viewer-card '+(face?'is-revealed':'is-hidden');
-      if(face){var src=card.img&&typeof getRuntimeCardImageSrc==='function'?getRuntimeCardImageSrc(card.img,'detail'):(card.img||'');slot.innerHTML=src?'<img src="'+src+'" alt="">':'<span>'+String(card.name||'Card')+'</span>';slot.title=card.name||'Revealed card';slot.onclick=function(){if(typeof openCardDetail==='function')openCardDetail(card,false,false);};}
+      if(face){
+        const definition=typeof CARDS!=='undefined' && CARDS.find(c=>String(c.id)===String(card.id));
+        if(definition?.img && (!card.img || /^back\.png/.test(card.img)))card={...card,img:definition.img,runtimeImg:definition.img};
+        var src=card.img&&typeof getRuntimeCardImageSrc==='function'?getRuntimeCardImageSrc(card.img,'detail'):(card.img||'');slot.innerHTML=src?'<img src="'+src+'" alt="">':'<span>'+String(card.name||'Card')+'</span>';slot.title=card.name||'Revealed card';slot.onclick=function(){if(typeof openCardDetail==='function')openCardDetail(card,false,false);};}
       else{slot.innerHTML='<img src="back.png" alt="Face-down card">';slot.setAttribute('aria-label','Face-down card');slot.disabled=true;}wrap.appendChild(slot);});
     body.replaceChildren(wrap);document.querySelector('#modal .modal')?.classList.add('visual-card-picker-modal','hand-viewer-modal');
   }

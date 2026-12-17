@@ -19,6 +19,7 @@ export function counterImprovisorPrior(state,player,entries,cards){
       const target=own.find(e=>e.card.iid===p.selectedIid);
       return target?damage(target):0;
     }
+    if(command.type==='ACTIVATE_EFFECT' && runtimeRuleId(card)==='134')return state.turn<state.maxTurns?12:0;
     if(command.type==='ACTIVATE_EFFECT' && runtimeRuleId(card)==='103'){
       const eligible=eligibleBoardTargets(state,{sourceIid:card.iid,controller:player},{controller:true,santiagoUnused:true});
       return Math.max(0,...own.filter(e=>eligible.includes(e.card.iid)).map(damage));

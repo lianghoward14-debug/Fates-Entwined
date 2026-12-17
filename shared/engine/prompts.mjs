@@ -1,3 +1,4 @@
+import {zoeFieldLeaveLock,opponentAlondraBlocksSupporterSet} from './modifiers.mjs';
 import {clearableStatusChoices} from './cards/yachimata.mjs';
 import {
   boardEntries,
@@ -134,7 +135,7 @@ export function eligibleBoardTargets(state, frame, filter = {}){
       if(filter.character && effectiveCardType(state, entry.card) === 'Supporter') return false;
       if(filter.faceUp && entry.card.faceDown === true) return false;
       if(filter.effectMutable && isEffectImmutable(entry.card)) return false;
-      if(filter.movable && (
+      if(filter.movable && (zoeFieldLeaveLock(state,entry) ||
         entry.card.cantBeMoved === true
         || (entry.card.statuses || []).includes('CANNOT_MOVE')
         || isEffectImmutable(entry.card)
@@ -195,7 +196,11 @@ export function eligibleCardTargets(state, frame, filter = {}){
       }
     }
   }
+  const atSetCap=Number(state.supportersSetForCapThisTurn?.[frame.controller]||0)>=MAX_SUPPORTERS_SET_PER_TURN;
+  const freeSetSelection=atSetCap && frame.program?.slice(Number(frame.instructionIndex||0)+1)
+    .some(step=>step.kind==='FREE_SET' && step.cardIid==='$targetIid');
   return entries.filter(entry=>{
+    if(freeSetSelection && structuralCardType(state,entry.card)==='Supporter')return false;
     const entryController = controllerOf(entry.card);
     const wantedPlayer = filter.playerIndex === 'opponent'
       ? (frame.controller === 0 ? 1 : 0)
@@ -264,7 +269,14 @@ export function eligibleDestinations(state, frame, filter = {}){
       .filter(c=>!existing.has(`${r}:${c}`))
       .map(c=>({z, r, c}));
   }
-  const nextInstruction = frame?.program?.[Number(frame.instructionIndex || 0) + 1];
+  // Call of the Haunted applies its effect suppression before the free Set.
+  const nextInstruction = frame?.program?.slice(Number(frame.instructionIndex||0)+1)
+    .find(step=>step.operation?.type!=='CREATE_STATUS');
+  if(nextInstruction?.operation?.type==='MOVE_CARD'){
+    const ref=nextInstruction.operation.cardIid;
+    const iid=ref==='$sourceIid'?frame.sourceIid:frame.locals?.[String(ref).slice(1)];
+    if(iid && zoeFieldLeaveLock(state,findBoardCard(state,iid)))return [];
+  }
   const freeSetIid = nextInstruction?.kind === 'FREE_SET'
     ? (String(nextInstruction.cardIid || '').startsWith('$')
         ? frame.locals?.[String(nextInstruction.cardIid).slice(1)]
@@ -292,16 +304,7 @@ export function eligibleDestinations(state, frame, filter = {}){
         && !consolidationPlacementCheck(state, freeSetCard, Number(frame.controller), destination).ok) return false;
       if(squareStatuses(state, destination, 'PERMANENTLY_BLOCKED').length) return false;
       if(String(freeSetCard.type || '') === 'Supporter'){
-        const blockedByAlondra = boardEntries(state).some(entry=>
-          entry.z === Number(destination.z)
-          && runtimeRuleId(entry.card) === '14'
-          && controllerOf(entry.card) !== Number(frame.controller)
-          && entry.card.faceDown !== true
-          && !isEffectSourceSuppressed(state, entry)
-          && Math.abs(entry.r - Number(destination.r))
-            + Math.abs(entry.c - Number(destination.c)) === 1
-        );
-        if(blockedByAlondra) return false;
+        if(opponentAlondraBlocksSupporterSet(state,frame.controller,destination))return false;
       }
     }
     return true;

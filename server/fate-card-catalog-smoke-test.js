@@ -25,9 +25,9 @@ assert.strictEqual(jaime.cost, 1, 'Jaime must cost 1 Reinforcement in single-pla
 assert.strictEqual(jaime.effect, 'Select a square in your safe row. At every Morale calculation, recover Morale equal to the Fate of the card on that square.', 'Jaime card text must remain synchronized across single-player and multiplayer');
 const root = path.resolve(__dirname, '..');
 const activeGameplay = fs.readFileSync(path.join(root, 'src/scripts/05-gameplay-core.js'), 'utf8');
-assert.match(activeGameplay, /cardActsAsPassive\(cell, '01'\)[\s\S]{0,160}bonus \+= 4 \+ jeremiahBoost;/, 'active gameplay must apply Felicyta and Taylor-copied Felicyta as a +4 adjacent Fate aura');
+assert.match(activeGameplay, /cardContributesAura\(cell, '01'\)[\s\S]{0,160}bonus \+= \(4 \+ sourcePotency\) \* adjacencyMultiplier;/, 'active gameplay must apply Felicyta and Taylor-copied Felicyta as a +4 adjacent Fate aura');
 const majaStart = activeGameplay.indexOf("case '07':");
-const majaEnd = activeGameplay.indexOf("case '08':", majaStart);
+const majaEnd = activeGameplay.indexOf('\n    case ', majaStart+1);
 assert(majaStart >= 0 && majaEnd > majaStart, 'active gameplay must contain Maja Kaminska effect handling');
 const majaEffect = activeGameplay.slice(majaStart, majaEnd);
 const majaBonus = majaEffect.indexOf('G.extraSupportsThisTurn = (Number(G.extraSupportsThisTurn) || 0) + 2;');
@@ -40,4 +40,5 @@ const duncan = catalog.byId.get('77');
 assert(duncan, 'expected Duncan Heyward in catalog');
 assert.strictEqual(duncan.fate, 6, 'Duncan Heyward must have 6 printed Fate');
 assert.match(duncan.effect, /declared affiliation gains 4 Fate\./, 'Duncan Heyward must grant 4 Fate to the declared affiliation');
+assert.equal(catalog.byId.get('137').ability,'Time Stop');
 console.log(`fate-card-catalog smoke passed (${catalog.cards.length} cards)`);

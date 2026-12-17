@@ -18,15 +18,15 @@ function useHostDeckInFreePlay(){
     && window.fateGetFreePlayGameSettings?.().sameDeck === true;
 }
 function randomizeAIOpponentDeck(ai) {
-  if(useHostDeckInFreePlay()) return {...ai,deckRef:null,deck:[...G.p1Deck],_sameDeck:true};
+  if(useHostDeckInFreePlay()) return {...ai,deckRef:null,deck:[...G.p1Deck],_sameDeck:true,_deckStrategy:''};
   if(typeof G!=='undefined' && G._freePlayRandomized && typeof CURRENT_MODE!=='undefined' && CURRENT_MODE==='free'){
     const deck=buildFreePlayRandomDeck();if(!deck)throw new Error('A randomized deck is unavailable right now.');
-    return {...ai,deckRef:null,deck,_randomizedDeck:true};
+    return {...ai,deckRef:null,deck,_randomizedDeck:true,_sameDeck:false,_deckStrategy:''};
   }
   const pool = typeof getAIDeckPoolForOpponent === 'function' ? getAIDeckPoolForOpponent(ai) : [];
   if(!pool.length) return ai;
   const picked = pool[Math.floor(Math.random() * pool.length)];
-  return {...ai, deckRef:picked.id, deck:[...picked.ids], _deckStrategy:picked.baseStrategy || picked.id};
+  return {...ai, _randomizedDeck:false,_sameDeck:false,deckRef:picked.id, deck:[...picked.ids], _deckStrategy:picked.baseStrategy || picked.id};
 }
 function getPlayableAIDeck(aiSource, difficultyOverride=null) {
   if(aiSource?._sameDeck && useHostDeckInFreePlay()) return [...G.p1Deck];
@@ -163,6 +163,7 @@ function resolveCurrentAIOpponentState(ai) {
 }
 
 function getPlayerZoneFateMultiplier(player) {
+  if(typeof G!=='undefined' && G?._campaignFatePercent)return player===1?G._campaignFatePercent/100:1;
   if(typeof G!=='undefined' && G?._fourPlayer) return player===1?1.25:1;
   if(typeof G === 'undefined' || !G || !G.aiEnabled || player !== G.aiPlayer) return 1;
   return Number(G._aiFateMultiplier || getAIFateMultiplier(G._selectedAI) || 1);
@@ -313,7 +314,7 @@ function startGame(vsAI=false, options={}) {
     G._onlineGameSong=e.stage.landscapeId.replace('igb','board');
   }
   initGameState();
-  G._aiFateMultiplier = vsAI && !options.expedition ? getAIFateMultiplier(G._selectedAI) : 1;
+  G._aiFateMultiplier = options.expedition ? ((G._expedition.stage.fatePercent ?? (G._expedition.milestone?125:100))/100) : vsAI ? getAIFateMultiplier(G._selectedAI) : 1;
   if(options.tutorialPractice === true && typeof options.prepareOpening === 'function') options.prepareOpening();
   // The replacement authoritative screen is incomplete and remains an explicit
   // test route. Ordinary AI matches continue through the shipping renderer.
@@ -322,12 +323,14 @@ function startGame(vsAI=false, options={}) {
   if(typeof applyGameBackground === 'function'){
     _lastGameSong = applyGameBackground(G._onlineGameSong || null);
   }
-  // Show pre-game matchup display
-  showPreGameMatchup(vsAI, ()=>{
+  const beginCoinFlip=()=>{
     if(typeof initInGameChat === 'function') initInGameChat();
     showScreen('s-coin');
     doCoinFlip();
-  });
+  };
+  // The expedition has already shown its own matchup.
+  if(options.expedition)beginCoinFlip();
+  else showPreGameMatchup(vsAI,beginCoinFlip);
 }
 
 function startOnlineServerBootstrappedGame(options) {

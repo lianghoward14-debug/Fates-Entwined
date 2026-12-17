@@ -1,6 +1,8 @@
 /* Yachimata card interactions shared by local play and the live UI. */
 (() => {
   const data={
+    MOBILE_UMBRELLA:['141','Mobile Umbrella','Redirects the next opposing single-card effect to this Supporter.','M2 13a10 10 0 0 1 20 0Q19 10 16 13Q12 10 8 13Q5 10 2 13ZM12 2v1m0 9v7a2 2 0 0 0 4 0M8 13Q8 6 12 3Q16 6 16 13'],
+    POOP_THROW:['140','Poop Throw','Your hand is shuffled and obscured for one turn.','M3 6h18v12H3ZM8 6v12M16 6v12'],
     POISON_POISON_FRUIT:['129','Poison Poison Fruit','The affected side has half its normal timer on its next turn.','M3 13C3 2 21 2 21 13Q12 16 3 13ZM9 15L8 21Q12 23 16 21L15 15M7 10h1M11 7h1M16 10h1'],
     DOCILE_TEMPERAMENT:['135','Docile Temperament','On your next Call to Arms, you may reroll the offered cards once.','M4 10a8 8 0 0 1 14-4l2 3M20 3v6h-6M20 14a8 8 0 0 1-14 4l-2-3M4 21v-6h6'],
     TO_DECEIVE:['139','To Deceive','During your next turn, you may set Supporters face down. Their effects still work.','M3 3l9 5 9-5-3 14-6 5-6-5ZM7 12l3 2m7-2-3 2']
@@ -11,6 +13,7 @@
   const statuses=()=>G._phase7CurrentMultiplayer?(G._phase7Statuses||[]):(G._yachimataStatuses||[]);
   window.getYachimataStatus=(type,player,seat=seatFor(player))=>statuses().find(s=>s.type===type&&s.playerIndex===player&&(s.seatId==null||s.seatId===seat)&&(s.expiresTurn==null||G.turn<=s.expiresTurn));
   window.canSlyFoxSetFaceDown=(card,player)=>{
+    if(card?.id==='141')return true;
     const s=window.getYachimataStatus('TO_DECEIVE',player);
     return card?.type==='Supporter'&&!!s&&G.turn>=s.activeFromTurn;
   };
@@ -23,7 +26,13 @@
     if(s)G._yachimataStatuses=(G._yachimataStatuses||[]).filter(x=>x!==s);
     return !!s;
   };
-  window.getYachimataBanners=()=>statuses().filter(s=>data[s.type]&&(s.expiresTurn==null||G.turn<=s.expiresTurn)
+  window.mobileUmbrellaIcon=()=>icon('MOBILE_UMBRELLA');
+  window.umbrellaBanners=(board,viewer)=> (board||[]).flat(2)
+    .filter(c=>c && (c._umbrellaReady||c.counters?.umbrellaReady) &&
+      (!(c.faceDown||c._umbrellaPrivate||c.counters?.umbrellaPrivate) || viewer===(c.controller??c.owner)))
+    .map(c=>({type:'MOBILE_UMBRELLA',sourceIid:c.iid,statusId:'umbrella:'+c.iid,
+      playerIndex:c.controller??c.owner,sourceController:c.controller??c.owner,remaining:1}));
+  window.getYachimataBanners=()=>statuses().concat(window.umbrellaBanners(G.board,G._isSpectator?null:getPerspectivePlayerIndex())).filter(s=>data[s.type]&&(s.expiresTurn==null||G.turn<=s.expiresTurn)
     &&(s.seatId==null||s.playerIndex===1||s.seatId===(window.getFourPlayerStatusSeat?.()??seatFor(0))))
     .map(s=>({icon:icon(s.type),label:data[s.type][1],cardName:CARDS.find(c=>c.id===data[s.type][0])?.name,
       cardAbility:data[s.type][1],cardEffect:data[s.type][2],owner:s.playerIndex,sourceIid:s.sourceIid,
@@ -64,12 +73,175 @@
     }
     return choices;
   }
+  // Coordinates are normalized so the same impact can play on any viewport.
+  function poopImpact(ctx,w,h,t,variant=0){
+    let seed=731;
+    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+    const hits=[
+      [[.5,.46,.53,0]],
+      [[.22,.34,.34,0],[.77,.56,.36,85],[.49,.42,.41,165]],
+      [[.14,.72,.27,0],[.37,.54,.32,50],[.57,.38,.35,100],[.83,.24,.3,145],[.73,.72,.27,185]]
+    ][variant];
+    const unit=Math.sqrt(w*h);
+
+    ctx.save();
+    ctx.globalAlpha=Math.max(0,Math.min(1,(1160-t)/300));
+    for(const [x,y,size,delay] of hits){
+      const age=t-delay;
+      if(age<0)continue;
+      const burst=Math.min(1,age/115),r=size*unit;
+      ctx.save();
+      ctx.translate(x*w,y*h+Math.pow(age/1100,3)*h*.19);
+      ctx.lineJoin='round';
+      function blob(px,py,a,b,angle,color,points){
+        ctx.save();
+        ctx.translate(px,py);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        const vertices=[];
+        for(let i=0;i<points;i++){
+          const theta=i*Math.PI*2/points;
+          const radius=points>20 ? .68+rand()*.22+(i%3===0?rand()*.49:0) : .76+rand()*.35;
+          const dx=Math.cos(theta)*a*radius,dy=Math.sin(theta)*b*radius;
+          vertices.push([dx,dy]);
+        }
+        const last=vertices[points-1];
+        ctx.moveTo((last[0]+vertices[0][0])/2,(last[1]+vertices[0][1])/2);
+        for(let i=0;i<points;i++){
+          const [a,b]=vertices[i],[c,d]=vertices[(i+1)%points];
+          ctx.quadraticCurveTo(a,b,(a+c)/2,(b+d)/2);
+        }
+        ctx.closePath();
+        ctx.fillStyle=color;
+        ctx.strokeStyle='#25160f';
+        ctx.lineWidth=Math.max(1,unit*.005);
+        ctx.stroke();ctx.fill();
+        ctx.restore();
+      }
+      const expand=1-(1-burst)**3;
+      blob(0,0,r*expand*1.18,r*expand,variant===2?-.55:0,'#503425',84);
+      for(let i=0;i<13;i++){
+        const dx=(rand()-.5)*r*1.55,dy=rand()*r*.43;
+        const len=(.14+rand()*.56)*r*Math.min(1,age/740);
+        ctx.beginPath();ctx.lineCap='round';ctx.lineWidth=(.025+rand()*.085)*r;
+        ctx.strokeStyle='#503425';ctx.moveTo(dx*expand,dy);ctx.lineTo(dx*expand,dy+len);ctx.stroke();
+      }
+      for(let i=0;i<80;i++){
+        const angle=rand()*Math.PI*2,dist=rand()*1.95*r*(1-(1-Math.min(1,age/255))**3);
+        const a=(.009+rand()**3*.14)*r;
+        const px=Math.cos(angle)*dist*1.38,py=Math.sin(angle)*dist+age*age*.00000029*h*rand();
+        const color=['#372219','#704a32','#593c2b','#855837'][i%4];
+        blob(px,py,a*(i%3===0?2.3:1),a*.78,angle+age*.003,color,9);
+        if(a>r*.06){
+          ctx.fillStyle='#bb8759';ctx.beginPath();ctx.ellipse(px-a*.22,py-a*.33,a*.31,a*.1,-.4,0,Math.PI*2);ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  function playPoopImpact(parent,variant=0){
+    const layer=document.createElement('canvas');
+    layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:100000';
+    if(parent===document.body)layer.style.position='fixed';
+    parent.appendChild(layer);
+    const ctx=layer.getContext('2d');
+    const start=performance.now();
+    function frame(now){
+      const t=now-start;
+      if(t>=1160||!layer.isConnected){layer.remove();return;}
+      if(layer.width!==layer.clientWidth||layer.height!==layer.clientHeight){
+        layer.width=layer.clientWidth;layer.height=layer.clientHeight;
+      }
+      ctx.clearRect(0,0,layer.width,layer.height);
+      poopImpact(ctx,layer.width,layer.height,t,variant);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  const throws=new WeakMap();
+  window.syncPoopThrow=(match,key)=>{
+    if(!key){throws.delete(match);return;}
+    if(throws.get(match)===key)return;
+    throws.set(match,key);
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    const shot=document.createElement('img');
+    shot.src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 330">
+      <g fill="#493b32" stroke="#120d09" stroke-width="5" stroke-linecap="round">
+        <path d="M167 23C250 -14 319 49 260 133C348 150 395 195 344 212C402 216 423 282 377 295Q208 341 31 299C-14 288 4 222 81 214C27 188 98 143 142 136C83 82 252 77 167 23Z"/>
+        <path d="M75 214l29 8m10 3 17 4m213-17-36 9m-19 4-28 4m-98 49 49-3M72 257q10 13 43 9m115-100 17-5m-95 38 49 4m-12-70 21-3m121 141 4-4"/>
+      </g></svg>`);
+    shot.alt='';
+    shot.style.cssText='position:fixed;pointer-events:none;z-index:99999;top:50%;left:50%;width:min(33vw,36vh);filter:drop-shadow(0 8px 12px #28110088)';
+    document.body.appendChild(shot);
+    window.playSfx?.('poopThrow');
+    const flight=shot.animate([
+      {transform:'translate(-50%,-85%) translateY(-35vh) scale(.08) rotate(-115deg)'},
+      {offset:.22,transform:'translate(-70%,-55%) translateY(-37vh) scale(.45) rotate(-55deg)'},
+      {transform:'translate(-50%,-50%) scale(2.1,1.75) rotate(12deg)'}
+    ],{duration:250,fill:'both'});
+    flight.onfinish=()=>{
+      shot.remove();
+      window.playSfx?.('poopSmash');
+      playPoopImpact(document.body);
+    };
+  };
+  window.syncLocalPoopThrow=player=>{
+    if(G._isSpectator||G.aiEnabled&&player===G.aiPlayer)return;
+    window.syncPoopThrow(document,window.isPoopHand(player)?G.turn+'-'+player:null);
+  };
+  window.isPoopHand=player=>{
+    const status=window.getYachimataStatus('POOP_THROW',player,null);
+    return !!status && G.currentPlayer===player && G.turn===status.activeFromTurn;
+  };
+  window.redirectMobileUmbrella=(target,player)=>{
+    if(!target || target.owner===player)return target;
+    const guard=G.board.flat(2).find(c=>c?.owner===target.owner && c?._umbrellaReady && !isSupporterEffectSuppressed(c));
+    if(!guard)return target;
+    guard._umbrellaReady=false;
+    guard.faceDown=false;
+    return guard;
+  };
+  window.resolveSinglePick=(callback,card,z,r,c)=>{
+    const target=window.redirectMobileUmbrella(card,G.currentPlayer);
+    if(target===card)return callback(card,z,r,c);
+    const pos=getBoardCardPosition(target);
+    return callback(target,pos.z,pos.r,pos.c);
+  };
+  window.tickSocietalParasites=player=>{
+    const cards=G.board.flat(2).filter(Boolean);
+    for(const source of cards){
+      if(!source._parasiteTarget || source.owner!==player)continue;
+      const target=cards.find(c=>c.iid===source._parasiteTarget);
+      if(!target){delete source._parasiteTarget;continue;}
+      if(isSupporterEffectSuppressed(source)||isTargetImmuneToEffectOwner(source,player))continue;
+      const fate=target.currentFate??target.fate;
+      if(fate>0 && setCardFateValue(target,fate-1,player)){
+        modifyFate(source,1,'permanent',player);
+        if(!isHiddenEffectForViewer(source)){
+          for(const card of [source,target])flashCardEffect(card,'societal_parasite',{label:'Societal Parasite'});
+        }
+      }
+    }
+  };
   window.resolveYachimataCard=async(card,player)=>{
     const id=String(card._whisperCopiedEffectId||card.id),type=Object.keys(data).find(k=>data[k][0]===id);
+    if(id==='141'){card._umbrellaPrivate=!!card.faceDown;card._umbrellaReady=true;return;}
+    if(id==='142'){
+      const eligible=c=>!!c && c!==card && !isTargetImmuneToEffectOwner(c,player);
+      const link=c=>{if(c)card._parasiteTarget=c.iid;};
+      const options=G.board.flat(2).filter(eligible);
+      if(!options.length)return;
+      if(G.aiEnabled && G.aiPlayer===player){
+        const score=c=>(c.owner!==player?100:0)+Number(c.currentFate??c.fate);
+        link(window.redirectMobileUmbrella(options.sort((a,b)=>score(b)-score(a))[0],player));
+      }else pickCardFromAnyZone('Societal Parasite · Choose a card to leech Fate from.',link,eligible);
+      return;
+    }
     if(type){
-      const target=id==='129'?1-player:player,seatId=id==='129'?null:(G._fourPlayer?card._fourPlayerSeat??seatFor(player):null);
+      const target=['129','140'].includes(id)?1-player:player,seatId=['129','140'].includes(id)?null:(G._fourPlayer?card._fourPlayerSeat??seatFor(player):null);
       const placedTurn=Number.isFinite(Number(card._setTurn))?Number(card._setTurn):Number(G.turn);
-      const nextTurn=id==='129'?placedTurn+1:Number(G.turn)+(target===G.currentPlayer?2:1);
+      const nextTurn=['129','140'].includes(id)?placedTurn+1:Number(G.turn)+(target===G.currentPlayer?2:1);
       G._yachimataStatuses=(G._yachimataStatuses||[]).filter(s=>!(s.type===type&&s.playerIndex===target&&s.seatId===seatId));
       G._yachimataStatuses.push({type,playerIndex:target,seatId,sourceIid:card.iid,...(id==='135'?{}:{activeFromTurn:nextTurn,expiresTurn:nextTurn})});
       if(id==='129'&&Number(G.turn)===nextTurn&&G.currentPlayer===target)window.applyMushroomTimerReduction?.();

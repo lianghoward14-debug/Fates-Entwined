@@ -29,6 +29,10 @@ function boardProjection(state, viewer){
       name:'Face-down card', img:'back.png', statuses:[], counters:{}, _authoritativeFate:fate
     };
     const projected = {...cloneSerializable(card), ...flowerPickingProjection(state, card), _authoritativeFate:fate};
+    if(projected.counters?.umbrellaPrivate && Number(card.controller??card.owner)!==viewer){
+      delete projected.counters.umbrellaPrivate;
+      delete projected.counters.umbrellaReady;
+    }
     projected.statuses ||= [];
     if(!projected.statuses.includes('HAUNTED_NO_EFFECTS')
       && isEffectSourceSuppressed(state, {card, z, r, c})
@@ -37,7 +41,13 @@ function boardProjection(state, viewer){
   })));
 }
 function statusesProjection(state, viewer){
-  return cloneSerializable(state.statuses.filter(status=>(!status.hiddenSource || (viewer != null && Number(status.sourceController) === Number(viewer))) && !hiddenSource(state, status.sourceIid, viewer)));
+  // A concealed Chicken-kun must still obscure its victim's hand without disclosing the source.
+  return cloneSerializable(state.statuses.map(status=>{
+    if(status.type==='POOP_THROW' && hiddenSource(state,status.sourceIid,viewer)){
+      return {type:status.type,playerIndex:status.playerIndex,activeFromTurn:status.activeFromTurn,expiresTurn:status.expiresTurn};
+    }
+    return status;
+  }).filter(status=>(!status.hiddenSource || (viewer != null && Number(status.sourceController) === Number(viewer))) && !hiddenSource(state, status.sourceIid, viewer)));
 }
 
 function geometryProjection(state,viewer){
@@ -142,6 +152,10 @@ function unfrozenStateForPlayer(state, playerIndex){
     moralePressure:cloneSerializable(state.moralePressure ?? null),
     players:state.players.map((player, index)=>({
       ...(index === viewer || state.landscapeId === 'igb12' ? privatePlayer(player, state) : publicPlayer(player)),
+      ...(index !== viewer && state.landscapeId !== 'igb12' && state.revealedHands?.[viewer+':'+index]
+        ? {hand:player.hand.map((card,i)=>state.revealedHands[viewer+':'+index].includes(card.iid)
+          ? {...cloneSerializable(card),revealed:true}
+          : {iid:'phase7-hidden:'+index+':hand:'+i,owner:index,hidden:true,faceDown:true,img:'back.png'})} : {}),
       ...(index === viewer ? {remainingDeck:cloneSerializable(player.deck).sort((a,b)=>
         String(a.id).localeCompare(String(b.id), 'en', {numeric:true}) || String(a.iid).localeCompare(String(b.iid)))} : {})
     })),

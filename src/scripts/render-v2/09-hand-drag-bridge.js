@@ -266,6 +266,10 @@
     if(!root || !Array.isArray(root.players)) return false;
     const owner = typeof getPerspectivePlayerIndex === 'function' ? getPerspectivePlayerIndex() : root.currentPlayer;
     const player = root.players[owner];
+    if(root._phase7Statuses?.some(s=>s.type==='POOP_THROW' && s.playerIndex===owner && s.activeFromTurn===root.turn)){
+      localHandOrders.delete(handOrderKey(owner));
+      return false;
+    }
     return !!(player && applyStoredHandOrderForOwner(owner, player.hand));
   }
 

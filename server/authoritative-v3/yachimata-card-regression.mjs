@@ -103,10 +103,60 @@ const set=(s,p,id,c=0)=>act(s,p,'SET_CARD',{cardIid:s.players[p].hand.find(c=>c.
  const pick=legalCommandTemplates(s,0).find(c=>c.type==='SUPPORT_COMPANY'&&c.payload.ability==='desperate'&&!c.payload.reroll);assert(pick);
  s=act(s,0,pick.type,pick.payload);assert(s.moralePressure.morale[0]<before);assert.equal(s.supportCompanyUses[0],2);
 }
-console.log('Shield Wall and Yachimata rule regressions passed.');
+
 
 {
  let s=fixture(['132','32']);takeFromHandToBoard(s,0,'32',{z:0,r:2,c:0});s.moralePressure.morale[0]=100;
  const move=legalCommandTemplates(s,0).find(c=>c.type==='CONSOLIDATE_CARD'&&c.payload.cardIid===s.players[0].hand.find(x=>x.id==='132').iid);assert(move);
  s=act(s,0,move.type,move.payload);assert.equal(s.pendingPrompt,null);assert.equal(s.moralePressure.morale[0],128,'Tanaka heals with no status to clear');
 }
+{
+ let s=set(fixture(['140'],['32','33','34','35','36']),0,'140');
+ const hand=s.players[1].hand.map(c=>c.iid);
+ s=act(s,0,'END_TURN');
+ assert(s.statuses.some(x=>x.type==='POOP_THROW'&&x.playerIndex===1&&x.activeFromTurn===s.turn));
+ const shuffled=s.players[1].hand.map(c=>c.iid);
+ assert.notDeepEqual(shuffled,hand);
+ assert.deepEqual(shuffled.sort(),hand.sort());
+ s=act(s,1,'END_TURN');
+ assert(!s.statuses.some(x=>x.type==='POOP_THROW'));
+}
+for(const hidden of [false,true]){
+ let s=fixture(['141','32'],['142']);
+ const victim=takeFromHandToBoard(s,0,'32',{z:0,r:2,c:1});
+ s=act(s,0,'SET_CARD',{cardIid:s.players[0].hand[0].iid,destination:{z:0,r:2,c:0},faceDown:hidden});
+ const guard=s.board[0][2][0];
+ assert(guard.counters?.umbrellaReady);
+ s=act(s,0,'END_TURN');
+ s=set(s,1,'142');
+ assert(!s.pendingPrompt.eligibleIids.includes(s.board[0][0][0].iid));
+ s=act(s,1,'ANSWER_PROMPT',{promptId:s.pendingPrompt.promptId,selectedIid:victim.iid});
+ assert.equal(s.board[0][0][0].counters.parasiteTarget,guard.iid);
+ assert.equal(s.board[0][2][0].counters.umbrellaReady,0);
+ s=act(s,1,'END_TURN');
+ s=act(s,0,'END_TURN');
+ assert.equal(s.board[0][0][0].currentFate,2);
+ assert.equal(s.board[0][2][0].currentFate,0);
+ s.board[0][2][0]=null;
+ s=act(s,1,'END_TURN');
+ assert(!s.board[0][0][0].counters.parasiteTarget);
+}
+{
+ let s=createFourPlayerState({matchId:'POOP-FOUR',seed:'four',handSize:6,cardDefinitions:cards,players:[0,1,2,3].map(i=>({id:'p'+i,kind:'human',deckIds:['140','32','33','34','35','36']}))});
+ const actSeat=(seat,type,payload={})=>{
+   const r=reduceFourPlayerCommand(s,command(s,'p'+seat,++seq,type,payload),{playerId:'p'+seat});
+   assert.equal(r.ok,true,JSON.stringify(r.rejection));s=r.state;
+ };
+ const hands=()=>[0,1,2].map(i=>projectFourPlayerState(s,'p'+i).state.players[0].hand.map(c=>c.iid));
+ const before=hands();
+ for(const seat of [0,1,2])actSeat(seat,'END_TURN');
+ const cardIid=projectFourPlayerState(s,'p3').state.players[1].hand.find(c=>c.id==='140').iid;
+ actSeat(3,'SET_CARD',{cardIid,destination:{z:0,r:0,c:0}});
+ actSeat(3,'END_TURN');
+ hands().forEach((hand,i)=>{
+   assert.notDeepEqual(hand,before[i]);
+   assert.deepEqual(hand.sort(),before[i].sort());
+   assert(projectFourPlayerState(s,'p'+i).state.statuses.some(x=>x.type==='POOP_THROW' && x.activeFromTurn===s.turn));
+ });
+}
+console.log('Shield Wall and Yachimata rule regressions passed.');

@@ -40,11 +40,11 @@ export const SUPPORT_COMPANY_CATEGORIES = Object.freeze([
  ["bolster","Bolster","Give cards direct Fate bonuses.","05 22 40 51 73 83 87 90 112 131 bh12 bh13 bh17 bh24"],
  ["auras","Auras","Strengthen nearby cards and zones with ongoing bonuses.","01 11 19 23 25 44 59 77 106 136 bh07"],
  ["synergy","Synergy","Trigger team bonuses, align affiliations, and amplify gains.","15 57 66 120 130 bh02 bh08 bh11 bh15 bh19 bh25"],
- ["weaken","Weaken","Reduce enemy Fate and zone strength.","10 31 36 61 70 93 bh04 bh16"],
+ ["weaken","Weaken","Reduce enemy Fate and zone strength.","10 31 36 61 70 93 142 bh04 bh16"],
  ["lockdown","Lockdown","Restrict squares, deployment, and consolidation.","04 14 17 50 53 62 81 97 114"],
- ["sabotage","Sabotage","Remove cards, negate effects, and disrupt enemy decks.","14 16 18 30 45 67 102 118 121 129"],
- ["hand_disruption","Hand Disruption","Discard, steal, weaken, or restrict cards in the opponent’s hand.","52 61 70 72 126 bh03 bh18"],
- ["protect","Protect & Recover","Protect cards and effects, and restore Morale.","12 20 33 76 79 124 128 132 bh22"],
+ ["sabotage","Sabotage","Remove cards, negate effects, and disrupt enemy decks.","14 16 18 30 45 67 102 118 121 129 134 137 138"],
+ ["hand_disruption","Hand Disruption","Discard, steal, weaken, or restrict cards in the opponent’s hand.","52 61 70 72 126 140 bh03 bh18"],
+ ["protect","Protect & Recover","Protect cards and effects, and restore Morale.","12 20 33 76 79 124 128 132 141 bh22"],
  ["draw","Draw","Draw cards to refill or replace your hand.","27 32 42 80 108"],
  ["search","Search","Find cards in your own deck.","06 08 13 29 48 60 68 84 90 91 94"],
  ["recycle","Recycle","Recover discarded resources.","08 29 48 58 69 96 122"],
@@ -53,7 +53,7 @@ export const SUPPORT_COMPANY_CATEGORIES = Object.freeze([
  ["position","Position & Terrain","Move cards and reshape the battlefield.","17 39 43 54 62 81 82 111 127"],
  ["morale","Morale Pressure","Deal or amplify Morale damage.","34 35 47 64 65 103"],
  ["intelligence","Intelligence","Reveal hands, inspect decks, and shape upcoming draws.","26 61 71 75 113 125"],
- ["subterfuge","Subterfuge","Conceal your plans, prepare traps, and predict enemy actions.","102 104 105 107 116 117 139 bh21"],
+ ["subterfuge","Subterfuge","Conceal your plans, prepare traps, and predict enemy actions.","102 104 105 107 116 117 139 140 141 bh21"],
  ["adaptation","Adaptation","Copy effects, transform cards, and recruit flexible answers.","37 78 86 99 108 115 119 135 bh06 bh10 bh14 bh20"]
 ].map(([id,name,description,ids])=>Object.freeze({id,name,description,cardIds:Object.freeze(ids.split(' '))})));
 export function supportCompanyOffers(cards, seed, player, category, callIndex=0){

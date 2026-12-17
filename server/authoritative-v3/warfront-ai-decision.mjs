@@ -31,7 +31,7 @@ export function chooseWarfrontCommand(legal,projection,context){
     worker.once('exit',code=>finish(candidate,new Error('Warfront AI worker exited: '+code)));
   });
 }
-if(!isMainThread){
+if(!isMainThread && workerData?.legal && workerData?.context){
   const {legal,projection,context}=workerData;
   // Publish a useful legal move before deeper search. These are the same
   // target restrictions and deck-specific heuristics used by normal search.

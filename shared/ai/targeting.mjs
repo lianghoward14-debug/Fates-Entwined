@@ -1,3 +1,4 @@
+import {eligibleBoardTargets} from '../engine/prompts.mjs';
 import {canChargeSantiago} from './counter-improvisors.mjs';
 import {filterRevolutionTargets} from './revolution-heuristics.mjs';
 import {cardRule} from '../engine/cards/registry.mjs';
@@ -7,7 +8,7 @@ import {legalCommandTemplates} from '../engine/legal-commands.mjs';
 import {boardEntries,controllerOf} from '../engine/selectors.mjs';
 import {filterComboPlan} from './combo-plan.mjs';
 import {filterArchiveExpansionTargets} from './archive-expansion-heuristics.mjs';
-import {canUseAsConsolidationTribute,effectiveConsolidationCost,isEffectSourceSuppressed,runtimeRuleId} from '../engine/modifiers.mjs';
+import {isEffectImmutable,canUseAsConsolidationTribute,effectiveConsolidationCost,isEffectSourceSuppressed,runtimeRuleId} from '../engine/modifiers.mjs';
 // Strategic restrictions belong to the AI, not the game's legal rules.
 export function filterAiTargets(commands,state,player){
   const reaction=state.pendingPrompt;
@@ -19,6 +20,27 @@ export function filterAiTargets(commands,state,player){
   }
   if(!state.pendingPrompt && !state.pendingHandLimit){
     const entries=boardEntries(state);
+    // A cancelled Apparition can otherwise alternate with another copy forever.
+    // The initial optional prompt still resolves normally.
+    const hand=state.players[player].hand;
+    const blockedReset=hand.some(isEffectImmutable);
+    commands=commands.filter(cmd=>{
+      if(cmd.payload?.reason==='CLEAR_BERKELEY' && blockedReset){
+        const target=entries.find(e=>e.card.iid===cmd.payload.targetIid);
+        if(target && !isEffectSourceSuppressed(state,target) && hand.filter(c=>!isEffectImmutable(c)).length<2)return false;
+      }
+      if(cmd.deferredPicker){
+        if(cmd.cardId==='80')return false;
+        const frame=state.deferredPickerEffects?.find(item=>item.controller===player && item.frame.sourceIid===cmd.payload.sourceIid)?.frame;
+        const step=frame?.program?.[frame.instructionIndex];
+        if(step?.kind==='SELECT_BOARD' && eligibleBoardTargets(state,frame,step.filter).length<Math.max(1,step.min??1))return false;
+      }
+      if(blockedReset && ['SET_CARD','CONSOLIDATE_CARD','SET_CARD_FROM_DECK'].includes(cmd.type)){
+        const source=hand.find(c=>c.iid===cmd.payload?.cardIid);
+        if(source && runtimeRuleId(source)==='108')return false;
+      }
+      return true;
+    });
     // After declining a picker, wait for a change before reconsidering it.
     // Keep this policy out of human legal actions.
     const deferred=state.deferredPickerEffects?.filter(item=>item.controller===player && item.deferredRevision===state.revision);

@@ -64,7 +64,7 @@
  const localCanMark=window.canMarkFourPlayerCard;
  window.canMarkFourPlayerCard=card=>{
   const four=state();
-  return four ? four.seatId<3 && G.currentPlayer===0 && !four.ended[four.seatId] && (card?._fourPlayerSeat??card?.seatId)===four.seatId && card.owner===0 && four.seats.some(s=>s.side===0&&s.kind==='ai') : !!localCanMark?.(card);
+  return four ? four.seatId<3 && G.currentPlayer===0 && !four.ended[four.seatId] && (card?._fourPlayerSeat??card?.seatId)===four.seatId && card.owner===0 && four.seats.filter(s=>s.side===0&&s.kind!=='empty').length>1 : !!localCanMark?.(card);
  };
  const esc=value=>escapeHtml(String(value??''));
  function hands(opponents){
@@ -72,7 +72,7 @@
   const side=four.seatId===3?1:0,seats=four.seats.filter(s=>s.kind!=='empty' && (s.side!==side)===opponents);
   const show=seat=>{
    if(!opponents){displaySeat=seat.seatId;G.selectedHandCard=null;G.selectedBoardCard=null;G.placing=false;clearPlaceHighlights();closeModal();window.invalidateFateRenderCaches?.();renderGame();return;}
-   showModal(seat.name+' — Hand','<div class="four-live-hand">'+seat.hand.map(card=>'<img src="'+esc(card.hidden?'back.png':(typeof getRuntimeCardImageSrc==='function'?getRuntimeCardImageSrc(card):card.img||card.id+'.png'))+'" alt="'+esc(card.hidden?'Hidden card':card.name)+'">').join('')+'</div>',[{label:'Back',action:()=>hands(opponents)},{label:'Close',action:closeModal}]);
+   showModal(seat.name+' — Hand','<div class="four-live-hand">'+seat.hand.map(card=>'<img src="'+esc(card.hidden?'back.png':(typeof getRuntimeCardImageSrc==='function'?getRuntimeCardImageSrc(card.img||card.id+'.png','detail'):card.img||card.id+'.png'))+'" alt="'+esc(card.hidden?'Hidden card':card.name)+'">').join('')+'</div>',[{label:'Back',action:()=>hands(opponents)},{label:'Close',action:closeModal}]);
   };
   showModal(opponents?'Choose an opponent hand':'Allied hands','<div class="four-live-hand-seats">'+seats.map(seat=>'<button data-four-live-seat="'+seat.seatId+'"><img src="'+esc(seat.photoURL||'blank.png')+'" alt=""><strong>'+esc(seat.name)+'</strong><span>'+seat.handCount+' cards</span></button>').join('')+'</div>',[{label:'Close',action:closeModal}]);
   document.querySelectorAll('[data-four-live-seat]').forEach(button=>button.onclick=()=>{if(typeof playSfx==='function')playSfx('uiClick');show(seats.find(s=>s.seatId===Number(button.dataset.fourLiveSeat)));});
@@ -110,7 +110,7 @@
   window.appendLiveHeadmasterMark=function(card,acts){
     const live=G.board?.flat(2).find(c=>c&&c.iid===card?.iid);
     if(!live||!window.canMarkFourPlayerCard(live))return;
-    const button=document.createElement('button');button.className='btn sm pri';button.textContent=live._fourPlayerProtected?'Unmark':'Mark';button.title='Protect this card from allied AI.';button.setAttribute('aria-pressed',String(!!live._fourPlayerProtected));
+    const button=document.createElement('button');button.className='btn sm pri';button.textContent=live._fourPlayerProtected?'Unmark':'Mark';button.title='Protect this card from teammates and allied AI.';button.setAttribute('aria-pressed',String(!!live._fourPlayerProtected));
     button.onclick=async()=>{button.disabled=true;try{const accepted=await window.fatePhase7MarkAlliedCard(live,!live._fourPlayerProtected);if(accepted!==false)closeModal();}catch(e){toast(e.message||'Unable to mark card.');}finally{button.disabled=false;}};acts.append(button);
   };
 

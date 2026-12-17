@@ -114,12 +114,16 @@ for(const mode of ['chloe', 'blame-game', 'printed']){
   assert.ok(eligible.includes(state.players[0].hand.find(card=>card.id === 'bh06').iid));
 }
 {
-  const state = fixture(['bh05', '05']);
+  const state = fixture(['bh05', '05','05']);
   const taylor = place(state, 'bh05');
   taylor.counters.copiedPassiveId = '02';
   const card = state.players[0].hand.find(item=>item.id === '05');
   E.applyOperation(context(state), {type:'SET_CARD', playerIndex:0, cardIid:card.iid, destination:{z:0,r:2,c:1}});
-  assert.equal(card.currentFate, 5);
+  assert.equal(card.currentFate,1,'ordinary rows do not receive Starlit Path');
+  E.applyOperation(context(state),{type:'ADD_SAFE_ROW',playerIndex:0,zone:0,sourceIid:taylor.iid});
+  const extra=state.players[0].hand.find(item=>item.id==='05');
+  E.applyOperation(context(state),{type:'SET_CARD',playerIndex:0,cardIid:extra.iid,destination:{z:0,r:3,c:1}});
+  assert.equal(extra.currentFate,5,'Taylor grants the bonus in the copied safe row');
 }
 {
   const state = fixture(['37']);
@@ -128,7 +132,10 @@ for(const mode of ['chloe', 'blame-game', 'printed']){
   const ctx = context(state);
   E.emitRuleEvent(ctx, {type:'TURN_STARTED', playerIndex:0});
   E.emitRuleEvent(ctx, {type:'TURN_STARTED', playerIndex:1});
-  assert.equal(fusiliers.currentFate, fusiliers.baseFate + 1);
+  for(const [turn,playerIndex] of [[13,0],[14,1]])E.emitRuleEvent(ctx,{type:'DRAW_PHASE_COMPLETED',turn,playerIndex});
+  assert.equal(fusiliers.currentFate,fusiliers.baseFate);
+  E.emitRuleEvent(ctx,{type:'DRAW_PHASE_COMPLETED',turn:15,playerIndex:0});
+  assert.equal(fusiliers.currentFate,fusiliers.baseFate+1);
 }
 
 for(const id of ['99', '100']){
@@ -165,8 +172,13 @@ for(const sourceId of ['08', '84']){
   state.players[0].deck.push(selected);
   const source = state.players[0].hand.find(card=>card.id === sourceId);
   state = command(state, 'CONSOLIDATE_CARD', {cardIid:source.iid,
-    tributeIids:[first.iid, second.iid], destination:{z:0,r:2,c:0}}).state;
+    tributeIids:sourceId==='08'?[first.iid,second.iid]:[first.iid],destination:{z:0,r:2,c:0}}).state;
   state = answer(state, {selectedIids:[selected.iid]}).state;
+  if(sourceId==='84'){
+    assert.ok(state.players[0].hand.some(c=>c.iid===selected.iid),'Flower Picking adds the card to hand');
+    assert.equal(state.pendingPrompt,null);
+    continue;
+  }
   state.statuses.push({statusId:'tax', type:'CONSOLIDATION_COST_MODIFIER', playerIndex:0, value:1, remaining:2});
   state.statuses.push({statusId:'ballad', type:'CONSOLIDATION_FATE_BONUS', playerIndex:0, value:3});
   const result = answer(state, {destination:{z:1,r:2,c:0}});
@@ -221,6 +233,7 @@ for(const player of [0, 1]){
     players:[{hand:[]}, {hand:[]}], _linaFreeIids:new Set([card.iid]), taxRemaining:2};
   g.players[player].hand.push(card);
   const context = vm.createContext({G:g, Set, Number, String, Array, Object, Math,
+    emeraldChildrenFreeSetLocal:()=>false,isFishCounter:()=>false,
     AI_VISUAL_PAUSE_PLACE:0, newInstance:card=>({...card}), getPlacedCardFate:card=>card.fate,
     isCardSupporterForRules:card=>card.type === 'Supporter',
     isFaceDownCard:card=>card.faceDown === true, isCardEffectSuppressed:()=>false,
@@ -241,8 +254,9 @@ for(const player of [0, 1]){
   await context.aiDoPlace({card,z:0,r:row,c:1});
   const placed = board[0][row][1];
   assert.equal(placed._wasConsolidated, true);
-  assert.equal(placed.currentFate, 5, 'local free Character receives Jakob bonus');
-  assert.equal(g.fateModifiers.deterrance_z0, -4, 'local free Character triggers Marie');
+  assert.equal(placed.currentFate, card.fate+4, 'local free Character receives Jakob bonus');
+  assert.equal(board[0][2-row][0].counters?.deterranceCounters,1,'local free Character charges Marie');
+  assert.equal(g.fateModifiers.deterrance_z0,undefined,'Marie must spend a counter before reducing Fate');
   assert.equal(g.taxRemaining, 2, 'local free Character preserves Visegrad uses');
   assert.equal(g.players[player].hand.length, 0);
 }

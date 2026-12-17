@@ -47,7 +47,9 @@ try{
       run=await request('host',id);
       if(run.phase!=='battle')break;
     }
-    assert.equal(run.phase,'map');assert.equal(run.endurance,hearts);assert.equal(run.score,0);
+    assert.equal(run.phase,'map');assert.equal(run.endurance,hearts);const r=run.lastResult;
+    assert.equal(r.points,Math.floor((1100+2*r.morale+25*Math.max(0,24-(r.turns||24)))/4));
+    assert.equal(run.score,run.history.reduce((sum,h)=>sum+h.points,0));
     assert.equal(run.lastResult.forfeit,true);
     assert.equal((await request('ally',id)).endurance,hearts);
   }

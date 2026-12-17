@@ -3355,7 +3355,7 @@
     }
     if(haunted && showStatus) drawHauntedCardOverlay(ctx,r);
     const counterCardId=String(entry?.card?.id||'');
-    const counterKey=({bh01:'braveHorizonsCounters','36':'deterranceCounters','86':'boleslawCounters','103':'santiagoSupporterCounters','121':'infernoCounters'})[counterCardId]||'storyCounters';
+    const counterKey=({'134':'gatchaCounters',bh01:'braveHorizonsCounters','36':'deterranceCounters','86':'boleslawCounters','103':'santiagoSupporterCounters','121':'infernoCounters'})[counterCardId]||'storyCounters';
     const rawCounterValue=counterKey==='braveHorizonsCounters'
       ? (entry.card.counters?.[counterKey]??entry.card._braveHorizonsCounters)
       : entry.card.counters?.[counterKey];
@@ -3523,6 +3523,7 @@
   }
 
   const CARD_EFFECT_FLASH_PALETTE = Object.freeze({
+    societal_parasite:{color:'#adff99',glow:'#27ef72',tint:'rgba(0,91,46,.36)'},
     military_blockade:{color:'#efce99',glow:'rgba(222,150,70,.66)',tint:'rgba(126,66,30,.22)'},
     revolutionary_spirit:{color:'rgba(255,226,163,.99)',glow:'rgba(238,148,71,.66)',tint:'rgba(142,46,34,.18)'},
     don_julio_dice:{color:'rgba(255,235,188,.99)',glow:'rgba(235,183,91,.66)',tint:'rgba(117,79,29,.16)'},
@@ -3530,6 +3531,7 @@
     jake_burger:{color:'rgba(255,236,176,.99)',glow:'rgba(235,173,62,.72)',tint:'rgba(139,86,28,.20)'},
     specter_ghost:{color:'rgba(224,239,255,.98)',glow:'rgba(140,184,255,.58)',tint:'rgba(104,126,174,.16)'},
     yokai_judgement:{color:'rgba(221,242,245,.98)',glow:'rgba(105,209,220,.72)',tint:'rgba(29,104,119,.22)'},
+    fua_tulip:{color:'rgba(255,246,207,.99)',glow:'#93efbb',tint:'#16594144'},
     elemental_mastery:{color:'rgba(244,231,177,.99)',glow:'rgba(124,204,226,.72)',tint:'rgba(74,117,119,.17)'},
     kvetka_ballad:{color:'rgba(255,202,238,.98)',glow:'rgba(244,94,184,.60)',tint:'rgba(142,42,104,.16)'},
     marie_deterrence:{color:'rgba(255,225,211,.98)',glow:'rgba(225,105,78,.52)',tint:'rgba(170,78,64,.14)'},
@@ -3822,6 +3824,11 @@
     ctx.lineJoin = 'round';
     ctx.shadowColor = palette.glow;
     ctx.shadowBlur = 9;
+    if(kind==='societal_parasite'){
+      ctx.stroke(new Path2D('M25 19 19 7l13 4 13-4-6 12M22 20h20M25 21C-3 43 8 58 32 57S67 43 39 21M39 31H29a4 4 0 0 0 0 8h6a4 4 0 0 1 0 8H25M32 27v24'));
+      ctx.restore();
+      return;
+    }
     const line = function(points, close){
       if(!points || !points.length) return;
       ctx.beginPath();
@@ -3921,6 +3928,8 @@
       line([[12,23],[22,15],[32,11],[42,15],[52,23],[48,48],[32,59],[16,48],[12,23]],false);
       line([[16,31],[23,27],[30,33],[16,37]],false);line([[48,31],[41,27],[34,33],[48,37]],false);
       line([[32,38],[28,44],[36,44],[32,38]],false);
+    } else if(kind === 'fua_tulip') {
+      ctx.stroke(new Path2D('M16 10L26 19L32 7L38 19L48 10Q50 34 32 34Q14 34 16 10Z M32 34V56Q14 56 9 39Q24 39 32 56Q50 56 55 39Q40 39 32 56'));
     } else if(kind === 'elemental_mastery') {
       circle(32,32,25);
       line([[32,7],[27,15],[32,23],[37,15],[32,7]],false);
@@ -6153,6 +6162,7 @@
     if(!isActiveMatchScreen()) return teardownScene('inactive-match-screen');
     const board = activeBoardSurface();
     if(!board) return teardownScene('board-unavailable');
+    if(typeof G!=='undefined' && G?.board && typeof forEachBoardCard==='function')window.FuaGarden?.observe();
     const canvas = ensureCanvas(board);
     const layers = canvas && canvas.__fateLayers ? canvas.__fateLayers : {};
     const ctx = canvas && canvas.getContext ? canvas.getContext('2d', {alpha:true}) : null;

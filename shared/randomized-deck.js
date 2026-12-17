@@ -1,24 +1,24 @@
 /* Canonical random-mode rules shared by browser and server. */
 (function(root){
-function buildRandomizedDeck(cards,categories,rng=Math.random){
+function buildRandomizedDeck(cards,categories,rng=Math.random,{includeStar=true}={}){
   if(!Array.isArray(cards)) return null;
   const pool = cards.filter(card=>card && card.id && !card.token &&
     (card.type==='Supporter' || Number.isFinite(Number(card.cost))));
   const stars = pool.filter(card=>card.rarity==='star');
   const ordinary = pool.filter(card=>card.rarity!=='star');
   const supporters = ordinary.filter(card=>card.type==='Supporter');
-  if(!stars.length || !supporters.length) return null;
+  if((includeStar && !stars.length) || !supporters.length) return null;
   const deck = [];
   const copies = new Map();
   const pick = choices=>choices[Math.floor(rng()*choices.length)];
   const add = card=>{ deck.push(card); copies.set(String(card.id), (copies.get(String(card.id))||0)+1); };
-  add(pick(stars));
+  if(includeStar)add(pick(stars));
   const drawIds=['27','32','42','80','108'];
   const searchIds=['06','07','08','13','29','48','60','68','91','94'];
   const deploymentIds=['07','08','09','28','74','122'];
   if(!categories)return null;
   const load=card=>card.type==='Supporter'?0:1+Math.max(0,Number(card.cost)||0);
-  let reservedLoad=load(deck[0]);
+  let reservedLoad=includeStar?load(deck[0]):0;
   const drawTarget=4+Math.floor(rng()*6);
   const searchTarget=4+Math.floor(rng()*6);
   function reserve(ids,target,distinct=false){
