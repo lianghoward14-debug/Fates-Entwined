@@ -868,6 +868,7 @@ function endTurn(opts) {
   // This debounce belongs to clicks. The AI controller's natural completion
   // must not be rejected by UI input state left over from the turn transition.
   if(!isAICompletion && G._turnInputLockUntil && Date.now() < G._turnInputLockUntil) return false;
+  if(!isActualAITurn && G._expedition?.recordTurn)G._expedition.recordTurn(G.turn,_turnTimerRemaining,getTurnTimeLimit());
   G._turnInputLockUntil = isAICompletion ? 0 : Date.now() + 350;
   expireDeferredLocalPickers();
   if(typeof tutorialEvent==='function' && _tutorialActive) tutorialEvent('endTurn');
@@ -1953,7 +1954,7 @@ async function nextPlayerTurn() {
   if(window.FATE_PRESSURE_CARD_REWORKS_ENABLED === true){
     const marines=[];
     forEachBoardCard(function(card){if(card&&card.owner===currentPlayer&&cardActsAsPassive(card,'65')&&!isSupporterEffectSuppressed(card)){marines.push(card);const show=function(){flashCardEffect(card,'west_caribbea_marines',{label:'Sea-Men',soundKey:['west-caribbea-marines',String(card.iid||'65'),String(G.turn||0)].join(':')});};if(typeof window.runAfterMoraleCalculationPresentation==='function')window.runAfterMoraleCalculationPresentation(show);else show();}});
-    if(marines.length&&G._moralePressure&&!isLegacyMoraleDamageBlocked(currentPlayer)&&String(G.landscapeId||'')!=='igb1'){
+    if(marines.length&&G._moralePressure&&!isLegacyMoraleDamageBlocked(currentPlayer)){
       const opponent=1-currentPlayer;
       const before=Math.max(0,Number(G._moralePressure.morale[opponent]||0));
       G._moralePressure.morale[opponent]=Math.max(0,before-marines.length*3);
@@ -3532,7 +3533,7 @@ window.scheduleCoordinatorPlacementFlash = scheduleCoordinatorPlacementFlash;
 function scheduleCoordinatorRevealFlash(card, z, r, c) {
   if(!card || card.faceDown) return false;
   const cinematicMs = typeof window.getConsolidationCinematicTotalMs === 'function'
-    ? Number(window.getConsolidationCinematicTotalMs()) || 3260 : 3260;
+    ? Number(window.getConsolidationCinematicTotalMs()) : 3260;
   return scheduleCoordinatorPlacementFlash(card, {
     z, r, c, reveal:true, delayMs:980 + cinematicMs + 90,
     source:'face-up-reveal'
@@ -5864,6 +5865,7 @@ function finalizeConsolidate(card, tributes, targetIdx, conContext) {
     consumePendingPlacementFlags(card, inst);
     if(window.fateCanvasPreseedFate && !useFaceDown) window.fateCanvasPreseedFate(inst.iid, basePrintedFate);
 
+    let finishConsolidationPlacement;
     function commitConsolidationAfterPresentation(tx, presentationDelay){
       var _consolidationMotionMs = Math.max(0, Number(presentationDelay) || 0);
     if(!useFaceDown) inst._onlineSetResolutionPending = true;
@@ -5900,7 +5902,7 @@ function finalizeConsolidate(card, tributes, targetIdx, conContext) {
     if(chaparralSource?.card) chaparralSource.card._chaparralAmbushUsed = true;
 
     const cinematicWaitsForPresentation = !!(tx && typeof tx.onFinished === 'function');
-    if(tributes.length && !useFaceDown && typeof showConsolidationCinematic === 'function' && !cinematicWaitsForPresentation) {
+    if(!window.FATE_SKIP_CONSOLIDATION_CINEMATICS && tributes.length && !useFaceDown && typeof showConsolidationCinematic === 'function' && !cinematicWaitsForPresentation) {
       G._cinematicUiLockUntil = Math.max(G._cinematicUiLockUntil || 0, Date.now() + cinematicDelay + 2350);
       setTimeout(function(){ showConsolidationCinematic(inst, {playVoice:true, playSfx:true, allowRenderV2Cinematic:true, tributes:tributes}); }, cinematicDelay);
     }
@@ -5930,6 +5932,20 @@ function finalizeConsolidate(card, tributes, targetIdx, conContext) {
     else renderGame({board:true, hand:true, scores:true, piles:true, blocks:true, topbar:true});
     if(tributes.length && !_consolidationMotionMs) {
       requestAnimationFrame(() => { requestAnimationFrame(() => showConsolidateVisual(targetZ,targetR,targetC)); });
+    }
+    if(window.FATE_SKIP_CONSOLIDATION_CINEMATICS && tributes.length){
+      finishConsolidationPlacement = function(){
+        finishConsolidationPlacement = null;
+        if(!useFaceDown && typeof showConsolidationCinematic==='function'){
+          showConsolidationCinematic(inst,{playVoice:true,playSfx:true,allowRenderV2Cinematic:true,tributes});
+        }
+        const resolvePlacement=()=>resolveSetCardAfterPlacement(inst,targetZ,targetR,targetC);
+        const wait=getInteractionAnimationDelayMs();
+        if(wait>0)setTimeout(resolvePlacement,wait);
+        else resolvePlacement();
+      };
+      if(!cinematicWaitsForPresentation) finishConsolidationPlacement();
+      return;
     }
     const resolveSetEffectAfterCinematic = function(){
       const wait = typeof getInteractionAnimationDelayMs === 'function' ? getInteractionAnimationDelayMs() : 0;
@@ -5974,6 +5990,7 @@ function finalizeConsolidate(card, tributes, targetIdx, conContext) {
           commitConsolidationAfterPresentation(tx, delay);
         },
         onFinished:function(tx){
+          if(window.FATE_SKIP_CONSOLIDATION_CINEMATICS){finishConsolidationPlacement?.();return;}
           if(useFaceDown || typeof showConsolidationCinematic !== 'function') return;
           const settleDelay = tx && tx.animation && tx.animation.durationMs > 0 ? 100 : 70;
           G._cinematicUiLockUntil = Math.max(G._cinematicUiLockUntil || 0, Date.now() + settleDelay + 2350);
@@ -8896,7 +8913,11 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
     case '61': { // Maria Song: reveal opponent Characters, then all copies lose 9 Fate
       const targetSeat=G._fourPlayer ? await window.chooseFourPlayerOpponent(cp,'maria') : G.players[opp];
       const candidates = targetSeat.hand.filter(function(target){ return isMariaSongHandCandidate(target, opp, cp); });
-      if(!candidates.length){toast('Opponent has no eligible Character cards in hand');break;}
+      if(!candidates.length){
+        try{await window.FateMariaCenterFx?.play(inst);}catch(e){console.warn('Maria presentation failed open',e);}
+        toast('Opponent has no eligible Character cards in hand');
+        break;
+      }
       pickCardsVisual(candidates, {sourceCard:inst,
         title:'Precise Shot',
         subtitle:'Select a revealed Character. Every copy in hand, deck, and on the field loses 9 Fate.',

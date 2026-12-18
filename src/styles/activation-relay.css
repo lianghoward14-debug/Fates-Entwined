@@ -60,3 +60,12 @@
   .fate-activation-film-cut .fate-relay-skin>img{animation:none!important}
   .fate-activation-film-cut :is(.fate-activation-film-name,.fate-activation-film-ability){animation:none!important}
 }
+
+/* Keep the board below the artwork and the dialogue legible to the last frame. */
+.activation-dialogue-shade{display:none}
+body:has(> .activation-dialogue) > .fate-activation-center-vignette,
+body:not(:has(> .fate-activation-center-vignette)) > .activation-dialogue-shade:has(+ .activation-dialogue){
+  display:block;position:fixed;inset:0;pointer-events:none;z-index:12000;
+  animation:none;
+  background:radial-gradient(ellipse 72% 61% at 50% 41%,rgba(4,7,14,.49),rgba(2,4,10,.68) 66%,rgba(1,2,7,.84));
+}

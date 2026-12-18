@@ -759,7 +759,7 @@ export class FateAuthoritativeV3SinglePlayerScreen {
           }
         }
       }
-      if(!['FATE_CHANGED','CARD_MOVED','EFFECT_ACTIVATED'].includes(type)) continue;
+      if(!['FATE_CHANGED','CARD_MOVED','EFFECT_ACTIVATED','PARASITE_OVERLAY'].includes(type)) continue;
       if(type === 'EFFECT_ACTIVATED' && Number(event?.deferEffectOverlayMs) > 0) continue;
       const target = this.findCard(event.overlayTargetIid || event.cardIid || event.targetIid || event.sourceIid);
       const source = this.findCard(event.sourceIid);
@@ -788,9 +788,14 @@ export class FateAuthoritativeV3SinglePlayerScreen {
     void this.window.flushSebastianFishOverlays?.(this.view?.state);
   }
 
-  statusPresentation(status){
+  statusPresentation(status, state=this.view?.state){
     const type = String(status?.statusType || status?.type || '').toUpperCase();
     const remaining = Math.max(0, Number(status?.remainingTargetTurns ?? status?.remainingOwnerTurns ?? status?.remaining ?? status?.deliveryTurnsRemaining) || 0);
+    if(type==='POOP_THROW'){
+      if(!state || status.activeFromTurn!==state.turn || (status.expiresTurn!=null && state.turn>status.expiresTurn))return null;
+      return {owner:status.playerIndex,iconKind:'poop_throw',name:this.cardDefinitions.get('140')?.name || 'Chicken-kun',
+        ability:'Poop Throw',effect:'Your hand is shuffled and obscured for one turn.',extraClass:'effect-pill-yachimata'};
+    }
     const definitions = {
       MOBILE_UMBRELLA:['141','umbrella','Mobile Umbrella','Redirects the next opposing single-card effect to this Supporter.','effect-pill-yachimata'],
       MAJA_EXTRA_SUPPORTERS:['07','maja_unlimited','Oblique Order',`+${Number(status?.extraSupports) || 2} Supporter placements this turn.`,'effect-pill-maja'],
@@ -835,7 +840,7 @@ export class FateAuthoritativeV3SinglePlayerScreen {
     right.replaceChildren();
     const guards=this.window.umbrellaBanners?.(view.state.board,view.playerIndex)||[];
     for(const status of [...(view?.state?.statuses || []),...guards]){
-      const item = this.statusPresentation(status);
+      const item = this.statusPresentation(status,view.state);
       if(!item) continue;
       const pill = makeElement(this.document, 'div', `effect-pill ${item.extraClass}`);
       pill.dataset.effectAbility = item.ability;
@@ -844,9 +849,9 @@ export class FateAuthoritativeV3SinglePlayerScreen {
       icon.innerHTML = typeof this.window.getStatusEffectIcon === 'function'
         ? this.window.getStatusEffectIcon(item.iconKind)
         : '&#9670;';
-      if(item.iconKind==='umbrella'){
+      if(item.iconKind==='umbrella'||item.iconKind==='poop_throw'){
         pill.classList.add(Number(item.owner)===Number(view.playerIndex)?'effect-pill-mine':'effect-pill-opp');
-        icon.innerHTML=this.window.mobileUmbrellaIcon();
+        icon.innerHTML=item.iconKind==='poop_throw'?this.window.poopThrowIcon():this.window.mobileUmbrellaIcon();
       }
       pill.appendChild(icon);
       pill.appendChild(makeElement(this.document, 'span', 'effect-pill-label', item.ability));

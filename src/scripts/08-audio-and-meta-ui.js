@@ -687,6 +687,15 @@ function playCardEffectFlashSfx(kind, options) {
   if(_cardEffectFlashSfxKeys.size > 180) {
     _cardEffectFlashSfxKeys.forEach(function(stamp, storedKey){ if(nowMs - stamp > 15000) _cardEffectFlashSfxKeys.delete(storedKey); });
   }
+  if(cleanKind === 'societal_parasite'){
+    // Online loss and gain flashes can arrive with separate event IDs.
+    if(!key.startsWith('neet:')){
+      const last=_cardEffectFlashSfxKeys.get('neet-pair');
+      if(last!=null && nowMs-last<500)return false;
+      _cardEffectFlashSfxKeys.set('neet-pair',nowMs);
+    }
+    return playSfx('neetLeech');
+  }
   if(cleanKind === 'jose_clock') return !!window.FateApprovedActivationSfx?.play('jose-clock');
   if(cleanKind === 'fua_tulip') return playFuaTulipSfx();
   if(cleanKind === 'elemental_mastery') return playElementalConvergenceSfx();
@@ -906,6 +915,21 @@ function playSfx(type) {
     vol.connect(getSfxBus(ctx).input);
     const now = ctx.currentTime;
 
+    if(type==='neetLeech'){
+      // A hollow suction sweep followed by two small, resonant drops.
+      for(const [delay,length,from,to,level] of [[0,.29,480,82,.22],[.205,.095,168,535,.17],[.305,.18,315,786,.105]]){
+        const start=now+delay, voice=ctx.createOscillator(), amp=ctx.createGain();
+        voice.type=delay?'sine':'triangle';
+        voice.frequency.setValueAtTime(from,start);
+        voice.frequency.exponentialRampToValueAtTime(to,start+length*.78);
+        amp.gain.setValueAtTime(0,start);
+        amp.gain.linearRampToValueAtTime(level,start+(delay ? .007 : .16));
+        amp.gain.exponentialRampToValueAtTime(.0001,start+length);
+        voice.connect(amp);amp.connect(vol);
+        voice.start(start);voice.stop(start+length);
+      }
+      return true;
+    }
     if(type==='poopThrow'){
       warmFateSampleSfx(['poopSmash']);
       return playCenterSmashSound(ctx,vol,false);
@@ -2687,7 +2711,8 @@ function crossfadeIgb17ScreenBackground(screen, bgImg, coin, force) {
   if(!screen) return;
   prepareIgb17FadeTarget(screen);
   const nextImage = igb17BackgroundImageCss(bgImg, coin);
-  if(!screen.dataset.igb17BgReady) {
+  if(!screen.dataset.igb17BgReady || (window.expeditionMatchActive && _currentScreen!=='s-game')) {
+    delete screen.dataset.igb17BgSeq;
     applyLandscapeBackgroundToScreen(screen, bgImg, coin);
     screen.dataset.igb17BgReady = '1';
     screen.dataset.igb17BgImage = nextImage;
@@ -3135,23 +3160,74 @@ function exitGame() {
   }
 }
 
+function usesLandscapeMusic(screen){
+  return screen==='s-game' || (screen==='s-coin' && !!(window.expeditionMatchActive || (typeof G!=='undefined' && G?._expedition)));
+}
+
 function startMusic() {
   if(!_musicEnabled) return;
   const menuScreens = ['s-title','s-deck','s-coin','s-challenger','s-starter-pick','s-win','s-social','s-matchmaking'];
+  if(usesLandscapeMusic(_currentScreen)){if(!_gameMusic)playGameMusic();return;}
   if(menuScreens.includes(_currentScreen) || !_currentScreen) playBgMusic();
-  else if(_currentScreen==='s-game') playGameMusic();
   else playBgMusic(); // fallback: always play bg music
 }
 
 function menuMusicBlocked(){
-  return _currentScreen==='s-game' || !!window.FATE_PENDING_WAR_MATCH;
+  return usesLandscapeMusic(_currentScreen) || !!window.FATE_PENDING_WAR_MATCH;
 }
 window.stopMenuMusicForWarfrontStart=()=>{
   ++_musicRunId;
   if(_bgMusic){try{_bgMusic.pause();_bgMusic.currentTime=0;}catch(e){} _bgMusic=null;}
 };
-function expeditionCoin(screen){
-  return screen==='s-coin' && ((typeof G!=='undefined' && G?._expedition)||window.expeditionMatchActive);
+// Short effects use the same mix and limiter as other gameplay cues.
+function playExpeditionCue(kind,step=0){
+  if(document.hidden||!_masterVol||!_sfxVol)return;
+  try{
+    const ac=getAudioCtx(),start=ac.currentTime,out=ac.createGain();
+    out.gain.value=_masterVol*_sfxVol;
+    out.connect(getSfxBus(ac).input);
+    function voice(delay,duration,from,to,level,type='sine'){
+      const t=start+delay,g=ac.createGain();
+      let source,frequency;
+      if(type==='noise'){
+        source=ac.createBufferSource();
+        const buf=ac.createBuffer(1,Math.ceil(duration*ac.sampleRate),ac.sampleRate),data=buf.getChannelData(0);
+        for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+        source.buffer=buf;
+        const f=ac.createBiquadFilter();f.type='bandpass';f.Q.value=.85;
+        source.connect(f);f.connect(g);frequency=f.frequency;
+      }else{
+        source=ac.createOscillator();source.type=type;frequency=source.frequency;source.connect(g);
+      }
+      frequency.setValueAtTime(from,t);frequency.exponentialRampToValueAtTime(to,t+duration);
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+Math.min(duration*.12,.055));
+      g.gain.exponentialRampToValueAtTime(.0001,t+duration);g.connect(out);
+      source.start(t);source.stop(t+duration);
+    }
+    if(kind==='torch'){
+      voice(0,.65,160,42,.29);
+      voice(0,1.35,240,2700,.46,'noise');
+      for(let i=0;i<18;i++)voice(.18+i*.057,.055+i%4*.023,3400-i%5*350,730,.09,'noise');
+      voice(.52,1.35,94,73,.22,'triangle');
+      [293.66,440,587.33].forEach((hz,i)=>voice(.58+.16*i,1.38,hz*.97,hz,.105-i*.017,'triangle'));
+      voice(.91,1.45,1760,1758,.036);
+    }else if(kind==='tear'){
+      voice(0,.44,950,6200,.36,'noise');
+      for(let i=0;i<10;i++)voice(.025*i,.055,3500+i*160,580,.16,'noise');
+      voice(.23,.22,215,64,.15);
+    }else if(kind==='fan'){
+      voice(0,.19,2300,520,.18,'noise');voice(.05,.36,[523,659,784][step], [523,659,784][step],.08);
+    }else{
+      const marks=kind==='marks',hz=(marks?880:415)*Math.pow(2,step/24);
+      voice(0,.048,2800,450,.07,'noise');
+      voice(0,marks?.14:.085,hz,hz,.062,'triangle');
+      if(marks)voice(0,step===12?.48:.09,hz*1.5,hz*1.5,.035);
+    }
+    return {stop(){out.gain.setTargetAtTime(0,ac.currentTime,.012)},finish(){}};
+  }catch(error){console.warn('Expedition sound',error)}
+}
+function expeditionMenu(screen){
+  return ['s-win','s-title','s-challenger','s-matchmaking'].includes(screen) && ((typeof G!=='undefined' && G?._expedition)||window.expeditionMatchActive);
 }
 function playBgMusic() {
   if(!_musicEnabled) return;
@@ -3160,7 +3236,7 @@ function playBgMusic() {
   if(_gameMusic){ _gameMusic.pause(); _gameMusic.currentTime=0; _gameMusic=null; }
   try {
     const runId = ++_musicRunId;
-    const src = (_currentScreen==='s-expedition'||expeditionCoin(_currentScreen)) ? 'Voice%20Folder/expedition.mp3' : SET_VOICELINE_PATH('bgsong1');
+    const src = (_currentScreen==='s-expedition'||expeditionMenu(_currentScreen)) ? 'Voice%20Folder/expedition.mp3' : SET_VOICELINE_PATH('bgsong1');
     if(isBadMusicSource(src)) return;
     const audio = new Audio(src);
     audio.loop = true;
@@ -3376,10 +3452,10 @@ function playGameMusic() {
     // Assign immediately to avoid late promise race with screen changes.
     _gameMusic = audio;
     audio.onended = ()=>{
-      if(runId !== _musicRunId || !_musicEnabled || _currentScreen!=='s-game') return;
+      if(runId !== _musicRunId || !_musicEnabled || !usesLandscapeMusic(_currentScreen)) return;
       if(_gameMusicLoopTimeout) clearTimeout(_gameMusicLoopTimeout);
       _gameMusicLoopTimeout = setTimeout(()=>{
-        if(runId !== _musicRunId || !_musicEnabled || _currentScreen!=='s-game' || !_gameMusic || _gameMusic!==audio) return;
+        if(runId !== _musicRunId || !_musicEnabled || !usesLandscapeMusic(_currentScreen) || !_gameMusic || _gameMusic!==audio) return;
         try{
           audio.currentTime = 0;
           const replay = audio.play();
@@ -3444,7 +3520,7 @@ function resumeMusicAfterTabHidden() {
   if(!_musicEnabled || !state) return;
   try{
     if(state.bg && _bgMusic && !menuMusicBlocked()) _bgMusic.play().catch(()=>{});
-    if(state.game && _gameMusic && _currentScreen === 's-game') _gameMusic.play().catch(()=>{});
+    if(state.game && _gameMusic && usesLandscapeMusic(_currentScreen)) _gameMusic.play().catch(()=>{});
     if(state.bh19 && _bh19TurnSong && _currentScreen === 's-game') _bh19TurnSong.play().catch(()=>{});
   }catch(e){}
 }
@@ -3455,7 +3531,12 @@ window.fateResumeMusicAfterHidden = resumeMusicAfterTabHidden;
 function onScreenChange(screenId) {
   const prev = _currentScreen;
   _currentScreen = screenId;
-  if(expeditionCoin(screenId)){if(prev!=='s-expedition')stopAllMusic();playBgMusic();return;}
+  // The campaign coin flip and board share one landscape playback.
+  if(screenId==='s-coin' && usesLandscapeMusic(screenId)){
+    if(_musicEnabled && !_gameMusic)playGameMusic();
+    return;
+  }
+  if(expeditionMenu(screenId)){if(prev!=='s-expedition')stopAllMusic();playBgMusic();return;}
   if(prev!==screenId && (prev==='s-expedition'||screenId==='s-expedition')){stopAllMusic();if(_musicEnabled && screenId==='s-expedition')playBgMusic();}
   const menuScreens = ['s-title','s-deck','s-coin','s-challenger','s-starter-pick','s-win','s-social','s-matchmaking'];
   const wasMenu = menuScreens.includes(prev);
@@ -3469,7 +3550,7 @@ function onScreenChange(screenId) {
     _bgMusic = null;
   }
   if(!_musicEnabled) return;
-  if(isGame && (wasMenu || !_gameMusic)) playGameMusic();
+  if(isGame && (!_gameMusic || (wasMenu && !usesLandscapeMusic(prev)))) playGameMusic();
   else if(isMenu && !_bgMusic && !wasMenu) playBgMusic();
   // Don't restart music if already playing menu music
 }

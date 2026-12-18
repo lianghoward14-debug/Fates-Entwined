@@ -66,7 +66,7 @@ assert.equal(rerolled.offers.filter(o=>o.id.startsWith('asset-')).length,4);
 use('market');assert.throws(()=>use('market'));
 use('requisition',{category});
 const before=c.get('a',id);
-ready();act('a','start');result={turn:8,outcome:{winner:1}};
+ready();act('a','start');result={turn:8,campaignSpeed:{count:3,saved:2},outcome:{winner:1}};
 const lost=c.get('a',id);
 assert.equal(lost.lastResult.points,400);
 assert.equal(lost.score,before.score+400);

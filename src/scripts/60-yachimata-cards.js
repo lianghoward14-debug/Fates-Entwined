@@ -2,13 +2,13 @@
 (() => {
   const data={
     MOBILE_UMBRELLA:['141','Mobile Umbrella','Redirects the next opposing single-card effect to this Supporter.','M2 13a10 10 0 0 1 20 0Q19 10 16 13Q12 10 8 13Q5 10 2 13ZM12 2v1m0 9v7a2 2 0 0 0 4 0M8 13Q8 6 12 3Q16 6 16 13'],
-    POOP_THROW:['140','Poop Throw','Your hand is shuffled and obscured for one turn.','M3 6h18v12H3ZM8 6v12M16 6v12'],
+    POOP_THROW:['140','Poop Throw','Your hand is shuffled and obscured for one turn.','M32 8C40 8 46 13 46 19C46 23 44 26 41 28C51 28 57 34 55 41C63 44 64 52 59 58H9C2 58 0 51 7 45C4 37 11 29 21 29C18 25 17 21 19 17C21 11 26 8 32 8Z M13 45H51M20 29H42'],
     POISON_POISON_FRUIT:['129','Poison Poison Fruit','The affected side has half its normal timer on its next turn.','M3 13C3 2 21 2 21 13Q12 16 3 13ZM9 15L8 21Q12 23 16 21L15 15M7 10h1M11 7h1M16 10h1'],
     DOCILE_TEMPERAMENT:['135','Docile Temperament','On your next Call to Arms, you may reroll the offered cards once.','M4 10a8 8 0 0 1 14-4l2 3M20 3v6h-6M20 14a8 8 0 0 1-14 4l-2-3M4 21v-6h6'],
     TO_DECEIVE:['139','To Deceive','During your next turn, you may set Supporters face down. Their effects still work.','M3 3l9 5 9-5-3 14-6 5-6-5ZM7 12l3 2m7-2-3 2']
   };
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const icon=type=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="${data[type]?.[3]||'M12 3v18M3 12h18'}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  const icon=type=>`<svg viewBox="0 0 ${type==="POOP_THROW"?"64 64":"24 24"}" width="24" height="24" aria-hidden="true"><path d="${data[type]?.[3]||'M12 3v18M3 12h18'}" fill="none" stroke="currentColor" stroke-width="${type==="POOP_THROW"?4.6:1.5}" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
   const seatFor=player=>player===1?3:window.getFourPlayerActingSeat?.()??G._fourPlayerOnline?.seatId;
   const statuses=()=>G._phase7CurrentMultiplayer?(G._phase7Statuses||[]):(G._yachimataStatuses||[]);
   window.getYachimataStatus=(type,player,seat=seatFor(player))=>statuses().find(s=>s.type===type&&s.playerIndex===player&&(s.seatId==null||s.seatId===seat)&&(s.expiresTurn==null||G.turn<=s.expiresTurn));
@@ -26,13 +26,14 @@
     if(s)G._yachimataStatuses=(G._yachimataStatuses||[]).filter(x=>x!==s);
     return !!s;
   };
+  window.poopThrowIcon=()=>icon('POOP_THROW');
   window.mobileUmbrellaIcon=()=>icon('MOBILE_UMBRELLA');
   window.umbrellaBanners=(board,viewer)=> (board||[]).flat(2)
     .filter(c=>c && (c._umbrellaReady||c.counters?.umbrellaReady) &&
       (!(c.faceDown||c._umbrellaPrivate||c.counters?.umbrellaPrivate) || viewer===(c.controller??c.owner)))
     .map(c=>({type:'MOBILE_UMBRELLA',sourceIid:c.iid,statusId:'umbrella:'+c.iid,
       playerIndex:c.controller??c.owner,sourceController:c.controller??c.owner,remaining:1}));
-  window.getYachimataBanners=()=>statuses().concat(window.umbrellaBanners(G.board,G._isSpectator?null:getPerspectivePlayerIndex())).filter(s=>data[s.type]&&(s.expiresTurn==null||G.turn<=s.expiresTurn)
+  window.getYachimataBanners=()=>statuses().concat(window.umbrellaBanners(G.board,G._isSpectator?null:getPerspectivePlayerIndex())).filter(s=>data[s.type]&&(s.type!=='POOP_THROW'||(s.activeFromTurn===G.turn&&s.playerIndex===G.currentPlayer))&&(s.expiresTurn==null||G.turn<=s.expiresTurn)
     &&(s.seatId==null||s.playerIndex===1||s.seatId===(window.getFourPlayerStatusSeat?.()??seatFor(0))))
     .map(s=>({icon:icon(s.type),label:data[s.type][1],cardName:CARDS.find(c=>c.id===data[s.type][0])?.name,
       cardAbility:data[s.type][1],cardEffect:data[s.type][2],owner:s.playerIndex,sourceIid:s.sourceIid,
@@ -216,10 +217,12 @@
       if(!target){delete source._parasiteTarget;continue;}
       if(isSupporterEffectSuppressed(source)||isTargetImmuneToEffectOwner(source,player))continue;
       const fate=target.currentFate??target.fate;
-      if(fate>0 && setCardFateValue(target,fate-1,player)){
-        modifyFate(source,1,'permanent',player);
+      const pos=getBoardCardPosition(target);
+      const empty=fate<=0 || (pos && getEffectiveFate(target,pos.z)<=0);
+      if(empty || setCardFateValue(target,fate-1,player)){
+        if(!empty)modifyFate(source,1,'permanent',player);
         if(!isHiddenEffectForViewer(source)){
-          for(const card of [source,target])flashCardEffect(card,'societal_parasite',{label:'Societal Parasite'});
+          for(const card of [source,target])flashCardEffect(card,'societal_parasite',{label:'Societal Parasite',soundKey:'neet:'+source.iid+':'+G.turn});
         }
       }
     }
@@ -229,7 +232,11 @@
     if(id==='141'){card._umbrellaPrivate=!!card.faceDown;card._umbrellaReady=true;return;}
     if(id==='142'){
       const eligible=c=>!!c && c!==card && !isTargetImmuneToEffectOwner(c,player);
-      const link=c=>{if(c)card._parasiteTarget=c.iid;};
+      const link=c=>{
+        if(!c)return;
+        card._parasiteTarget=c.iid;
+        if(!isHiddenEffectForViewer(card))flashCardEffect(c,'societal_parasite',{label:'Societal Parasite',soundKey:'neet-link:'+card.iid+':'+G.turn});
+      };
       const options=G.board.flat(2).filter(eligible);
       if(!options.length)return;
       if(G.aiEnabled && G.aiPlayer===player){

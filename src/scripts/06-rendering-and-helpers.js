@@ -3243,7 +3243,12 @@ function showCanvasCardGalleryModal(title, cards, opts) {
     const cssH = pad*2 + rows*cardH + gap*(rows-1);
     const pxW = Math.round(cssW * dpr), pxH = Math.round(cssH * dpr);
     if(canvas.width !== pxW || canvas.height !== pxH) { canvas.width = pxW; canvas.height = pxH; }
-    canvas.style.height = cssH + 'px';
+    canvas.style.setProperty('width','100%','important');
+    canvas.style.setProperty('max-width','min(720px, '+(cssW/cssH*62)+'vh)','important');
+    canvas.style.setProperty('height','auto','important');
+    canvas.style.setProperty('max-height','none','important');
+    canvas.style.aspectRatio=cssW+' / '+cssH;
+    canvas.style.flexShrink='0';
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,cssW,cssH);
     ctx.imageSmoothingEnabled = true;
@@ -4367,7 +4372,7 @@ if(typeof window !== 'undefined') window.getStatusEffectIcon = getStatusEffectIc
 // authoritative single-player screen. Card rules remain engine-owned; this
 // descriptor only selects the established transient crest and label.
 function getAuthoritativeEffectOverlayDescriptor(event, source, target) {
-  if(event?.type==='FATE_CHANGED' && event.reason==='SOCIETAL_PARASITE' && source && !source.hidden && !isHiddenEffectForViewer(source))
+  if((event?.type==='PARASITE_OVERLAY'||(event?.type==='FATE_CHANGED' && event.reason==='SOCIETAL_PARASITE')) && source && !source.hidden && !isHiddenEffectForViewer(source))
     return {kind:'societal_parasite',label:'Societal Parasite'};
   // Conceal the source's identity, not the public Fate delta on its target.
   if(source?.faceDown) return null;
@@ -7513,6 +7518,17 @@ function buildCardDetailTrackerHTML(card, viewerP, hideCard) {
     label = 'Effects Negated / Suppressed';
     value = String(triggers);
     sub = '+' + (2 + potencyBoost) + ' Fate Granted Per Trigger';
+  } else if(trackerId === '142') {
+    const iid = card.counters?.parasiteTarget ?? card._parasiteTarget;
+    label = 'Societal Parasite Target';
+    value = 'No target';
+    if(iid != null) forEachBoardCard((target,z,r,c)=>{
+      if(!target || target.iid !== iid) return;
+      const hidden = target.hidden || isHiddenEffectForViewer(target)
+        || (target.owner !== viewerP && isFaceDownCard(target));
+      value = hidden ? 'Hidden card' : (target.name || CARDS.find(def=>def.id===target.id)?.name || 'Linked card');
+      sub = 'Zone ' + (z+1) + ' · Row ' + (r+1) + ' · Column ' + (c+1);
+    });
   } else if(trackerId === 'bh22') {
     const recovered = Math.max(0, Math.floor(Number(card._moraleRecoveredFromSquare ?? card.counters?.moraleRecoveredFromSquare) || 0));
     label = 'Morale Recovered';
@@ -11129,7 +11145,7 @@ function getCinematicVoiceline(card) {
   return flavor || String(card.ability || card.name || '').trim();
 }
 
-function showCinematicSubtitle(cardOrLine, durationMs, rarity, fadeLeadMs) {
+function showCinematicSubtitle(cardOrLine, durationMs, rarity, fadeLeadMs, activation=false) {
   if(typeof cardOrLine !== 'string' && cardOrLine && (cardOrLine.faceDown || cardOrLine._suppressCinematicSubtitle || (typeof isAchillesAdaptiveToken === 'function' && isAchillesAdaptiveToken(cardOrLine)) || (typeof isFaceDownCard === 'function' && isFaceDownCard(cardOrLine)))) return null;
   const sourceLine = typeof cardOrLine === 'string' ? cardOrLine : getCinematicVoiceline(cardOrLine);
   if(window.FatePrivacyPolicy?.cinematicSubtitleDisabled?.(sourceLine)) return null;
@@ -11142,7 +11158,7 @@ function showCinematicSubtitle(cardOrLine, durationMs, rarity, fadeLeadMs) {
   // A picker may already own the modal layer while its activation cinematic is
   // playing. Suppress stray subtitles over ordinary modals, but never suppress
   // the subtitle belonging to an active cinematic.
-  if(document.body && document.body.classList.contains('modal-open') && !document.body.classList.contains('cinematic-lock')) return null;
+  if(!activation && document.body && document.body.classList.contains('modal-open') && !document.body.classList.contains('cinematic-lock')) return null;
   document.querySelectorAll('.cinematic-subtitle-live').forEach(function(el){ el.remove(); });
   const el = document.createElement('div');
   el.className = 'cinematic-subtitle-live rarity-' + String(rarity || (cardOrLine && cardOrLine.rarity) || 'circle').toLowerCase();
@@ -11216,7 +11232,70 @@ function isConsolidationCinematicPerfLite() {
   return !!document.documentElement.classList.contains('fate-performance-plus-mode') && !enhancedFx;
 }
 
+// Temporary presentation experiment. Keep the placement signature independent of the card showcase.
+window.FATE_SKIP_CONSOLIDATION_CINEMATICS = true;
+let placementSignatureTimer;
+function drainPlacementSignatures(){
+  clearTimeout(placementSignatureTimer);
+  if(!window.FATE_SKIP_CONSOLIDATION_CINEMATICS || !_consolidationCinematicQueue.length)return;
+  placementSignatureTimer=setTimeout(()=>{
+    if(!_effectActivationCinematicShowing && !document.querySelector('.cc-overlay-v2') &&
+       !(typeof G!=='undefined' && G?._coordinatorSignatureUntil>Date.now())){
+      const next=_consolidationCinematicQueue.shift();
+      showConsolidationCinematic(next.card,next.opts);
+    }
+    drainPlacementSignatures();
+  },60);
+}
+function playPlacementSignature(card,opts){
+    // Coordinators never enter the generic activation cinematic, including
+    // those with WHEN_SET rules (Rozsi, Makenna, Duncan and Louis).
+    if(['04','17'].includes(String(card.id))){
+      window.FateSignatureActivationFx?.playCoordinator(card,{sfx:opts.playSfx !== false});
+    } else if(card.type === 'Improvisor' && String(card.id)!=='105') {
+      // Use the same full activation cinematic frame as other character effects.
+      // Its signature artwork still mounts inside that frame when available.
+      playEffectActivationCinematic(card, opts.z, opts.r, opts.c, {source:'improvisor-placement',sfx:opts.playSfx!==false,broadcast:false});
+    } else if(String(card.id)!=='105' && (card.type === 'Coordinator' || (card.type === 'Dauntless' && typeof hasAuthoritativeWhenSetEffect === 'function' && !hasAuthoritativeWhenSetEffect(card)))) {
+      const signaturePlayed = card.type === 'Coordinator'
+        ? window.FateSignatureActivationFx?.playCoordinator(card,{sfx:opts.playSfx !== false})
+        : window.FateSignatureActivationFx?.playPlacement(card,{sfx:opts.playSfx !== false});
+      if(!signaturePlayed) window.FateActivationBanner?.play(card, {sfx:opts.playSfx !== false});
+    }
+}
+function isSupporterActivation(card){
+  const type=card?.type || (typeof CARDS!=='undefined' && CARDS.find(def=>String(def.id)===String(card?.id))?.type);
+  return String(type).toLowerCase()==='supporter';
+}
+function playActivationDialogue(card,options={}){
+  if(!window.FATE_SKIP_CONSOLIDATION_CINEMATICS || !card || card.faceDown || card._suppressCinematicSubtitle ||
+     window.isHiddenEffectForViewer?.(card) || document.hidden) return;
+  if(options.playVoice!==false && typeof playCardSound==='function')playCardSound(card.id);
+  if(isSupporterActivation(card))return;
+  const el=showCinematicSubtitle(card,options.duration||(window.FateCutTiming?.ms||2000),card.rarity,220,true);
+  if(el){
+    el.classList.add('activation-dialogue');
+    if(!document.querySelector('.fate-activation-center-vignette')){
+      const shade=document.createElement('div');
+      shade.className='activation-dialogue-shade';
+      shade.setAttribute('aria-hidden','true');
+      el.before(shade);
+      setTimeout(()=>shade.remove(),(options.duration||window.FateCutTiming?.ms||2000)+120);
+    }
+    const styles={
+      bottom:'max(32px, 7vh, env(safe-area-inset-bottom))',width:'fit-content',
+      'max-width':'min(90vw, 1240px)','box-sizing':'border-box',
+      'font-size':'clamp(24px, 2.65vw, 36px)','line-height':'1.22',
+      'font-weight':'600',color:'#fff',background:'transparent',
+      padding:'0',border:'none','text-wrap':'balance',
+      'text-shadow':'0 2px 4px #000, 0 0 12px #0009','box-shadow':'none'
+    };
+    for(const [name,value] of Object.entries(styles)) el.style.setProperty(name,value,'important');
+  }
+}
+window.playActivationDialogue=playActivationDialogue;
 function getConsolidationCinematicTotalMs(options) {
+  if(window.FATE_SKIP_CONSOLIDATION_CINEMATICS)return 0;
   var opts = options || {};
   var perfLite = Object.prototype.hasOwnProperty.call(opts, 'perfLite') ? !!opts.perfLite : isConsolidationCinematicPerfLite();
   return getConsolidationCinematicTiming(perfLite).lockMs;
@@ -11310,7 +11389,7 @@ function showConsolidationCinematic(card, opts) {
     _consolidationCinematicPendingKeys.add(cinematicDedupKey);
   }
   var activeOverlay = document.querySelector('.cc-overlay-v2');
-  if(activeOverlay || _consolidationCinematicShowing){
+  if(activeOverlay || _consolidationCinematicShowing || (window.FATE_SKIP_CONSOLIDATION_CINEMATICS && typeof G!=='undefined' && G?._coordinatorSignatureUntil>Date.now())){
     _consolidationCinematicQueue.push({
       card: card,
       opts: Object.assign({}, opts, {
@@ -11318,6 +11397,16 @@ function showConsolidationCinematic(card, opts) {
         _cinematicDedupKey:cinematicDedupKey
       })
     });
+    drainPlacementSignatures();
+    return true;
+  }
+  if(window.FATE_SKIP_CONSOLIDATION_CINEMATICS){
+    if(cinematicDedupKey){
+      _consolidationCinematicPendingKeys.delete(cinematicDedupKey);
+      _recentConsolidationCinematicAtByKey.set(cinematicDedupKey,Date.now());
+    }
+    playPlacementSignature(card,opts);
+    scheduleEffectActivationCinematicDrain();
     return true;
   }
   _consolidationCinematicShowing = true;
@@ -11509,20 +11598,7 @@ function showConsolidationCinematic(card, opts) {
     if(!document.querySelector('.cc-overlay-v2')) document.body.classList.remove('cinematic-lock');
     _consolidationCinematicShowing = false;
     _lastConsolidationCinematicEndedAt = Date.now();
-    // Coordinators never enter the generic activation cinematic, including
-    // those with WHEN_SET rules (Rozsi, Makenna, Duncan and Louis).
-    if(['04','17'].includes(String(card.id))){
-      window.FateSignatureActivationFx?.playCoordinator(card,{sfx:opts.playSfx !== false});
-    } else if(card.type === 'Improvisor' && String(card.id)!=='105') {
-      // Use the same full activation cinematic frame as other character effects.
-      // Its signature artwork still mounts inside that frame when available.
-      playEffectActivationCinematic(card, opts.z, opts.r, opts.c, {source:'improvisor-placement',sfx:opts.playSfx!==false,broadcast:false});
-    } else if(String(card.id)!=='105' && (card.type === 'Coordinator' || (card.type === 'Dauntless' && typeof hasAuthoritativeWhenSetEffect === 'function' && !hasAuthoritativeWhenSetEffect(card)))) {
-      const signaturePlayed = card.type === 'Coordinator'
-        ? window.FateSignatureActivationFx?.playCoordinator(card,{sfx:opts.playSfx !== false})
-        : window.FateSignatureActivationFx?.playPlacement(card,{sfx:opts.playSfx !== false});
-      if(!signaturePlayed) window.FateActivationBanner?.play(card, {sfx:opts.playSfx !== false});
-    }
+    playPlacementSignature(card,opts);
     if(cinematicDedupKey) {
       _consolidationCinematicPendingKeys.delete(cinematicDedupKey);
       _recentConsolidationCinematicAtByKey.set(cinematicDedupKey, _lastConsolidationCinematicEndedAt);
@@ -11757,7 +11833,14 @@ function queueEffectActivationCinematic(card, options, key) {
   });
 }
 
+function skipAutomaticSupporterCinematic(card) {
+  if(!card) return false;
+  const type = card.type || CARDS.find(def=>def.id===String(card.id))?.type;
+  return type === 'Supporter' && !window.fateEffectRequiresManualActivationId(card);
+}
+
 function showEffectActivationCinematic(card, opts) {
+  if(skipAutomaticSupporterCinematic(card)) return Promise.resolve(false);
   if(card&&Number(card.owner)!==Number(getPerspectivePlayerIndex())&&window.FateSaboteurClouds?.veilKey(G,getPerspectivePlayerIndex()))return false;
   // Reveal only the presentation copy to its controller. The live card stays
   // face down, and queued cinematics retain the same opponent visibility guard.
@@ -11794,12 +11877,13 @@ function showEffectActivationCinematic(card, opts) {
     const baseDuration = perfLite
       ? EFFECT_ACTIVATION_CINEMATIC_PERF_BASE_DURATION_MS
       : EFFECT_ACTIVATION_CINEMATIC_BASE_DURATION_MS;
-    const defaultDuration = baseDuration - EFFECT_ACTIVATION_CINEMATIC_SPEEDUP_MS;
+    const extendedCut = !isSupporterActivation(card) && window.FateCutTiming?.ms===3000;
+    const defaultDuration = extendedCut ? 3000 : baseDuration - EFFECT_ACTIVATION_CINEMATIC_SPEEDUP_MS;
     const replayMinimum = typeof G !== 'undefined' && G && G._warReplayMode ? 350 : EFFECT_ACTIVATION_CINEMATIC_MIN_DURATION_MS;
-    const signatureDuration = Number(window.FateSignatureActivationFx?.durationFor?.(card)) || 0;
+    const signatureDuration = isSupporterActivation(card) ? 0 : Number(window.FateSignatureActivationFx?.durationFor?.(card)) || 0;
     const duration = Math.max(
       replayMinimum,
-      Math.min(EFFECT_ACTIVATION_CINEMATIC_MAX_DURATION_MS, Number(options.duration) || signatureDuration || (defaultDuration / (typeof G !== 'undefined' && G?._warReplayMode ? Math.max(1,Number(window.FATE_WAR_REPLAY_SPEED)||1) : 1)))
+      Math.min(extendedCut ? 3000 : EFFECT_ACTIVATION_CINEMATIC_MAX_DURATION_MS, Number(options.duration) || signatureDuration || (defaultDuration / (typeof G !== 'undefined' && G?._warReplayMode ? Math.max(1,Number(window.FATE_WAR_REPLAY_SPEED)||1) : 1)))
     );
     // Scale every visual beat with the total duration. The frame transitions
     // are also capped to the post-image-load entrance budget so they finish
@@ -11927,15 +12011,10 @@ function showEffectActivationCinematic(card, opts) {
     document.body.appendChild(overlay);
     // The selected Caribbea companions own their motion-matched soundtracks.
     const companionOwnsSound = !!signatureActivation && ['104','105','106'].includes(String(card.id));
-    window.FateActivationBanner?.play(card, {sfx:companionOwnsSound ? false : options.sfx, hasCenterAnimation:!!signatureActivation});
+    window.FateActivationBanner?.play(card, {sfx:companionOwnsSound ? false : options.sfx, hasCenterAnimation:!!signatureActivation,dialogueHandled:true,duration});
     if(signatureActivation) { overlay.style.opacity = '1'; signatureActivation.start(); }
     document.body.classList.add('cinematic-lock');
-    // Effect-activation cinematics use the card and "Activate Effect" label
-    // alone. Clear any preceding cinematic line so no subtitle appears beneath
-    // this presentation.
-    // Activation cinematics have no subtitle of their own, but do not erase a
-    // conversation line still owned by an active paginated set cinematic.
-    document.querySelectorAll('.cinematic-subtitle-live:not(.inside-consolidation-cinematic)').forEach(function(el){ el.remove(); });
+    playActivationDialogue(card,{duration,playVoice:options.playVoice});
 
     let done = false;
     function finish(result) {
@@ -11967,7 +12046,7 @@ function showEffectActivationCinematic(card, opts) {
         });
       });
     });
-    if(typeof playCardSound === 'function' && options.playVoice === true) playCardSound(card.id);
+    if(!window.FATE_SKIP_CONSOLIDATION_CINEMATICS && typeof playCardSound === 'function' && options.playVoice === true) playCardSound(card.id);
     if(options.sfx !== false) {
       if(typeof window !== 'undefined' && typeof window.playEffectActivationClickSfx === 'function') {
         window.playEffectActivationClickSfx({remote:!!options.remote, minGapMs:260});
@@ -11996,6 +12075,7 @@ function effectActivationCinematicDisabled() {
 }
 
 function playEffectActivationCinematic(card, z, r, c, opts) {
+  if(skipAutomaticSupporterCinematic(card)) return Promise.resolve(false);
   if(typeof window.isHiddenEffectForViewer === 'function' && window.isHiddenEffectForViewer(card)) return Promise.resolve(false);
   const options = opts || {};
   if(card?.type === 'Coordinator') return Promise.resolve(false);

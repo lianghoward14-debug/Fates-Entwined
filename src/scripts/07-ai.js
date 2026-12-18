@@ -4271,6 +4271,7 @@ async function aiDoConsolidate(choice) {
   }
   consumePendingPlacementFlags(choice.card, inst);
   let deterranceApplied = false;
+  let playAfterLanding;
   const commitAiConsolidation = function(presentationDelay){
     const motionMs = Math.max(0, Number(presentationDelay) || 0);
     if(!deterranceApplied && typeof applyMarieDeterranceForConsolidation === 'function') {
@@ -4304,8 +4305,12 @@ async function aiDoConsolidate(choice) {
       if(shown !== false) cinematicRequested = true;
     };
     if(!useFaceDown && typeof showConsolidationCinematic === 'function') {
+      if(window.FATE_SKIP_CONSOLIDATION_CINEMATICS){
+        playAfterLanding = requestConsolidationCinematic;
+      }else{
       G._cinematicUiLockUntil = Math.max(G._cinematicUiLockUntil || 0, Date.now() + Math.max(0, placementDelay || 0) + 90 + 2350);
       setTimeout(requestConsolidationCinematic, Math.max(0, placementDelay || 0) + 90);
+      }
     }
 
     hand.splice(idx,1);
@@ -4336,7 +4341,11 @@ async function aiDoConsolidate(choice) {
           }
           return 0;
         },
-        commit:function(tx, delay){ commitAiConsolidation(delay); resolve(true); },
+        commit:function(tx, delay){
+          commitAiConsolidation(delay);
+          if(!window.FATE_SKIP_CONSOLIDATION_CINEMATICS)resolve(true);
+        },
+        onFinished:function(){resolve(true);},
         rollback:function(){
           if(typeof renderBoardActionForPlayer === 'function') renderBoardActionForPlayer(cp, {hand:true, piles:true, blocks:false, topbar:false, effects:false, hover:false});
           else renderGame({board:true, scores:true, piles:true, oppHand:true, blocks:true, topbar:true});
@@ -4347,6 +4356,7 @@ async function aiDoConsolidate(choice) {
     });
   }
   if(!presented) commitAiConsolidation(0);
+  playAfterLanding?.();
   await resolveSetCardAfterPlacement(inst, target.z, target.r, target.c);
   if(typeof renderBoardActionForPlayer === 'function') renderBoardActionForPlayer(cp, {hand:false, piles:false, blocks:false, topbar:false, effects:false, hover:false});
   else renderGame({board:true, scores:true});
@@ -5584,7 +5594,10 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       };
       candidates.sort(function(a,b){ return familyValue(b) - familyValue(a); });
       const best = candidates[0];
-      if(best && typeof applyMariaSongPreciseShot === 'function') {
+      const shotGame=G, shotTurn=G.turn;
+      try{await window.FateMariaCenterFx?.play(inst);}catch(e){console.warn('Maria presentation failed open',e);}
+      if(G!==shotGame || G.turn!==shotTurn) return;
+      if(best && targetSeat.hand.includes(best) && typeof applyMariaSongPreciseShot === 'function') {
         const result = applyMariaSongPreciseShot(inst, best, cp, targetSeat);
         log('p2','AI: Maria Song reduced ' + result.affected + ' copies of ' + best.name + ' by 7 Fate');
       }
@@ -5827,6 +5840,7 @@ async function aiActivateEffects() {
       log('p2',`AI skipped ${card.name}'s effect`);
       continue;
     }
+    if(getCardRuntimeEffectId(card)==='38' && !aiJakeSacrifice(card,cp))continue;
     await aiRunEffect(card, z, r, c);
     await aiResolveAutomaticBoardEffects();
     await aiSleep(AI_VISUAL_PAUSE_EFFECTS);
@@ -5920,6 +5934,21 @@ async function aiRunSupporterBoardAbility(card, z, r, c) {
 
 }
 
+function aiJakeSacrifice(card,cp){
+  if(card.effectUsedThisTurn) return null;
+  const supporters = [];
+  (G.board || []).forEach((zone,z)=>zone.forEach((row,r)=>row.forEach((fieldCard,c)=>{
+    if(!fieldCard || fieldCard===card || window.isFourPlayerAIProtected?.(fieldCard) || getEffectiveFate(fieldCard,z)>=4 || fieldCard.owner !== cp || String(fieldCard.id || '') === '76') return;
+    if(typeof isCardSupporterForRules === 'function' ? isCardSupporterForRules(fieldCard, cp) : fieldCard.type === 'Supporter') supporters.push({card:fieldCard,z,r,c});
+  })));
+  if(!supporters.length) return null;
+  if(G._expedition?.plan?.pattern==='feed' && supporters.length===1 && supporters[0].card.id==='09'
+    && G.players[cp].hand.some(c=>c.type!=='Supporter')) return null;
+  const discardCost=t=>(getEffectiveFate(t.card,t.z)||0)+(G._expedition?.plan?.pattern==='feed' ? (t.card.id==='09'?10:['28','47','32'].includes(t.card.id)?-5:0) : 0);
+  supporters.sort((a,b)=>discardCost(a)-discardCost(b));
+  return supporters[0];
+}
+
 async function aiRunEffect(card, z, r, c, options = {}) {
   if(window.isFourPlayerAIProtected?.(card))return;
   if(G.currentPlayer !== G.aiPlayer || !canUseManualCharacterEffect(card)
@@ -5940,6 +5969,7 @@ async function aiRunEffect(card, z, r, c, options = {}) {
   // Admission must happen before the first await. AI scheduling can revisit the
   // same pending effect while reactions or presentation are still resolving.
   if(card._aiEffectResolutionInFlight) return;
+  if(effectId === '38' && !aiJakeSacrifice(card,cp))return;
   if(effectId === '40' && !aiShouldActivateOptionalDrawEffect(cp, card, {drawPhase:false, manualActivation:true})) return;
   card._aiEffectResolutionInFlight = true;
   try {
@@ -6134,18 +6164,8 @@ async function aiRunEffect(card, z, r, c, options = {}) {
       break;
     }
     case '38': { // Jake: discard a field Supporter once per turn for +4 Fate
-      if(card.effectUsedThisTurn) break;
-      const supporters = [];
-      (G.board || []).forEach((zone,z)=>zone.forEach((row,r)=>row.forEach((fieldCard,c)=>{
-        if(!fieldCard || fieldCard.owner !== cp || String(fieldCard.id || '') === '76') return;
-        if(typeof isCardSupporterForRules === 'function' ? isCardSupporterForRules(fieldCard, cp) : fieldCard.type === 'Supporter') supporters.push({card:fieldCard,z,r,c});
-      })));
-      if(!supporters.length) break;
-      if(G._expedition?.plan?.pattern==='feed' && supporters.length===1 && supporters[0].card.id==='09'
-        && G.players[cp].hand.some(c=>c.type!=='Supporter')) break;
-      const discardCost=t=>(getEffectiveFate(t.card,t.z)||0)+(G._expedition?.plan?.pattern==='feed' ? (t.card.id==='09'?10:['28','47','32'].includes(t.card.id)?-5:0) : 0);
-      supporters.sort((a,b)=>discardCost(a)-discardCost(b));
-      const spent = supporters[0];
+      const spent=aiJakeSacrifice(card,cp);
+      if(!spent) break;
       discardBoardCard(spent.card, spent.z, spent.r, spent.c);
       modifyFate(card, 4, 'permanent', cp);
       if(typeof flashCardEffect==='function')flashCardEffect(card,'jake_burger',{label:card.ability||'I am Fat'});

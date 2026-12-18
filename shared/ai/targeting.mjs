@@ -8,7 +8,7 @@ import {legalCommandTemplates} from '../engine/legal-commands.mjs';
 import {boardEntries,controllerOf} from '../engine/selectors.mjs';
 import {filterComboPlan} from './combo-plan.mjs';
 import {filterArchiveExpansionTargets} from './archive-expansion-heuristics.mjs';
-import {isEffectImmutable,canUseAsConsolidationTribute,effectiveConsolidationCost,isEffectSourceSuppressed,runtimeRuleId} from '../engine/modifiers.mjs';
+import {effectiveFate,isEffectImmutable,canUseAsConsolidationTribute,effectiveConsolidationCost,isEffectSourceSuppressed,runtimeRuleId} from '../engine/modifiers.mjs';
 // Strategic restrictions belong to the AI, not the game's legal rules.
 export function filterAiTargets(commands,state,player){
   const reaction=state.pendingPrompt;
@@ -28,6 +28,14 @@ export function filterAiTargets(commands,state,player){
       if(cmd.payload?.reason==='CLEAR_BERKELEY' && blockedReset){
         const target=entries.find(e=>e.card.iid===cmd.payload.targetIid);
         if(target && !isEffectSourceSuppressed(state,target) && hand.filter(c=>!isEffectImmutable(c)).length<2)return false;
+      }
+      if(cmd.type==='ACTIVATE_EFFECT'){
+        const source=entries.find(e=>e.card.iid===cmd.payload?.sourceIid);
+        if(source && runtimeRuleId(source.card)==='38'){
+          const frame={sourceIid:source.card.iid,controller:player,program:cardRule('38',state).program,instructionIndex:0};
+          const eligible=eligibleBoardTargets(state,frame,frame.program[0].filter);
+          if(!entries.some(e=>e!==source && eligible.includes(e.card.iid) && effectiveFate(state,e)<4))return false;
+        }
       }
       if(cmd.deferredPicker){
         if(cmd.cardId==='80')return false;
@@ -120,8 +128,9 @@ export function filterAiTargets(commands,state,player){
     const slots=commands.filter(c=>c.type==='ANSWER_PROMPT' && c.payload?.destination);
     if(slots.length)return slots;
   }
-  if(state.campaign?.bossDeckId && player===1 && ruleId==='38' && prompt.type==='BOARD_TARGET'){
-    const costs=commands.filter(c=>c.type==='ANSWER_PROMPT' && c.payload?.selectedIid);
+  if(ruleId==='38' && prompt.type==='BOARD_TARGET'){
+    const cheap=new Set(boardEntries(state).filter(e=>e.card.iid!==prompt.sourceIid && effectiveFate(state,e)<4).map(e=>e.card.iid));
+    const costs=commands.filter(c=>c.type==='ANSWER_PROMPT' && cheap.has(c.payload?.selectedIid));
     if(costs.length)return costs;
   }
   // These effects allow either owner in the rules. AI intent is narrower:

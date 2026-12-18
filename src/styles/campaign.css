@@ -501,3 +501,15 @@
 .supply-office .jr-roster article .rank-badge{display:inline-flex!important;width:fit-content!important;min-width:0!important;gap:6px!important;padding:4px 9px!important;align-items:center!important}
 .supply-office .jr-roster article .rank-badge-label{display:block!important;transform:none!important;width:auto!important;min-width:0!important;max-width:none!important;font:11px/1.15 Cinzel!important;white-space:nowrap!important;flex:none!important}
 .supply-office .jr-roster article .rank-badge-icon{margin:0!important;flex:none!important}
+
+.route-journal .stage-portrait-row{display:flex;align-items:center;gap:6cqw;margin-bottom:6.25cqh;flex:none}
+.route-journal .stage-portrait-row .journal-commander{margin:0}
+.route-journal .journal-spread aside.stage-done>img,.landscape-dispatch .dispatch-opponent.stage-done .brief-scene{opacity:.38!important}
+.dispatch-opponent.stage-done>div,.dispatch-opponent.stage-done>img:not(.brief-scene){display:none}
+.stage-done .stage-receipt{position:absolute;left:50%;top:50%;z-index:3;transform:translate(-50%,-50%) rotate(-2deg);padding:clamp(20px,3vh,38px) 3vw;text-align:center;background:#eddfb9;color:#603d31;box-shadow:0 9px 17px #10091455;font:clamp(18px,1.85vw,36px)/1.35 'Courier New',monospace;pointer-events:none;white-space:nowrap}
+.stage-done .stage-receipt:before{content:'';position:absolute;width:32%;height:18%;top:-8%;left:34%;background:#c5b58ddd;transform:rotate(5deg)}
+.stage-done .stage-receipt strong{display:block;font: bold .75em/1.7 'Courier New',monospace;color:#49352b}
+.route-journal .journal-spread aside.stage-done .stage-receipt{
+  position:relative;inset:auto;transform:rotate(-2deg);width:fit-content;
+  margin:0;padding:5cqh 5cqw;font-size:min(5.8cqw,8cqh);line-height:1.28;
+}

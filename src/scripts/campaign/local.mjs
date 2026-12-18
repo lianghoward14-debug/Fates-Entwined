@@ -1,5 +1,5 @@
 import {createExpeditionPrior,expeditionPlan} from '../../../shared/ai/expedition-strategy.mjs';
-import {Campaigns} from '../../../server/authoritative-v3/campaigns.mjs';
+import {Campaigns,recordCampaignTurn} from '../../../server/authoritative-v3/campaigns.mjs';
 import {campaignBossDeck} from '../../../server/authoritative-v3/campaign-boss-decks.mjs';
 
 const prefix=()=> 'expedition.local.'+localStorage.getItem('fateCampaignIdentityV1')+'.';
@@ -73,16 +73,17 @@ export async function publish(remote){
  }
 }
 export function play(view,done){
+ const campaignSpeed={};
  const stage=view.stages[view.stage],assets=view.inventory.assets||{},buffs=view.inventory.nextBuffs||[];
  const old={p1Deck:G.p1Deck,p2Deck:G.p2Deck,_selectedAI:G._selectedAI,_freePlayGameSettings:G._freePlayGameSettings,_onlineGameSong:G._onlineGameSong,_devRewardsDisabled:G._devRewardsDisabled};
  G._selectedAI=null;
  G.p1Deck=view.inventory.deck.slice();
- G._expedition={milestone:view.stage===7,matchId:view.matchId,stage,plan:expeditionPlan(stage.bossDeckId),prior:createExpeditionPrior,assets,boss:campaignBossDeck(stage.bossDeckId),buffs,
+ G._expedition={recordTurn:(...args)=>recordCampaignTurn(campaignSpeed,...args),milestone:view.stage===7,matchId:view.matchId,stage,plan:expeditionPlan(stage.bossDeckId),prior:createExpeditionPrior,assets,boss:campaignBossDeck(stage.bossDeckId),buffs,
    morale:[200+5*(assets.spirit||0)+(buffs.includes('morale')?30:0)+10*view.inventory.wards,stage.morale],
    finish(winner,forfeit=false){
      const r=read(view.id);
      if(r?.battle?.matchId!==view.matchId)return;
-     new LocalCampaigns({outcome:{winner,type:forfeit?'CONCEDED':undefined},turn:G.turn,moralePressure:G._moralePressure}).settle(r);
+     new LocalCampaigns({outcome:{winner,type:forfeit?'CONCEDED':undefined},turn:G.turn,campaignSpeed,moralePressure:G._moralePressure}).settle(r);
    }};
  const abandon=()=>G._expedition?.finish(1,true);
  window.addEventListener('pagehide',abandon);

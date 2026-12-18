@@ -1581,6 +1581,7 @@
   }
 
   function coordinatorCinematicDelayUntil(){
+    if(window.FATE_SKIP_CONSOLIDATION_CINEMATICS)return Date.now()+140;
     let totalMs = 3260;
     try {
       if(typeof window.getConsolidationCinematicTotalMs === 'function') {
@@ -1758,7 +1759,7 @@
             cinematicMs = Math.max(cinematicMs, Number(window.getConsolidationCinematicTotalMs()) || 0);
           }
         } catch(e) {}
-        settleMs = cinematicMs + 260;
+        settleMs = window.FATE_SKIP_CONSOLIDATION_CINEMATICS ? 260 : cinematicMs + 260;
       }
       const createdAt = Math.max(0, Number(meta && meta.createdAt) || now);
       until = createdAt + settleMs;
@@ -3810,7 +3811,28 @@
     ctx.restore();
   }
 
-  function drawEffectFlashIcon(ctx, cx, cy, size, kind){
+  // Cache only the static paths and their blur. The caller still animates
+  // opacity, clipping, size and position on the board.
+  const flashSprites=new Map();
+  function drawEffectFlashIcon(ctx,cx,cy,size,kind){
+    if(!ctx.getTransform || !ctx.drawImage || typeof document==='undefined')return paintFlashIcon(ctx,cx,cy,size,kind);
+    const scale=Math.min(3,Math.max(1,Math.abs(ctx.getTransform().a)));
+    const pixels=Math.round(size*scale),key=kind+':'+pixels;
+    let sprite=flashSprites.get(key);
+    if(!sprite){
+      sprite=document.createElement('canvas');
+      sprite.width=sprite.height=pixels+48;
+      const pen=sprite.getContext('2d',{willReadFrequently:true});
+      if(!pen)return paintFlashIcon(ctx,cx,cy,size,kind);
+      paintFlashIcon(pen,sprite.width/2,sprite.height/2,pixels,kind);
+      if(flashSprites.size>=48)flashSprites.delete(flashSprites.keys().next().value);
+      flashSprites.set(key,sprite);
+    }
+    const side=sprite.width/scale;
+    ctx.drawImage(sprite,cx-side/2,cy-side/2,side,side);
+  }
+
+  function paintFlashIcon(ctx, cx, cy, size, kind){
     const s = size / 64;
     const palette = getEffectFlashPalette(kind);
     ctx.save();

@@ -1245,7 +1245,10 @@ function runEffectStack(state, ctx){
           source.counters.umbrellaReady=1;
           if(source.faceDown)source.counters.umbrellaPrivate=1;
         }
-        else source.counters.parasiteTarget=frame.locals.targetIid;
+        else if(frame.locals.targetIid){
+          source.counters.parasiteTarget=frame.locals.targetIid;
+          ctx.events.push({type:'PARASITE_OVERLAY',sourceIid:source.iid,cardIid:frame.locals.targetIid});
+        }
       }
       frame.instructionIndex++;continue;
     }
@@ -2051,7 +2054,11 @@ function completeEndTurn(state, ctx, actorIndex){
         const id=source.card.counters?.parasiteTarget;
         if(!id||controllerOf(source.card)!==state.activePlayer||isEffectSourceSuppressed(state,source))continue;
         const target=findBoardCard(state,id);
-        if(!target||id===source.card.iid||Number(target.card.currentFate)<=0||effectiveFate(state,target)<=0)continue;
+        if(!target||id===source.card.iid)continue;
+        if(Number(target.card.currentFate)<=0||effectiveFate(state,target)<=0){
+          for(const cardIid of [source.card.iid,id])ctx.events.push({type:'PARASITE_OVERLAY',sourceIid:source.card.iid,cardIid});
+          continue;
+        }
         const op={type:'MODIFY_FATE',sourceIid:source.card.iid,sourceController:state.activePlayer,reason:'SOCIETAL_PARASITE'};
         const loss={...op,targetIid:id,amount:-1},gain={...op,targetIid:source.card.iid,amount:1};
         if(!inspectOperation(state,loss).ok||!inspectOperation(state,gain).ok)continue;

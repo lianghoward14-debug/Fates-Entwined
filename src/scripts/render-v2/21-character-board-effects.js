@@ -49,7 +49,7 @@
     function finish(completed=false){if(dead)return;dead=true;if(completed && !document.hidden)sound?.finish();else sound?.stop();cancelAnimationFrame(frame);canvas.remove();}
     function draw(now){
       if(dead)return;if(disabled()){finish();return;}
-      const t=cl((now-start)/duration),r=rect(target)||initial,cx=r.x+r.w/2,cy=r.y+r.h/2,scale=Math.max(r.w,r.h)/67;
+      const progress=cl((now-start)/duration),t=window.FateCutTiming?.phase(progress,duration)??progress,r=rect(target)||initial,cx=r.x+r.w/2,cy=r.y+r.h/2,scale=Math.max(r.w,r.h)/67;
       const sourceRect=kind==='scope'?rect(source):null;
       fitSurface(r,sourceRect);
       ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);

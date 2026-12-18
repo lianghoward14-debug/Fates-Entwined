@@ -2,7 +2,7 @@ import randomDeckRules from '../../shared/randomized-deck.js';
 import {SUPPORT_COMPANY_CATEGORIES} from '../../shared/support-company.mjs';
 import {campaignBossDeck} from './campaign-boss-decks.mjs';
 import {createFourPlayerAiDriver,readyFourPlayerAiSeats} from './four-player-ai.mjs';
-import {Campaigns} from './campaigns.mjs';
+import {Campaigns,recordCampaignTurn} from './campaigns.mjs';
 import {multiplayerEligibleCardIds} from '../../shared/engine/cards/registry.mjs';
 import {createRequire} from 'node:module';
 import {FourPlayerLobbies} from './four-player-lobbies.mjs';
@@ -425,9 +425,22 @@ function register(ws, session){
   sockets.add(ws);
 }
 
-function broadcastPrivate(matchId, broadcasts){
-  campaigns.settleMatch(manager.actor(matchId)?.state);
+function savePartyTime(matchId,entry,remaining){
+  const usage=clockUsage(matchId);
+  recordCampaignTurn(usage.campaignSpeed??={},entry.signature,remaining,entry.limitMs);
+  fs.writeFileSync(path.join(DATA_DIR,encodeURIComponent(matchId)+'.clock.json'),JSON.stringify(usage));
+}
+
+function broadcastPrivate(matchId, broadcasts,ended=false){
+  const state=manager.actor(matchId)?.state;
   settleTurnClock(matchId);
+  const entry=turnTimers.get(matchId);
+  // All allies share the same clock. A single seat marking ready does not finish it.
+  if(state?.campaign && entry?.playerIndex===0 &&
+    (entry.signature!==matchId+':'+state.turn+':'+state.activePlayer || (ended&&state.outcome))){
+    savePartyTime(matchId,entry,entry.remainingMs);
+  }
+  campaigns.settleMatch(state);
   flyDataApi.settleWarfrontForfeit?.(manager.actor(matchId)?.state,clockUsage(matchId));
   const players = matchSockets.get(matchId);
   if(!players) return;
@@ -489,6 +502,7 @@ function armTurnTimer(actor, timeout, delayMs){
     playerIndex:Number(actor.state.activePlayer),
     timer:null,
     signature:timeout.turnSignature,
+    limitMs:timeout.timeoutMs,
     remainingMs,
     deadlineAt:Date.now() + remainingMs,
     suspended:false
@@ -499,6 +513,7 @@ function armTurnTimer(actor, timeout, delayMs){
       turnTimers.delete(matchId);
       const current = actor.turnTimeoutCommand();
       if(!current || current.turnSignature !== timeout.turnSignature) return;
+      if(actor.state.campaign && entry.playerIndex===0)savePartyTime(matchId,entry,0);
       current.command.expectedRevision = actor.state.revision;
       const outcome = await actor.dispatch(current.playerId, current.command);
       if(outcome.broadcasts.length) broadcastPrivate(matchId, outcome.broadcasts);
@@ -671,7 +686,7 @@ async function handleSocketMessage(ws, message){
     send(ws, outcome.response);
     return;
   }
-  broadcastPrivate(session.matchId, outcome.broadcasts);
+  broadcastPrivate(session.matchId, outcome.broadcasts,message.command.type==='END_TURN');
   scheduleAuthorityTimers(actor);
 }
 
@@ -801,7 +816,10 @@ function campaignDeck(options){
 }
 
 const campaigns=new Campaigns({starPool:campaignCards.filter(c=>c.rarity==='star').map(c=>String(c.id)),characterPool:campaignCatalog.filter(c=>c.cinematicPortrait||c.pfpId).map(c=>({name:c.name,photoURL:c.cinematicPortrait||('pfp/pfp'+c.pfpId+'.png')})),db:store.db,cardPool:campaignCards.map(c=>String(c.id)),makeDeck:()=>campaignDeck({includeStar:false}),
-  readBattle:id=>manager.actor(id)?.state,
+  readBattle:id=>{
+    const state=manager.actor(id)?.state;
+    return state?.outcome?{...state,campaignSpeed:clockUsage(id).campaignSpeed}:state;
+  },
   startBattle(run){
     const matchId='CAMPAIGN_'+run.id+'_'+run.stage+'_'+run.attempt;
     const players=run.party.map((member,index)=>member?{id:member.id,name:member.name,photoURL:member.photoURL,rankElo:member.rankElo,kind:'human',deckIds:member.deck}:{id:'campaign-empty-'+index,name:'Empty seat',kind:'empty',deckIds:[]});

@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  const duration=2000,clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>1-(1-clamp(x))**3;
+  const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>1-(1-clamp(x))**3;
   function draw(ctx,t,source,target,destination){
     const sx=source.x+source.w/2,sy=source.y+source.h/2,x=target.x+target.w/2,y=target.y+target.h/2;
     const scale=Math.max(target.w,target.h)/85,fade=ease(t/.12)*(1-ease((t-.82)/.18));
@@ -38,6 +38,7 @@
     return{x:b.left+r.x*sx,y:b.top+r.y*sy,w:(r.w||r.width)*sx,h:(r.h||r.height)*sy};
   }
   function play(source,target,destination){
+    const duration=(window.FateCutTiming?.ms||2000);
     if(!source||!target||Number(source.controller??source.owner)===Number(target.controller??target.owner)||window.isHiddenEffectForViewer?.(source)||disabled())return Promise.resolve(false);
     try{if(localStorage.getItem('fateReducedMotion')==='1'||localStorage.getItem('fateDisableEffectActivationCinematic')==='1'||window.FATE_DISABLE_EFFECT_ACTIVATION_CINEMATIC===true)return Promise.resolve(false);}catch(e){}
     const initial=rect(target),initialSource=rect(source),initialDest=rect(destination);
@@ -48,6 +49,7 @@
     const dpr=Math.min(2,window.devicePixelRatio||1),w=window.innerWidth,h=window.innerHeight;
     canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:12990';canvas.dataset.characterBoardEffect='juan-carlos';canvas.setAttribute('aria-hidden','true');document.body.appendChild(canvas);
     window.FateActivationBanner?.play(source, {sfx:false, hasCenterAnimation:true});
+    window.FateCutTiming?.fit(canvas,'39',duration);
     const activationSound=takes?.newSound('39')?takes.play('39'):window.FateApprovedActivationSfx?.play('39');
     return new Promise(resolve=>{
       const start=performance.now();let raf=0,timer=0,dead=false;
@@ -55,14 +57,15 @@
       if(game)game._cinematicUiLockUntil=Math.max(Number(game._cinematicUiLockUntil)||0,lockUntil);
       function finish(completed=false){if(dead)return;dead=true;if(completed && !document.hidden)activationSound?.finish();else activationSound?.stop();cancelAnimationFrame(raf);clearTimeout(timer);document.removeEventListener('visibilitychange',visibility);if(game&&game._cinematicUiLockUntil===lockUntil)game._cinematicUiLockUntil=0;canvas.remove();resolve(true);}
       function visibility(){if(document.hidden)finish();}
-      function tick(now){if(dead)return;if(disabled()||!canvas.isConnected){finish();return;}try{const t=clamp((now-start)/duration);ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);if(reviewed){
+      function tick(now){if(dead)return;if(disabled()||!canvas.isConnected){finish();return;}try{const progress=clamp((now-start)/duration),t=window.FateCutTiming?.phase(progress,duration,canvas)??progress;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);if(reviewed){
           const scale=Math.min(w/700,h/430);
           ctx.translate((w-700*scale)/2,(h-430*scale)/2);
           ctx.scale(scale,scale);
-          takes.draw(ctx,'39',t);
-        }else draw(ctx,t,rect(source)||initialSource,rect(target)||initial,rect(destination)||initialDest);if(t<1)raf=requestAnimationFrame(tick);else finish(true);}catch(e){finish();}}
+          if(t<1)takes.draw(ctx,'39',t);
+
+        }else draw(ctx,t,rect(source)||initialSource,rect(target)||initial,rect(destination)||initialDest);if(progress<1)raf=requestAnimationFrame(tick);else finish(true);}catch(e){finish();}}
       document.addEventListener('visibilitychange',visibility);raf=requestAnimationFrame(tick);timer=setTimeout(()=>finish(!disabled() && canvas.isConnected),duration+250);
     });
   }
-  window.FateJuanCarlosTargetFx={draw,play,duration};
+  window.FateJuanCarlosTargetFx={draw,play,get duration(){return (window.FateCutTiming?.ms||2000)}};
 })();

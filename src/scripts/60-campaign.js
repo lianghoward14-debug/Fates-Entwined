@@ -7,7 +7,7 @@
     if(!window.fateAuthorityV3Beta?.campaignRequest)throw Error('The campaign connection is still loading.');
     return window.fateAuthorityV3Beta.campaignRequest(path,options);
   };
-  const local=()=>import(new URL('src/scripts/campaign/local.mjs?v=flow3',document.baseURI).href);
+  const local=()=>import(new URL('src/scripts/campaign/local.mjs?v=clock4',document.baseURI).href);
   const api=async(path='',options={})=>{
     const saves=await local(),id=path.split('/')[0];
     if(!path&&!options.method){
@@ -113,17 +113,27 @@
     const portrait=st.bossPhotoURL&&!st.bossPhotoURL.includes('blank.png')?st.bossPhotoURL:backup;
     return {portrait,backup,name:st.bossCharacterName||fallback?.name||'Chef Tanaka'};
   }
+
+  function clearedPoints(index){
+    const stage=(run.offset||0)+index;
+    const win=run.history?.find(h=>h.stage===stage&&h.won);
+    return win?Number(win.points).toLocaleString():null;
+  }
+  function completedNote(points){
+    return '<article class="stage-receipt">Completed<strong>'+points+' points</strong></article>';
+  }
   function stageBriefing(index){
+    const points=clearedPoints(index);
     selectedStage=index;const st=run.stages[index],current=index===run.stage;
     const landscape=st.landscapeId||['igb1','igb3','igb4','igb2','igb5','igb6','igb7','igb8'][index%8];
     const landscapeInfo=typeof LANDSCAPES!=='undefined'?LANDSCAPES[landscape]:null;
     const {portrait,backup,name}=commanderFor(st,index);
     const content=`<header class="dispatch-stats"><div><small>ALPINE　 /　 JEREMIAH’S EXPEDITION</small><h2>${esc(st.destination?.name||window.ExpeditionAtlas.stops[index][0])} · ${esc(landscapeInfo?.shortName||st.name||landscapeInfo?.name)}</h2></div>
-      <div>${Number(run.score||0).toLocaleString()}<small>Campaign points</small></div>
+      <div>${points??Number(run.score||0).toLocaleString()}<small>${points===null?"Campaign":"Stage"} points</small></div>
       <div><span>${'♥'.repeat(run.endurance??5)}</span><small>Endurance</small></div>
       <div class="dispatch-marks">${mark} ${run.inventory.marks??run.inventory.embers??0}<small>Marks</small></div></header>
       <div class="dispatch-shell landscape-dispatch">${partyRail()}<main>
-      <div class="dispatch-board"><aside class="dispatch-opponent" ><img class="brief-scene" src="ingamebackgrouds/${esc(landscape)}.png" alt="">
+      <div class="dispatch-board"><aside class="dispatch-opponent ${points===null?"":"stage-done"}" >${points===null?"":completedNote(points)}<img class="brief-scene" src="ingamebackgrouds/${esc(landscape)}.png" alt="">
       <img src="${esc(portrait)}" alt=""><div><small>OPPOSING COMMANDER</small><h3>${esc(name)}</h3>
       <span>${esc(st.bossDescription)}</span><p>${st.morale} Morale</p>${st.fatePercent>100||index===7?'<div class="milestone-notice">AI zone Fate ×'+((st.fatePercent||125)/100).toFixed(2)+(index===7?'　·　★ Win one random Star card':'')+'</div>':''}</div></aside>
       <section><article class="dispatch-paper"><strong>${esc(landscapeInfo?.name||st.name)}</strong>${esc(landscapeInfo?.description||'')}</article>${ownBuffs()}</section></div>
@@ -174,15 +184,15 @@
   function routeScreen(){
     const i=preview&&preview.id===run.id&&preview.stage===run.stage?preview.index:Math.min(run.stage,7),st=run.stages[i],end=['failed','complete'].includes(run.phase);
     const region=st.destination?.name||window.ExpeditionAtlas.stops[i][0],scene=st.landscapeId||'igb1';
-    const commander=commanderFor(st,i);
+    const commander=commanderFor(st,i),points=clearedPoints(i);
     const strip=run.stages.map((stage,n)=>{
       const bg=stage.landscapeId||['igb1','igb3','igb4','igb2','igb5','igb6','igb7','igb8'][n];
       return `<button data-stage="${n}" ${n===i?'aria-current="step"':''} ${end?'disabled':''}><img src="ingamebackgrouds/${esc(bg)}.png" alt=""><span>${n<run.stage?'✓':((run.offset||0)+n+1)+' ·'} ${esc(stage.destination?.name||window.ExpeditionAtlas.stops[n][0])}</span></button>`;
     }).join('');
     return `<div class="jr-screen route-journal">${journalHeader(i)}
       <div class="journal-team">${journalTeam()}</div>
-      <div class="journal-spread">${map(i)}<aside><img src="ingamebackgrouds/${esc(scene)}.png" alt="">
-      <div><figure class="journal-commander" title="Opposing commander · ${esc(commander.name)}"><img src="${esc(commander.portrait)}" data-backup="${esc(commander.backup)}" alt="Opposing commander · ${esc(commander.name)}"></figure>
+      <div class="journal-spread">${map(i)}<aside class="${points===null?"":"stage-done"}"><img src="ingamebackgrouds/${esc(scene)}.png" alt="">
+      <div><div class="stage-portrait-row"><figure class="journal-commander" title="Opposing commander · ${esc(commander.name)}"><img src="${esc(commander.portrait)}" data-backup="${esc(commander.backup)}" alt="Opposing commander · ${esc(commander.name)}"></figure>${points===null?"":completedNote(points)}</div>
       <small>Stage ${String((run.offset||0)+i+1).padStart(2,'0')}　 /　 ${esc(LANDSCAPES[scene]?.shortName||LANDSCAPES[scene]?.name||st.name)}</small>
       <h3>${esc(region)}</h3>
       ${end?'<strong>'+(run.phase==='failed'?'Expedition ended':'Expedition complete · +'+(run.lastResult?.points||0)+' points · +'+(run.lastResult?.embers||0)+' Marks')+'</strong>':'<button data-stage="'+i+'">'+(run.phase==='battle'&&i===run.stage?'Rejoin stage':'Open dispatch')+' ↗</button>'}</div></aside></div>
@@ -221,7 +231,7 @@
     return '<div class="jr-screen supply-office">'+mast('Supply Bureau')+roster()+'<div class="jr-groups">'+sections.map(([name,kinds])=>{
       const group=offers.filter(o=>kinds.includes(o.kind));
       return group.length?'<article><h3>'+name+'</h3>'+group.map(offer).join('')+'</article>':'';
-    }).join('')+'</div>'+(run.phase==='shop'?'<p>Stage cleared · +'+run.lastResult.points+' points · +'+run.lastResult.embers+' Marks</p>'+(inv.stageCards?.length?'<p>Stage rewards · '+inv.stageCards.map(id=>esc(card(id).name)+(run.lastResult.starReward?' ★ ×1':' ×3')).join(' · ')+'</p>':''):'')+(inv.packCards?.length?'<p>Pack received · '+inv.packCards.map(id=>esc(card(id).name)+' ×'+(inv.packCopies||1)).join(' · ')+'</p>':'')+(run.scoutDeck?'<details><summary>Next opponent’s deck</summary>'+[...new Set(run.scoutDeck)].map(id=>esc(card(id).name)+' ×'+run.scoutDeck.filter(c=>c===id).length).join(' · ')+'</details>':'')+'</div>';
+    }).join('')+'</div>'+(run.scoutDeck?'<details><summary>Next opponent’s deck</summary>'+[...new Set(run.scoutDeck)].map(id=>esc(card(id).name)+' ×'+run.scoutDeck.filter(c=>c===id).length).join(' · ')+'</details>':'')+'</div>';
   }
   function buyOffer(id){
     cue('buy');
@@ -448,16 +458,16 @@
     const intro=()=>window.ExpeditionShow.matchup(playedStage.scene,(run.offset||0)+run.stage+1,
       stage.destination?.name||window.ExpeditionAtlas.stops[run.stage][0],run.party.filter(Boolean),
       {name:boss.name,photoURL:boss.portrait},LANDSCAPES[stage.landscapeId],stage.fatePercent);
-    if(run.local){
-      await intro();
-      const saves=await local();stop();inBattle=true;closeModal();
-      saves.play(run,()=>{inBattle=false;window.openCampaign();run=saves.request(run.id);afterMatch();saves.publish(remote);});
-      return;
-    }
-
-    stop();inBattle=true;
-    try{await Promise.all([intro(),window.fateAuthorityV3Beta.connect(run.credential)]);closeModal();await window.fateAuthorityV3Beta.mountGameScreen();}
-    catch(error){window.expeditionMatchActive=false;inBattle=false;render();throw error;}
+    inBattle=true;
+    const matchup=intro();
+    try{
+      const [,saves]=await Promise.all([matchup,run.local?local():window.fateAuthorityV3Beta.connect(run.credential)]);
+      stop();closeModal();
+      if(run.local){
+        saves.play(run,()=>{inBattle=false;window.openCampaign();run=saves.request(run.id);afterMatch();saves.publish(remote);});
+      }else await window.fateAuthorityV3Beta.mountGameScreen();
+    }catch(error){window.expeditionMatchActive=false;inBattle=false;render();throw error;}
+    finally{matchup.then(close=>close(),()=>{});}
   }
   window.openCampaign=()=>{
     stop();preview=null;selectedStage=null;closeModal();
@@ -505,6 +515,17 @@
     }
   }
   window.addEventListener('fate-screen-changed',event=>{
+    if(inBattle&&playedStage&&['s-game','s-win'].includes(event.detail?.from)&&!['s-game','s-win'].includes(event.detail?.to)){
+      const veil=document.createElement('div');
+      veil.style.cssText='position:fixed;inset:0;z-index:2147483647;background:linear-gradient(#261e2bbd,#211e26ea),url("'+playedStage.scene+'") center/cover,#241923';
+      document.body.append(veil);
+      const played=playedStage,start=performance.now();
+      function uncover(){
+        if(played!==playedStage||performance.now()-start>4000){veil.remove();return;}
+        requestAnimationFrame(uncover);
+      }
+      requestAnimationFrame(uncover);
+    }
     if(inBattle&&run&&!run.local&&['s-game','s-win'].includes(event.detail?.from)&&!['s-game','s-win'].includes(event.detail?.to)){
       const id=run.id,played=playedStage;
       inBattle=false;window.expeditionMatchActive=false;

@@ -174,7 +174,7 @@ function openPanel(kind){
  (layer.querySelector('input')||layer.querySelector('.close')).focus();
 }
 function renderSaves(){const el=root.querySelector('.save-list');if(!el)return;el.innerHTML=failure?'<p role="alert">'+esc(failure)+'</p>':!data?'<p role="status">Loading campaigns…</p>':!data.campaigns?.length?'<div class="empty">No saved campaigns yet.</div>':data.campaigns.map(saveRow).join('');el.querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{
- if(b.textContent==='Delete'){b.textContent='Confirm delete';b.onblur=()=>b.textContent='Delete';return;}
+ if(b.textContent==='Delete'){b.textContent='Confirm';b.onblur=()=>b.textContent='Delete';return;}
  b.disabled=true;
  try{await callbacks.remove(b.dataset.remove);await refresh();}
  catch(e){b.disabled=false;root.querySelector('.window.load .note').textContent=e.message;}

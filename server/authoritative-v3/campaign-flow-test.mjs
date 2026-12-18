@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {Campaigns} from './campaigns.mjs';
+import {Campaigns,recordCampaignTurn} from './campaigns.mjs';
+
+function timedParty(){
+  const stats={};
+  recordCampaignTurn(stats,1,135,180);
+  recordCampaignTurn(stats,1,0,180); // duplicated completion
+  recordCampaignTurn(stats,3,15,60); // short clock
+  recordCampaignTurn(stats,5,0,180); // timeout
+  recordCampaignTurn(stats,7,180,180);
+  assert.equal(stats.count,4);
+  assert.equal(stats.saved,2);
+  return stats;
+}
 import catalog from '../fate-card-catalog.js';
 import {multiplayerEligibleCardIds} from '../../shared/engine/cards/registry.mjs';
 const eligible=new Set(multiplayerEligibleCardIds());
@@ -43,19 +55,20 @@ for(const players of [['host','ally'],['host','ally','third']]){
   if(i===2)restart('map');
   if(i===7){
    const prior=get();ready();const battle=act('host','start');
-   outcomes.set(battle.matchId,{turn:13,outcome:{winner:1},moralePressure:{morale:[0,120]}});
+   outcomes.set(battle.matchId,{turn:13,campaignSpeed:{count:2,saved:.5},outcome:{winner:1},moralePressure:{morale:[0,120]}});
    const loss=get();assert.equal(loss.phase,'map');assert.equal(loss.endurance,4);
-   assert.equal(loss.lastResult.points,Math.floor((1800+275)/4));
+   assert.equal(loss.lastResult.points,Math.floor((1800+150)/4));
    assert.deepEqual(loss.offers,prior.offers);assert.deepEqual(loss.inventory.nextBuffs,[]);
    assert.equal(loss.inventory.collection.length,prior.inventory.collection.length);
   }
   const before=players.map(get);
   ready();const battle=act('host','start');
   assert.throws(()=>act('ally','buy',{offerId:'hand'}));
-  outcomes.set(battle.matchId,{turn:12,outcome:{winner:0},moralePressure:{morale:[100,0]}});
+  outcomes.set(battle.matchId,{turn:12,campaignSpeed:timedParty(),outcome:{winner:0},moralePressure:{morale:[100,0]}});
   for(const [j,p] of players.entries()){
    const r=get(p),inv=r.inventory,old=before[j].inventory;
    assert.equal(r.phase,'shop');assert.equal(r.lastResult.stage,i);
+   assert.equal(r.lastResult.speedPercent,50);
    assert.equal(r.score,before[j].score+1600+100*i);
    assert.equal(inv.marks,old.marks+160+10*i);
    assert.deepEqual(inv.nextBuffs,[]);assert.deepEqual(inv.purchases,[]);

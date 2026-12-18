@@ -88,6 +88,7 @@ function showScreen(id) {
   if(id !== 's-game' && id !== 's-coin' && typeof clearHowardDevMode === 'function') clearHowardDevMode();
   const prev = document.querySelector('.screen.active');
   const prevId = prev ? prev.id : null;
+  if(window.expeditionMatchActive && (prevId==='s-game'||prevId==='s-win') && ['s-title','s-challenger','s-matchmaking'].includes(id)) id='s-expedition';
   document.querySelectorAll('.screen').forEach(s=>{s.classList.remove('active');s.classList.remove('screen-fade-in');});
   const el = document.getElementById(id);
   el.classList.add('active');

@@ -8,7 +8,7 @@ import {zoneScore} from '../../shared/engine/scoring.mjs';
 
 const db=new DatabaseSync(':memory:'),battles=new Map();
 const options={db,cardPool:['08','32','09'],makeDeck:()=>Array(40).fill('08'),readBattle:id=>battles.get(id),startBattle:run=>{
-  const matchId=run.id+':'+run.attempt;battles.set(matchId,{turn:8,moralePressure:{morale:[150,0]}});
+  const matchId=run.id+':'+run.attempt;battles.set(matchId,{turn:8,campaignSpeed:{count:3,saved:2},moralePressure:{morale:[150,0]}});
   return {matchId,players:run.party.filter(Boolean).map(p=>({playerId:p.id,token:'private-'+p.id}))};
 }};
 let service=new Campaigns(options),view=service.create('host',{name:'First expedition',listed:true,photoURL:'pfp/pfp116.png'}),id=view.id;

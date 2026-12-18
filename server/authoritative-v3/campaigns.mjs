@@ -37,6 +37,14 @@ const copy=value=>JSON.parse(JSON.stringify(value));
 const randomIndex=max=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*max);
 
 /** Campaigns own their decks and wallets. Match results, never clients, award rewards. */
+// Each completed party turn has equal weight, including turns with a shortened clock.
+export function recordCampaignTurn(stats,turn,remaining,limit){
+  if(!(limit>0)||!Number.isFinite(remaining)||turn===stats.lastTurn)return;
+  stats.lastTurn=turn;
+  stats.count=(stats.count||0)+1;
+  stats.saved=(stats.saved||0)+Math.min(1,Math.max(0,remaining/limit));
+}
+
 export class Campaigns {
   constructor({db,cardPool,starPool=[],makeDeck,startBattle,readBattle,characterPool=[],now=Date.now}){
     Object.assign(this,{db,cardPool,starPool,makeDeck,startBattle,readBattle,characterPool,now});
@@ -188,7 +196,9 @@ export class Campaigns {
     const state=this.readBattle(run.battle.matchId);if(!state?.outcome)return;
     const won=state.outcome.winner===0;
     const morale=Math.max(0,Math.round(state.moralePressure?.morale?.[0]||0));
-    const speed=Math.max(0,24-Number(state.turn||24))*25;
+    const timing=state.campaignSpeed;
+    const average=timing?.count ? timing.saved/timing.count : 0;
+    const speed=Math.round(600*average);
     const stage=(run.offset||0)+run.stage;
     const full=clearPoints(stage)+morale*2+speed;
     const points=won?full:Math.floor(full/4);
@@ -196,7 +206,7 @@ export class Campaigns {
     const breakdown={victory:credit(1000),stage:credit((stage+1)*100),morale:credit(morale*2)};
     // Round once on the total, keeping the displayed rows additive.
     breakdown.speed=points-breakdown.victory-breakdown.stage-breakdown.morale;
-    const reward={forfeit:state.outcome.type==='CONCEDED',matchId:run.battle.matchId,stage:(run.offset||0)+run.stage,won,points,embers:Math.floor(points/10),morale,turns:state.turn,breakdown};
+    const reward={forfeit:state.outcome.type==='CONCEDED',matchId:run.battle.matchId,stage:(run.offset||0)+run.stage,won,points,embers:Math.floor(points/10),morale,turns:state.turn,speedPercent:Math.round(average*100),timedTurns:timing?.count||0,breakdown};
     for(const p of run.party.filter(Boolean)){p.nextBuffs=[];p.scouted=false;}
     reward.starReward=won && (stage+1)%8===0;
     run.history.push(reward);run.score+=points;run.lastResult=reward;run.battle=null;

@@ -107,8 +107,8 @@ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ct
  canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none';
 const previous=[...overlay.childNodes];overlay.replaceChildren(canvas);overlay.dataset.signatureActivation=id;
 overlay.style.background='transparent';
-let raf=0,disposed=false,started=false,start=0,signatureSound=null;
- function resize(){const vw=Math.max(320,overlay.clientWidth||innerWidth||700),vh=Math.max(240,overlay.clientHeight||innerHeight||430),scale=Math.min(vw/700,vh/430),dpr=Math.min(3,devicePixelRatio||1),renderScale=scale*dpr;canvas.style.width=Math.round(700*scale)+'px';canvas.style.height=Math.round(430*scale)+'px';canvas.width=Math.round(700*renderScale);canvas.height=Math.round(430*renderScale);ctx.setTransform(renderScale,0,0,renderScale,0,0)}
+const cutMs=Number(options?.duration)||(window.FateCutTiming?.ms||2000);let raf=0,disposed=false,started=false,start=0,signatureSound=null;
+ let fitted=false;function resize(){fitted=false;canvas.style.scale=canvas.style.translate=canvas.style.maskImage="";const vw=Math.max(320,overlay.clientWidth||innerWidth||700),vh=Math.max(240,overlay.clientHeight||innerHeight||430),scale=Math.min(vw/700,vh/430)*(id==="27" ? .92 : 1),dpr=Math.min(3,devicePixelRatio||1),renderScale=scale*dpr;canvas.style.width=Math.round(700*scale)+'px';canvas.style.height=Math.round(430*scale)+'px';canvas.width=Math.round(700*renderScale);canvas.height=Math.round(430*renderScale);ctx.setTransform(renderScale,0,0,renderScale,0,0)}
 const PI=Math.PI,TAU=PI*2,clamp=x=>Math.max(0,Math.min(1,x)),seg=(t,a,b)=>clamp((t-a)/(b-a)),ease=t=>1-Math.pow(1-clamp(t),3);
 let t=0,W=700,H=430;
  function line(pts,col,a=1,width=1.5,close=false,fill=false){ctx.save();ctx.strokeStyle=col;ctx.fillStyle=col;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));if(close)ctx.closePath();ctx.globalAlpha=clamp(a*.34);ctx.lineWidth=width+4;ctx.shadowColor=col;ctx.shadowBlur=7;if(fill)ctx.fill();else ctx.stroke();ctx.globalAlpha=clamp(Math.min(1,a*1.2));ctx.lineWidth=Math.max(1,width);ctx.shadowBlur=0;if(fill)ctx.fill();else ctx.stroke();ctx.restore();}
@@ -315,9 +315,10 @@ ctx.restore();
 }
 
 function playSignatureSound(cardId){
+ if(String(cardId)==='29'&&typeof playExpeditionCue==='function'){signatureSound=playExpeditionCue('torch');return}
  if(window.FateReviewedTakes?.newSound(cardId)){try{signatureSound=window.FateReviewedTakes.play(cardId);return}catch(e){console.warn('Cinematic audio',cardId,e)}}
 if(window.FateCaribbeaActivationSfx?.handles(cardId)){signatureSound=window.FateCaribbeaActivationSfx.play(cardId);return;}if(window.FateApprovedActivationSfx?.handles(cardId)){signatureSound=window.FateApprovedActivationSfx.play(cardId);return;}try{if(typeof getAudioCtx!=='function'||typeof getSfxBus!=='function')return;const ac=getAudioCtx(),out=ac.createGain(),master=(typeof _masterVol==='number'?_masterVol:1),sfx=(typeof _sfxVol==='number'?_sfxVol:.8),now=ac.currentTime;out.gain.setValueAtTime(Math.max(.0001,master*sfx*(String(cardId)==='128'?1.1:.22)),now);out.connect(getSfxBus(ac).input);const tone=(type,f0,f1,at,dur,level=.7)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,now+at);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),now+at+dur);g.gain.setValueAtTime(.0001,now+at);g.gain.exponentialRampToValueAtTime(level,now+at+.025);g.gain.exponentialRampToValueAtTime(.0001,now+at+dur);o.connect(g);g.connect(out);o.start(now+at);o.stop(now+at+dur+.03)};const chime=(freq,at)=>{tone('sine',freq,freq*1.012,at,.42,.42);tone('triangle',freq*2,freq*2.02,at+.015,.3,.13)};
- const motionDuration=Math.max(.5,Number(options?.duration||study[6]||2000)/1000);
+ const motionDuration=Math.max(.5,Number(study[6]||2000)/1000);
  const breath=(at,dur,frequency,level)=>{
    const buffer=ac.createBuffer(1,Math.ceil(ac.sampleRate*dur),ac.sampleRate),data=buffer.getChannelData(0);
    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
@@ -365,7 +366,12 @@ if(window.FateCaribbeaActivationSfx?.handles(cardId)){signatureSound=window.Fate
  else if(cardId==='110'){tone('sine',190,330,.04,.6,.28);chime(587,.38);chime(740,.71);tone('sine',390,210,1.05,.6,.22)}
  signatureSound={stop(){try{out.gain.cancelScheduledValues(ac.currentTime);out.gain.setValueAtTime(.0001,ac.currentTime);out.disconnect()}catch(e){}},finish(){}};setTimeout(()=>{try{out.disconnect()}catch(e){}},Math.max(2200,(motionDuration+.6)*1000))}catch(e){}}
 function dispose(options={}){if(disposed)return;disposed=true;if(options.allowAudioTail && signatureSound?.finish)signatureSound.finish();else signatureSound?.stop();cancelAnimationFrame(raf);removeEventListener('resize',resize)}
- function tick(now){if(disposed)return;if(!overlay.isConnected){dispose();return}try{t=clamp((now-start)/Math.max(1,Number(options?.duration)||study[6]));draw();if(t<1)raf=requestAnimationFrame(tick)}catch(e){dispose();overlay.replaceChildren(...previous)}}
+ function tick(now){if(disposed)return;if(!overlay.isConnected){dispose();return}try{if(!fitted){window.FateCutTiming?.fit(canvas,id,cutMs);fitted=true}
+ const progress=clamp((now-start)/cutMs);
+ t=window.FateCutTiming?.phase(progress,cutMs,canvas)??progress;
+ if(t<1)draw();else ctx.clearRect(0,0,W,H);
+
+ if(progress<1)raf=requestAnimationFrame(tick)}catch(e){dispose();overlay.replaceChildren(...previous)}}
 resize();addEventListener('resize',resize);return{start(){if(started||disposed)return;started=true;if(options?.sfx!==false)playSignatureSound(id);start=performance.now();raf=requestAnimationFrame(tick)},dispose}}
 function playPlacement(card,options={}){
  // Placement owns both the banner and the signature. Do not split passive
@@ -379,16 +385,16 @@ function playCoordinator(card,options={}){
  if(typeof window.isHiddenEffectForViewer==='function' ? window.isHiddenEffectForViewer(card) : card.faceDown)return false;
  if(document.documentElement.classList.contains('fate-animations-off') || document.documentElement.classList.contains('fate-super-performance-mode') || document.hidden)return false;
  const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:999998;opacity:1;visibility:visible';overlay.setAttribute('aria-hidden','true');
- const fx=mount(overlay,card,{duration:2000,sfx:options.sfx!==false});if(!fx)return false;
+ const duration=(window.FateCutTiming?.ms||2000);const fx=mount(overlay,card,{duration,sfx:options.sfx!==false});if(!fx)return false;
  document.body.appendChild(overlay);
- const state=typeof G!=='undefined'?G:null,until=Date.now()+2000;
+ const state=typeof G!=='undefined'?G:null,until=Date.now()+duration;
  if(state){state._coordinatorSignatureUntil=Math.max(Number(state._coordinatorSignatureUntil)||0,until);state._postConsolidationFateFeedbackUntil=Math.max(Number(state._postConsolidationFateFeedbackUntil)||0,until);}
  if(state && ['04','17'].includes(String(card.id)))state._cinematicUiLockUntil=Math.max(Number(state._cinematicUiLockUntil)||0,until);
  window.FateActivationBanner?.play(card,{sfx:false,hasCenterAnimation:true});fx.start();
  let ended=false;function finish(){if(ended)return;ended=true;fx.dispose({allowAudioTail:!document.hidden});overlay.remove();document.removeEventListener('visibilitychange',hidden);if(state && state._coordinatorSignatureUntil===until)state._coordinatorSignatureUntil=0;}
- function hidden(){if(document.hidden)finish();}document.addEventListener('visibilitychange',hidden);setTimeout(finish,2000);return true;
+ function hidden(){if(document.hidden)finish();}document.addEventListener('visibilitychange',hidden);setTimeout(finish,duration);return true;
 }
-window.FateSignatureActivationFx={mount,playCoordinator,playPlacement,approved:Object.keys(studies),durationFor:card=>studies[String(card?.id||'')]?.[6]||0};})();
+window.FateSignatureActivationFx={mount,playCoordinator,playPlacement,approved:Object.keys(studies),durationFor:card=>studies[String(card?.id||'')]?(window.FateCutTiming?.ms||2000):0};})();
 
 
 

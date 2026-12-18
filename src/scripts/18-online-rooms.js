@@ -1803,6 +1803,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     return true;
   }
   function onlineConsolidationCinematicTotalMs(){
+    if(window.FATE_SKIP_CONSOLIDATION_CINEMATICS)return 0;
     if(typeof window.getConsolidationCinematicTotalMs === 'function'){
       return Math.max(2400, Number(window.getConsolidationCinematicTotalMs()) || 3260);
     }
@@ -6855,7 +6856,10 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     if(!phase7FastPresentationMode() && window.FateMariaCenterFx){
       const presentedMaria=new Set();
       for(const event of events){
-        if(event?.reason!=='PRECISE_SHOT')continue;
+        // An empty hand resolves without a Fate change. The source set also
+        // deduplicates successful shots affecting several copies.
+        if(event?.reason!=='PRECISE_SHOT' && event?.type!=='EFFECT_RESOLVED')continue;
+        if(!event.sourceIid)continue;
         const source=phase7FindAnyCard(event.sourceIid)||phase7FindProjectedEntry(view,event.sourceIid)?.card;
         if(String(source?.id||event.semanticSourceCardId||'')!=='61'||presentedMaria.has(event.sourceIid))continue;
         presentedMaria.add(event.sourceIid);
@@ -7106,7 +7110,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       if((type === 'CARD_COUNTER_SET' &&
           ((event.counterKey === 'boleslawCounters' && event.reason === 'BOLESLAW_CONSOLIDATION')
             || (event.counterKey === 'santiagoSupporterCounters' && event.reason === 'SANTIAGO_SUPPORTER_DISCARD')))
-        || type === 'SANTIAGO_STRIKE_TARGET'){
+        || type === 'SANTIAGO_STRIKE_TARGET' || type === 'PARASITE_OVERLAY'){
         const overlayCard = phase7FindAnyCard(event.cardIid || event.targetIid)
           || phase7FindProjectedEntry(view,event.cardIid || event.targetIid)?.card;
         if(overlayCard) phase7ShowExactEffectOverlay(view,event,overlayCard,eventIndex);
@@ -8249,7 +8253,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     phase7RecordPresentationStage('cinematic:start', {type:'CONSOLIDATION', cardIid:String(event.cardIid || '')});
     try{ window.showConsolidationCinematic(card, {playVoice:true, playSfx:true, allowRenderV2Cinematic:true, tributeCount:(event?.tributeIids || event?.tributes || []).length}); }
     catch(error){ console.warn('Phase 7 consolidation cinematic failed open', error); }
-    await phase7WaitForPresentationIdle({minQuietMs:100, timeoutMs:9000});
+    if(!window.FATE_SKIP_CONSOLIDATION_CINEMATICS || gameState()?._coordinatorSignatureUntil>Date.now()) await phase7WaitForPresentationIdle({minQuietMs:100, timeoutMs:9000});
     phase7RecordPresentationStage('cinematic:end', {type:'CONSOLIDATION', cardIid:String(event.cardIid || '')});
   }
   function phase7PresentOutcomeAfterQueue(view){
