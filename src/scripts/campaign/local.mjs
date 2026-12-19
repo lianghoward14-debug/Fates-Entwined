@@ -1,5 +1,5 @@
 import {createExpeditionPrior,expeditionPlan} from '../../../shared/ai/expedition-strategy.mjs';
-import {Campaigns,recordCampaignTurn} from '../../../server/authoritative-v3/campaigns.mjs';
+import {Campaigns,recordCampaignTurn} from '../../../server/authoritative-v3/campaigns.mjs?v=performance6';
 import {campaignBossDeck} from '../../../server/authoritative-v3/campaign-boss-decks.mjs';
 
 const prefix=()=> 'expedition.local.'+localStorage.getItem('fateCampaignIdentityV1')+'.';
@@ -65,9 +65,9 @@ export async function publish(remote){
   if(entry.phase!=='failed'||!entry.score)continue;
   const r=read(entry.id);if(r.published)continue;
   const victories=r.history.filter(h=>h.won),wins=victories.length;
-  const skippedBonus=victories.reduce((n,h,i)=>n+100*(h.stage-i),0);
+  const bonus=victories.reduce((n,h)=>n+(h.breakdown?.morale||0)+(h.breakdown?.speed||0),0);
   try{
-   await remote(r.id+'/action',{method:'POST',body:{type:'publishSolo',wins,losses:r.history.length-wins,skippedBonus,bonus:r.score-1050*wins-50*wins*wins-skippedBonus}});
+   await remote(r.id+'/action',{method:'POST',body:{type:'publishSolo',wins,bonus,losses:r.history.length-wins}});
    if(has(r.id)){r.published=true;write(r);}
   }catch{/* Retry on the next archive refresh. */}
  }

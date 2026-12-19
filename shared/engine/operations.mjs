@@ -662,6 +662,14 @@ function moveCard(ctx, operation){
     effectSourceIid:operation.effectSourceIid || null,
     reason:operation.reason || ''
   });
+  if(operation.allowSwap){
+    for(const card of [entry.card,destinationCard]){
+      if(card?.id!=='bh01'||isEffectSourceSuppressed(ctx.state,findBoardCard(ctx.state,card.iid)))continue;
+      card.counters??={};
+      applyOperation(ctx,{type:'SET_CARD_COUNTER',targetIid:card.iid,counterKey:'braveHorizonsCounters',value:(card.counters.braveHorizonsCounters||0)+1,sourceIid:card.iid});
+      applyOperation(ctx,{type:'MODIFY_FATE',targetIid:card.iid,amount:1,sourceIid:card.iid,sourceController:controllerOf(card),reason:'BRAVE_HORIZONS_MOVE'});
+    }
+  }
   return {cardIid:entry.card.iid, destination:{z, r, c}, swappedIid:destinationCard?.iid || null};
 }
 
@@ -1939,7 +1947,7 @@ function createTokens(ctx, operation){
       const state=ctx.state;
       for(const seatId of state.fourPlayer?seatsOnSide(playerIndex,state):[null]){
         const holder=seatId===null?state.players[playerIndex]:playerForSeat(state,seatId);
-        const card={iid:state.matchId+':p'+playerIndex+':c'+(++state.instanceCounter),id:'parakeettoken',
+        const card={iid:state.matchId+':p'+playerIndex+':c'+(++state.instanceCounter),id:'parakeettoken',parakeetSourceIid:operation.sourceIid,
           name:'Parakeet Token',ability:'Brave and Gentle',img:'parakeettoken.png',token:true,type:'Supporter',
           effect:'Counts as 1 Reinforcement and uses a Supporter Set. Cannot be discarded from hand. Lose 5 Morale each Draw phase while held.',
           baseFate:1,currentFate:1,cost:0,affiliation:'reality',rarity:'circle',owner:playerIndex,controller:playerIndex,

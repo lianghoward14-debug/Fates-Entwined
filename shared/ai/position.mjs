@@ -65,10 +65,18 @@ export function evaluatePosition(state, player, preferences=personalityFor()) {
   // Excess Fate has diminishing territorial value. Actual Morale damage is
   // evaluated separately below, so a large lead still matters when damaging.
   let score = territorialValue(report.margins,late);
+  // A narrow lead on a developed front is vulnerable to the next placement.
+  // Keep valuing net Fate while both sides are investing in the zone.
+  if(!late) for(const [z,margin] of report.margins.entries()){
+    const contested=Math.min(report.scores[player][z],report.scores[opponent][z]);
+    score+=margin*(.25+.45*Math.min(1,contested/12));
+  }
   if(Number(state.supportCompanyUses?.[player] || 0)===0){
     score+=callToArmsReserveValue(recruitmentContext(state,player,preferences,report));
   }
-  score += contestedSpaceValue(state,player)*preferences.zones;
+  // Preserve early access to the middle row, then favor converting it to Fate.
+  const development=Math.min(1,Math.max(0,(state.turn-3)/9));
+  score += contestedSpaceValue(state,player)*preferences.zones*(1-.72*development);
   const wins = report.margins.filter(v=>v>0).length;
   const losses = report.margins.filter(v=>v<0).length;
   score += (wins-losses)*(late ? 80 : 8)*preferences.zones;

@@ -5,7 +5,8 @@ import {campaignBossDeck,CAMPAIGN_BOSS_DECKS} from './campaign-boss-decks.mjs';
 
 import {normalizeMultiplayerPhoto} from '../../shared/profile-photo.mjs';
 
-const clearPoints=stage=>1000+(stage+1)*100;
+const clearPoints=()=>750;
+const lossPoints=250;
 const REGIONS=['Sunlit Coast','Amber Crossing','Pinewatch','Glasswater','Ashen Heights','Moonlit Basin','Winter Crown','The Last Citadel'];
 const destinations=[
  'Belize|Yucatan|Havana|Nassau|Kingston|Barbados|Martinique|Trinidad|Panama|Costa Rica|Oaxaca|Veracruz|San Juan',
@@ -198,17 +199,12 @@ export class Campaigns {
     const morale=Math.max(0,Math.round(state.moralePressure?.morale?.[0]||0));
     const timing=state.campaignSpeed;
     const average=timing?.count ? timing.saved/timing.count : 0;
-    const speed=Math.round(600*average);
-    const stage=(run.offset||0)+run.stage;
-    const full=clearPoints(stage)+morale*2+speed;
-    const points=won?full:Math.floor(full/4);
-    const credit=n=>won?n:Math.floor(n/4);
-    const breakdown={victory:credit(1000),stage:credit((stage+1)*100),morale:credit(morale*2)};
-    // Round once on the total, keeping the displayed rows additive.
-    breakdown.speed=points-breakdown.victory-breakdown.stage-breakdown.morale;
-    const reward={forfeit:state.outcome.type==='CONCEDED',matchId:run.battle.matchId,stage:(run.offset||0)+run.stage,won,points,embers:Math.floor(points/10),morale,turns:state.turn,speedPercent:Math.round(average*100),timedTurns:timing?.count||0,breakdown};
+    const breakdown={victory:won?clearPoints():lossPoints,stage:0,
+      morale:won?morale*2:0,speed:won?Math.round(Math.min(1,Math.max(0,average))*600):0};
+    const points=breakdown.victory+breakdown.morale+breakdown.speed;
+    const reward={forfeit:state.outcome.type==='CONCEDED',matchId:run.battle.matchId,stage:(run.offset||0)+run.stage,won,points,embers:Math.floor(points*0.08),morale,turns:state.turn,speedPercent:Math.round(average*100),timedTurns:timing?.count||0,breakdown};
     for(const p of run.party.filter(Boolean)){p.nextBuffs=[];p.scouted=false;}
-    reward.starReward=won && (stage+1)%8===0;
+    reward.starReward=won && (reward.stage+1)%8===0;
     run.history.push(reward);run.score+=points;run.lastResult=reward;run.battle=null;
     for(const member of run.party.filter(Boolean)){member.ready=false;
       member.stageCards=[];
@@ -261,10 +257,10 @@ export class Campaigns {
   action(uid,id,input={}){
     if(input.type==='detach'&&this.db.prepare('SELECT id FROM solo_results WHERE id=? AND owner=?').get(id,uid))return {detached:true};
     if(input.type==='publishSolo'){
-      const {wins,bonus,losses,skippedBonus=0}=input;
-      if(!Number.isSafeInteger(skippedBonus)||skippedBonus<0||skippedBonus%100||skippedBonus>wins*100*wins||![wins,bonus,losses].every(Number.isSafeInteger)||wins<0||losses<5||bonus<0||losses>5+6*(wins+1)||bonus>wins*1200+losses*(575+25*wins))throw Error('Invalid expedition result.');
-      // Sum 1000 + 100 * stage for stages 1 through wins.
-      const score=1050*wins+50*wins*wins+bonus+skippedBonus;
+      const {wins,losses,bonus=0}=input;
+      if(!Number.isSafeInteger(bonus)||bonus<0||bonus>wins*1200)throw Error('Invalid expedition bonus.');
+      if(![wins,losses].every(Number.isSafeInteger)||wins<0||losses<5||losses>5+6*(wins+1))throw Error('Invalid expedition result.');
+      const score=clearPoints()*wins+lossPoints*losses+bonus;
       if(!Number.isSafeInteger(score))throw Error('Invalid score.');
       this.db.prepare('UPDATE solo_results SET score=? WHERE id=? AND owner=? AND score IS NULL').run(score,id,uid);
       if(!this.db.prepare('SELECT id FROM solo_results WHERE id=? AND owner=? AND score=?').get(id,uid,score))throw Error('Invalid solo expedition.');
@@ -348,7 +344,7 @@ export class Campaigns {
         reroll:()=>this.personalStock(run,member,this.baseStock()),
         skip:()=>{
           const stage=(run.offset||0)+run.stage,points=clearPoints(stage);
-          const reward={stage,won:true,skipped:true,points,embers:0,breakdown:{victory:1000,stage:points-1000,morale:0,speed:0}};
+          const reward={stage,won:true,skipped:true,points,embers:0,breakdown:{victory:points,stage:0,morale:0,speed:0}};
           run.score+=points;run.history.push(reward);run.lastResult=reward;
           if(run.stage===7)nextRoute(run);else run.stage++;
         },
@@ -374,9 +370,9 @@ export class Campaigns {
       else if(offer.kind==='heart')run.endurance++;
       else if(offer.kind==='scout')member.scouted=true;
       else if(offer.kind==='pack'){
-        member.packCards=Array.from({length:3},()=>offer.pool[randomIndex(offer.pool.length)]);
-        member.packCopies=3;
-        for(const id of member.packCards)member.collection.push(id,id,id);
+        member.packCards=Array.from({length:2},()=>offer.pool[randomIndex(offer.pool.length)]);
+        member.packCopies=2;
+        for(const id of member.packCards)member.collection.push(id,id);
       }else (member.nextBuffs??=[]).push(offer.kind);
     }else if(input.type==='saveDeck'){
       if(!['map','shop'].includes(run.phase)||member.ready)throw Error('Unready before editing your campaign deck.');

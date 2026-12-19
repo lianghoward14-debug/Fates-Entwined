@@ -3,12 +3,12 @@ const fmt=n=>Number(n||0).toLocaleString(),safe=s=>String(s).replaceAll('&','&am
 window.expeditionFinal=function(run,done,design=3,archived=false){
  const h=run.history||[],wins=h.filter(r=>r.won&&!r.skipped),loss=h.filter(r=>!r.won),last=h.at(-1);
  const sum=f=>h.reduce((a,r)=>a+(Number(f(r))||0),0);
- const points=['victory','stage','morale','speed'].map(k=>sum(r=>r.breakdown?.[k]));
+ const points=[sum(r=>r.won?r.points:0),sum(r=>r.won?0:r.points)];
  const best=wins.reduce((a,r)=>!a||r.points>a.points?r:a,null);
  const pair=(k,v)=>'<div class="item"><span>'+k+'</span><b>'+v+'</b></div>';
  const party='<div class="party">'+run.party.filter(Boolean).map(p=>'<div><img src="'+safe(p.photoURL||'blank.png')+'">'+safe(p.name)+'</div>').join('')+'</div>';
  const score='<div class="score"><small>Final score</small><strong>'+fmt(run.score)+'</strong>Campaign points</div>';
- const ledger='<article class="ledger"><small>Points breakdown</small>'+points.map((v,i)=>pair(['Base awards','Stage bonuses','Morale','Speed'][i],fmt(v))).join('')+pair('Total',fmt(run.score))+'</article>';
+ const ledger='<article class="ledger"><small>Points breakdown</small>'+points.map((v,i)=>pair(['Wins','Losses'][i],fmt(v))).join('')+pair('Total',fmt(run.score))+'</article>';
  const record='<article class="record"><small>Field record</small>'+pair('Stages cleared',sum(r=>r.won))+pair('Matches lost',loss.length)+pair('Marks from matches',fmt(sum(r=>r.embers)))+pair('Star cards earned',sum(r=>r.starReward))+pair('Best victory',best?'Stage '+(best.stage+1)+' · '+fmt(best.points):'—')+'</article>';
  const scene=run.stages[run.stage].landscapeId||'igb1';
  const hero='<div class="hero"><small>Final stop　 /　 Stage '+((last?.stage??run.stage)+1)+'</small><h1>'+safe(run.name)+'</h1>'+party+'</div>';

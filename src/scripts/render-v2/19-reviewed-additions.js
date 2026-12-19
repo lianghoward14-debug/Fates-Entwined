@@ -7986,7 +7986,7 @@ default:noise(0,174,690,1.94,.31);tone(.11,118,46,.69,.35);noise(.13,680,131,.27
 }}
 
 
-src["82"]={sound,i:5,draw(c,t){ctx=c;try{draw(5,t)}finally{ctx=null}}};
+src["82"]={sound,i:1,draw(c,t){ctx=c;try{draw(1,t)}finally{ctx=null}}};
 })();
 
 // partNineteen

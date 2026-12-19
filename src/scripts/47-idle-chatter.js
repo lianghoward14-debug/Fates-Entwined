@@ -491,7 +491,7 @@
     quietSince = Date.now(); nextAt = quietSince + MIN_CHATTER_GAP_MS;
   }
   function trackVoice(audio){
-    activity(); voiceCount++;
+    stop(); activity(); voiceCount++;
     let finished = false;
     const end = function(){
       if(finished) return;

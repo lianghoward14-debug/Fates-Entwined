@@ -46,6 +46,7 @@ const rows=[
  ['What\'s the difference between a "criminal" and a true criminal? A true criminal knows to always pay his taxes.','「犯罪者」と本物の犯罪者の違いは？　本物は必ず税金を払うって知っていることさ。','“罪犯”和真正的罪犯有什么区别？真正的罪犯知道一定要纳税。'],
  ['Fire and Lightning, Cipher Storm!','炎と雷よ、サイファー・ストーム！','火焰与闪电，赛弗风暴！'],
  ['Systems. Online. Weapons. Opertional. Victory. Imminent','系统、起動。武装、稼働。勝利、目前。','系统已上线。武器已就绪。胜利在即。'],
+ ['Though we are small in stature, our bravery is beyond doubt!','体は小さいが、その勇敢さは疑いようがない！','我们虽身材矮小，但勇气毋庸置疑！'],
  ['Sundering Flame, Tidal Surge!','裂く炎、押し寄せる潮流！','裂焰，潮涌！'],
  ['Set a discarded card for free. Its effects will be disabled.','捨て札のカードを無料で配置する。その効果は無効になる。','免费放置一张弃牌。其效果将失效。'],
  ['Set for free','無料で配置','免费放置'],

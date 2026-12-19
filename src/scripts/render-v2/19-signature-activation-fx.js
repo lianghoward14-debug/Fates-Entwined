@@ -108,7 +108,7 @@ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ct
 const previous=[...overlay.childNodes];overlay.replaceChildren(canvas);overlay.dataset.signatureActivation=id;
 overlay.style.background='transparent';
 const cutMs=Number(options?.duration)||(window.FateCutTiming?.ms||2000);let raf=0,disposed=false,started=false,start=0,signatureSound=null;
- let fitted=false;function resize(){fitted=false;canvas.style.scale=canvas.style.translate=canvas.style.maskImage="";const vw=Math.max(320,overlay.clientWidth||innerWidth||700),vh=Math.max(240,overlay.clientHeight||innerHeight||430),scale=Math.min(vw/700,vh/430)*(id==="27" ? .92 : 1),dpr=Math.min(3,devicePixelRatio||1),renderScale=scale*dpr;canvas.style.width=Math.round(700*scale)+'px';canvas.style.height=Math.round(430*scale)+'px';canvas.width=Math.round(700*renderScale);canvas.height=Math.round(430*renderScale);ctx.setTransform(renderScale,0,0,renderScale,0,0)}
+ let fitted=false;function resize(){fitted=false;canvas.style.scale=canvas.style.translate=canvas.style.maskImage="";const vw=Math.max(320,overlay.clientWidth||innerWidth||700),vh=Math.max(240,overlay.clientHeight||innerHeight||430),scale=Math.min(vw/700,vh/430)*(id==="27" ? .92 : 1),dpr=Math.min(3,devicePixelRatio||1),renderScale=scale*dpr;const bleed=['56','82','86'].includes(id)?36:0;canvas.style.width=Math.round(700*scale)+'px';canvas.style.height=Math.round((430+2*bleed)*scale)+'px';canvas.width=Math.round(700*renderScale);canvas.height=Math.round((430+2*bleed)*renderScale);ctx.setTransform(renderScale,0,0,renderScale,0,bleed*renderScale)}
 const PI=Math.PI,TAU=PI*2,clamp=x=>Math.max(0,Math.min(1,x)),seg=(t,a,b)=>clamp((t-a)/(b-a)),ease=t=>1-Math.pow(1-clamp(t),3);
 let t=0,W=700,H=430;
  function line(pts,col,a=1,width=1.5,close=false,fill=false){ctx.save();ctx.strokeStyle=col;ctx.fillStyle=col;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));if(close)ctx.closePath();ctx.globalAlpha=clamp(a*.34);ctx.lineWidth=width+4;ctx.shadowColor=col;ctx.shadowBlur=7;if(fill)ctx.fill();else ctx.stroke();ctx.globalAlpha=clamp(Math.min(1,a*1.2));ctx.lineWidth=Math.max(1,width);ctx.shadowBlur=0;if(fill)ctx.fill();else ctx.stroke();ctx.restore();}
@@ -315,6 +315,18 @@ ctx.restore();
 }
 
 function playSignatureSound(cardId){
+ if(window.FateThreeSecondTakes?.active(cardId,cutMs)){
+   signatureSound=window.FateThreeSecondTakes.play(cardId);
+   return;
+ }
+ if(String(cardId)==='30' && typeof Audio!=='undefined'){
+   const hit=new Audio('assets/santiago-contact.wav');
+   hit.volume=Math.min(1,(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1));
+   hit.playbackRate=3000/cutMs;
+   hit.play().catch(()=>{});
+   signatureSound={stop(){hit.pause()},finish(){}};
+   return;
+ }
  if(String(cardId)==='29'&&typeof playExpeditionCue==='function'){signatureSound=playExpeditionCue('torch');return}
  if(window.FateReviewedTakes?.newSound(cardId)){try{signatureSound=window.FateReviewedTakes.play(cardId);return}catch(e){console.warn('Cinematic audio',cardId,e)}}
 if(window.FateCaribbeaActivationSfx?.handles(cardId)){signatureSound=window.FateCaribbeaActivationSfx.play(cardId);return;}if(window.FateApprovedActivationSfx?.handles(cardId)){signatureSound=window.FateApprovedActivationSfx.play(cardId);return;}try{if(typeof getAudioCtx!=='function'||typeof getSfxBus!=='function')return;const ac=getAudioCtx(),out=ac.createGain(),master=(typeof _masterVol==='number'?_masterVol:1),sfx=(typeof _sfxVol==='number'?_sfxVol:.8),now=ac.currentTime;out.gain.setValueAtTime(Math.max(.0001,master*sfx*(String(cardId)==='128'?1.1:.22)),now);out.connect(getSfxBus(ac).input);const tone=(type,f0,f1,at,dur,level=.7)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,now+at);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),now+at+dur);g.gain.setValueAtTime(.0001,now+at);g.gain.exponentialRampToValueAtTime(level,now+at+.025);g.gain.exponentialRampToValueAtTime(.0001,now+at+dur);o.connect(g);g.connect(out);o.start(now+at);o.stop(now+at+dur+.03)};const chime=(freq,at)=>{tone('sine',freq,freq*1.012,at,.42,.42);tone('triangle',freq*2,freq*2.02,at+.015,.3,.13)};
@@ -369,7 +381,7 @@ function dispose(options={}){if(disposed)return;disposed=true;if(options.allowAu
  function tick(now){if(disposed)return;if(!overlay.isConnected){dispose();return}try{if(!fitted){window.FateCutTiming?.fit(canvas,id,cutMs);fitted=true}
  const progress=clamp((now-start)/cutMs);
  t=window.FateCutTiming?.phase(progress,cutMs,canvas)??progress;
- if(t<1)draw();else ctx.clearRect(0,0,W,H);
+ ctx.clearRect(0,-36,W,H+72);if(t<1)draw();
 
  if(progress<1)raf=requestAnimationFrame(tick)}catch(e){dispose();overlay.replaceChildren(...previous)}}
 resize();addEventListener('resize',resize);return{start(){if(started||disposed)return;started=true;if(options?.sfx!==false)playSignatureSound(id);start=performance.now();raf=requestAnimationFrame(tick)},dispose}}

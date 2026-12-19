@@ -2036,11 +2036,19 @@ async function nextPlayerTurn() {
   } else if((!timeStopped || (G._fourPlayer && currentPlayer===1 && !merchantDrawReduced)) && !merchantDrawSkipped && !moraleDrawSkipped && ((G._fourPlayer && currentPlayer===0) || !G.players[currentPlayer]._emeraldDrawPhaseLocked)) {
     if(!timeStopped)window.tickSocietalParasites?.(currentPlayer);
     if(!timeStopped && !merchantDrawSkipped && G._moralePressure && !isLegacyMoraleDamageBlocked(1-currentPlayer)){
-      const count=activeHandHoldersOnSide(currentPlayer).filter(p=>!p._emeraldDrawPhaseLocked && !(G._fourPlayer && currentPlayer===0 && p._merchantDrawPhases>0)).reduce((n,p)=>n+p.hand.filter(c=>c.id==='parakeettoken').length,0);
+      const birds=activeHandHoldersOnSide(currentPlayer).filter(p=>!p._emeraldDrawPhaseLocked && !(G._fourPlayer && currentPlayer===0 && p._merchantDrawPhases>0)).flatMap(p=>p.hand.filter(c=>c.id==='parakeettoken'));
+      const count=birds.length;
       if(count){
         const before=G._moralePressure.morale[currentPlayer],after=Math.max(0,before-count*5);
+        const sources=new Map(G.board.flat(2).filter(Boolean).map(c=>[c.iid,c]));
+        birds.forEach((bird,i)=>{
+          const source=sources.get(bird.parakeetSourceIid);
+          if(!source)return;
+          source.counters ||= {};
+          source.counters.parakeetDamage=(source.counters.parakeetDamage||0)+Math.min(5,Math.max(0,before-after-i*5));
+        });
         G._moralePressure.morale[currentPlayer]=after;
-        window.presentLegacyMoraleDelta?.({playerIndex:currentPlayer,before,after,sourcePlayerIndex:1-currentPlayer,semanticSourceCardId:'138',reason:'POKING_ATTACK'});
+        window.presentLegacyMoraleDelta?.({playerIndex:currentPlayer,before,after,sourcePlayerIndex:1-currentPlayer,semanticSourceCardId:'138',reason:'POKING_ATTACK',parakeetCount:Math.ceil((before-after)/5)});
       }
     }
     const drawParams = new URLSearchParams(window.location.search || '');
@@ -4384,6 +4392,8 @@ async function clickCell(z,r,c) {
       G.board[mv.fromZ][mv.fromR][mv.fromC] = null;
       G.board[z][r][c] = mv.card;
     }
+    wolfCreekVoyagerReward(mv.card);
+    if(target)wolfCreekVoyagerReward(target);
     if(mv.wolfCreekCard) mv.wolfCreekCard.wolfCreekUsed = true;
     G._wolfCreekMoving = null;
     G.placing = false;
@@ -6275,7 +6285,7 @@ function resolveGreatOakAfterSearchSelection(player,context={}){
   });
 }
 
-const ALPINE_ENGINEER_TRIGGERED_FATE_IDS = new Set(['15','46','95','100','106','109','bh02','bh08','bh01','130']);
+const ALPINE_ENGINEER_TRIGGERED_FATE_IDS = new Set(['15','46','95','100','106','109','bh02','bh08','bh01','130','142']);
 async function resolveAlpineEngineerAmbition(engineer, zoneIndex, controller){
   if(!G || Number(G.turn) < 18){
     toast("An Engineer's Ambition cannot activate before turn 18.");
@@ -6289,6 +6299,7 @@ async function resolveAlpineEngineerAmbition(engineer, zoneIndex, controller){
     if(Number(card.controller ?? card.owner) !== Number(controller)) return;
     if(![...ALPINE_ENGINEER_TRIGGERED_FATE_IDS].some(id=>cardActsAsPassive(card,id) || String(card._whisperCopiedEffectId||'')===id)) return;
     if(card.faceDown && cardActsAsPassive(card,'109')) return;
+    if(cardActsAsPassive(card,'142') && (!card._parasiteTarget || !findBoardCardByIid(card._parasiteTarget)))return;
     if(card._effectNegatedByReaction || card._effectSuppressedByReaction || card._reactionSuppressed || card._lydiaSuppressed || card._lumberjackSuppressed) return;
     sources.push({card,z,r,c,fieldWide:!!card._whisperCopiedEffectId});
   })));
@@ -6305,7 +6316,7 @@ async function resolveAlpineEngineerAmbition(engineer, zoneIndex, controller){
     const normalOverlay = {
       '15':{kind:'coord_zsofia_river',label:'Blue Danube Waltz'},
       '46':{kind:'phil_crown',label:'Monarchist Manifesto'},
-      '86':{kind:'boleslaw_exclaim',label:'!!!'},
+      '142':{kind:'societal_parasite',label:'Societal Parasite'},
       '95':{kind:'specter_ghost',label:'Thousand Year Sorrow'},
       '100':{kind:'wintertide',label:'Wintertide'},
       '109':{kind:'don_julio_dice',label:'An Oligarch’s Gamble'},
@@ -6331,9 +6342,8 @@ async function resolveAlpineEngineerAmbition(engineer, zoneIndex, controller){
       if(id === 'bh02') live._joieProcCount = (Number(live._joieProcCount)||0) + 1;
       if(id === 'bh08') live._bh08ProcCount = (Number(live._bh08ProcCount)||0) + 1;
       ownTargets.forEach(target=>presentGain(target, amount, id === 'bh08' ? 'ordinary' : 'permanent'));
-    }else if(id === '86'){
-      await drawCard(owner, 1, {afterSetOrCinematic:true,activatedDrawEffect:true,effectSource:live});
-      presentGain(live, 2);
+    }else if(id === '142'){
+      window.tickSocietalParasites(owner,live);
     }else if(id === '46'){
       presentGain(live, 3);
     }else if(id === '95'){
@@ -6357,9 +6367,9 @@ async function resolveAlpineEngineerAmbition(engineer, zoneIndex, controller){
       if([live.counters?.elementalAffiliationA,live.counters?.elementalAffiliationB].includes('eventide')){
         live._triggeredFateHistoryTotal=Math.max(0,Number(live._triggeredFateHistoryTotal)||0)+1;
       }
-      G.board[source.z].forEach(row=>(row||[]).forEach(target=>{
+      ownTargets.forEach(target=>{
         if(target && !(typeof isTargetImmuneToEffectOwner==='function'&&isTargetImmuneToEffectOwner(target,owner)))presentGain(target,1);
-      }));
+      });
     }else continue;
     live._alpineEngineerProcCount = Math.max(0, Number(live._alpineEngineerProcCount)||0) + 1;
     activated++;
@@ -6446,6 +6456,7 @@ function noteBalladConsolidation(player, card) {
         const bird=createCardInstance({id:'parakeettoken',name:'Parakeet Token',ability:'Brave and Gentle',
           type:'Supporter',aff:'reality',fate:1,cost:0,token:true,img:'parakeettoken.png',
           effect:'Counts as 1 Reinforcement and uses a Supporter Set. Cannot be discarded from hand. Lose 5 Morale each Draw phase while held.'},1-player);
+        bird.parakeetSourceIid=source.iid;
         if(G._fourPlayer)bird._fourPlayerSeat=holder.id;
         holder.hand.push(bird);
       }
@@ -7205,7 +7216,7 @@ async function resolveWhenSetEffect(inst, z, r, c, opts = {}) {
   // Match the authority: field abilities count, but abilities operating only
   // in the opening hand, hand, deck or discard do not count on placement.
   const _hasWhenSet = hasAuthoritativeWhenSetEffect(inst);
-  if(G.oppSuppressedNextTurn && G.suppressTarget===cp && inst.type === 'Supporter' && !isFullyEffectImmuneCard(inst)) {
+  if(isPlayerSupporterEffectsSuppressed(cp) && inst.type === 'Supporter' && !isFullyEffectImmuneCard(inst)) {
     if(typeof triggerMajaMischievousActivities === 'function') triggerMajaMischievousActivities(opp, {mode:'suppressed', sourceCard:inst});
     showBlockedAnimation('Effect SUPPRESSED - Semper Fidelis');
     markInitialEffectResolved(inst);
@@ -11820,7 +11831,7 @@ function isSupporterAuraSuppressed(card) {
 }
 
 function isPlayerSupporterEffectsSuppressed(player) {
-  return !!(G && G.oppSuppressedNextTurn && G.suppressTarget === player);
+  return !!(G && G.oppSuppressedNextTurn && G.suppressTarget === player && !window.getCustardStatuses?.().some(s=>Number(s.playerIndex)===Number(player)));
 }
 
 function isSupporterEffectSuppressed(card) {
@@ -12712,8 +12723,16 @@ function startWolfCreekMove(cardToMove, fromZ, fromR, fromC, wolfCreekCard) {
   return true;
 }
 
+function wolfCreekVoyagerReward(card){
+  if(card?.id!=='bh01'||isCardEffectSuppressed(card))return;
+  card.counters??={};
+  card.counters.braveHorizonsCounters=card._braveHorizonsCounters=Number(card._braveHorizonsCounters??card.counters.braveHorizonsCounters??0)+1;
+  modifyFate(card,1,'permanent',card.owner);
+  window.playBraveHorizonsCounterSfx?.(false);
+}
+
 function isWolfCreekMoveCandidateCard(cell, owner, sourceIid) {
-  return !!(cell && cell.owner === owner && !cell.cantBeMoved
+  return !!(cell && String(cell.id)!=='76' && cell.owner === owner && !cell.cantBeMoved
     && !(typeof isCardEffectImmutable === 'function' && isCardEffectImmutable(cell))
     && !(typeof isFullyEffectImmuneCard === 'function' && isFullyEffectImmuneCard(cell)));
 }
@@ -12972,7 +12991,7 @@ function getSupporterEffectAffectedOwners(inst, z, r, c, cp, opp) {
     }
     return [];
   }
-  const affectsOpponent = new Set(['16','26','31','50','61','62','71','72','97','113']);
+  const affectsOpponent = new Set(['16','26','31','50','61','62','71','72','97','113','129','140']);
   const affectsBoth = new Set(['18']);
   if(affectsBoth.has(inst.id)) return [0,1];
   if(affectsOpponent.has(inst.id)) return [opp];

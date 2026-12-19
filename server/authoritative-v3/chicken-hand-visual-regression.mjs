@@ -4,7 +4,9 @@ import vm from 'node:vm';
 const card={id:'32',iid:'original',name:'Original',img:'32.png',owner:1};
 const G={turn:1,currentPlayer:0,board:[],players:[{hand:[]},{hand:[card]}]};
 const window={};
-const context=vm.createContext({window,G,refreshStatusEffectsNow(){},renderGame(){}});
+let throws=0;
+const document={body:{appendChild(){throws++;}},createElement:()=>({style:{},animate:()=>({})})};
+const context=vm.createContext({window,document,G,refreshStatusEffectsNow(){},renderGame(){}});
 for(const file of ['60-yachimata-cards.js','render-v2/01-render-snapshot.js']){
   vm.runInContext(fs.readFileSync(new URL('../../src/scripts/'+file,import.meta.url),'utf8'),context);
 }
@@ -22,5 +24,6 @@ for(const online of [false,true]){
 }
 G.turn=3;
 assert.equal(face().id,'32');
+assert.equal(throws,1,'Repeated snapshots must not replay the same throw');
 console.log('Chicken-kun hand visuals passed');
 

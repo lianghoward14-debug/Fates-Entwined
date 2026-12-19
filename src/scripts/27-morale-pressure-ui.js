@@ -568,7 +568,7 @@
       after:after,
       sourceIid:opts.sourceIid?String(opts.sourceIid):null
     };
-    ['overlayTargetIid','semanticSourceCardId','reason','sourcePlayerIndex','sourceZone'].forEach(function(key){
+    ['overlayTargetIid','semanticSourceCardId','reason','sourcePlayerIndex','sourceZone','parakeetCount'].forEach(function(key){
       if(opts[key]!==undefined&&opts[key]!==null&&opts[key]!=='')event[key]=opts[key];
     });
     if(event.sourceIid || event.semanticSourceCardId) window.FateAnnePlanning?.notify('MORALE',opts.sourcePlayerIndex ?? player);
@@ -1480,6 +1480,17 @@
     return shown;
   }
 
+  function parakeetNotice(events){
+    let first=null,count=0,damage=0;
+    for(const event of events){
+      if(event?.type!=='MORALE_DAMAGED'||event.reason!=='POKING_ATTACK'||!(event.amount>0))continue;
+      first ||= event;
+      count+=Number(event.parakeetCount || 1);
+      damage+=Number(event.amount);
+    }
+    return first && {first,message:count+' Parakeet'+(count===1?'':'s')+' inflicted '+damage+' Morale Damage.'};
+  }
+
   async function presentMoralePressureEvents(events, view, barrierReserved){
     const list = Array.isArray(events) ? events : [];
     const finalSystem = view?.state?.moralePressure || currentSystem();
@@ -1488,6 +1499,7 @@
     if(ownsBarrier)beginMoraleCalculationPresentation();
     try{
     const working = JSON.parse(JSON.stringify(finalSystem));
+    const birds=parakeetNotice(list);
     presentedMoraleSystem=working;
     overridePressure = Array.isArray(working.pressure) ? working.pressure.slice(0, 2) : [0, 0];
     for(let index = list.length - 1; index >= 0; index -= 1){
@@ -1551,6 +1563,7 @@
         renderMoralePressureHud(working);
       }
       if(type === 'MORALE_DAMAGED'){
+        if(event===birds?.first)window.showCardNotificationBanner?.('Poking Attack!',birds.message);
         if(moraleCalculation&&!calculationSourceOverlaysShown){
           // Register every contributing passive overlay and the Morale delta in
           // one browser task so Alexander/Soviet Grenadiers paint in the exact

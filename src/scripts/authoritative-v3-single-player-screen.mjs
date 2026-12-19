@@ -689,7 +689,7 @@ export class FateAuthoritativeV3SinglePlayerScreen {
     for(const event of events){
       if(event?.type==='CARD_COUNTER_SET'
         && ['storyCounters','braveHorizonsCounters','deterranceCounters','boleslawCounters',
-          'santiagoSupporterCounters','infernoCounters'].includes(String(event.counterKey || ''))
+          'santiagoSupporterCounters','infernoCounters','gatchaCounters'].includes(String(event.counterKey || ''))
         && Number(event.value)>0
         && !/COST|SPEND|COPY|EXPEND|CALL_TO_ARMS/i.test(String(event.reason || ''))
         && !events.some(spent=>spent.type==='CARD_COUNTER_SPENT'
@@ -722,6 +722,7 @@ export class FateAuthoritativeV3SinglePlayerScreen {
           if(!this.squareLockPresentationKeys.has(key)){
             this.squareLockPresentationKeys.add(key);
             if(this.squareLockPresentationKeys.size > 200)this.squareLockPresentationKeys.delete(this.squareLockPresentationKeys.values().next().value);
+            if(id==='04')this.window.playSfx?.('zoeBlock');
             this.window.requestAnimationFrame(()=>this.window.FateCharacterBoardEffects?.play(
               id === '04' ? 'cage' : 'possibility', {iid:event.sourceIid},
               {z:Number(event.z),r:Number(event.r),c:Number(event.c)}));

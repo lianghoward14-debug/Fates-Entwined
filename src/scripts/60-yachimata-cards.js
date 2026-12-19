@@ -44,10 +44,19 @@
     showModal('Magic Steak',`<section class="tanaka-picker"><header><img src="pfp/card-132-portrait.png?v=20261211" alt="Chef Tanaka"><div><span>CHEF TANAKA</span><h2>Magic Steak</h2><p>Remove a status effect · Recover <strong>28 Morale</strong></p></div></header><div class="tanaka-status-columns">${groups}</div></section>`,[],{immediate:true});
     document.querySelectorAll('.tanaka-status').forEach(button=>button.onclick=()=>{playSfx('cardSelect');closeModal();select(button.dataset.status);});
   };
-  function localChoices(){
+  function localChoices(viewer){
     const choices=[];
     const add=(label,owner,clear,description='',type='')=>choices.push({value:String(choices.length),label,playerIndex:Number(owner)||0,clear,description,type});
     for(const s of G._yachimataStatuses||[])if(s.expiresTurn==null||s.expiresTurn>=G.turn)add(data[s.type][1],s.playerIndex,()=>G._yachimataStatuses=G._yachimataStatuses.filter(x=>x!==s),data[s.type][2],s.type);
+    if(G._timeStopSide===0 || G._timeStopSide===1)
+      add('Time Stop',G._timeStopSide,()=>{G._timeStopSide=null;},'Skip the next draw and timed effects.');
+    for(const status of window.umbrellaBanners(G.board,viewer)){
+      const guard=G.board.flat(2).find(c=>c?.iid===status.sourceIid);
+      add('Mobile Umbrella',status.playerIndex,()=>{
+        guard._umbrellaReady=false;
+        if(guard.counters)guard.counters.umbrellaReady=0;
+      },data.MOBILE_UMBRELLA[2],status.type);
+    }
     for(const wall of G._southWindMoraleBlocks || (G._southWindMoraleBlock?[G._southWindMoraleBlock]:[]))add('Shield Wall',wall.sourcePlayer,()=>{G._southWindMoraleBlocks=(G._southWindMoraleBlocks||[wall]).filter(x=>x!==wall);G._southWindMoraleBlock=G._southWindMoraleBlocks.at(-1)||null;},'Prevents Morale damage.');
     if(G.oppSuppressedNextTurn)add('Semper Fidelis',G.suppressTarget,()=>{G.oppSuppressedNextTurn=false;G.suppressTarget=null;},'Supporter effects are suppressed.');
     for(const [key,label] of [['_custardStatuses','Pampered Kitty'],['_bh19HighTStatuses','High-T'],['_administrativeBloatEffects','Administrative Bloat'],['_fortCalvinActive','Fort Calvin Watcher'],['_revolutionaryFlipGains','The Revolution Victorious!']]){
@@ -209,10 +218,10 @@
     const pos=getBoardCardPosition(target);
     return callback(target,pos.z,pos.r,pos.c);
   };
-  window.tickSocietalParasites=player=>{
+  window.tickSocietalParasites=(player,onlySource)=>{
     const cards=G.board.flat(2).filter(Boolean);
     for(const source of cards){
-      if(!source._parasiteTarget || source.owner!==player)continue;
+      if((onlySource && source!==onlySource) || !source._parasiteTarget || source.owner!==player)continue;
       const target=cards.find(c=>c.iid===source._parasiteTarget);
       if(!target){delete source._parasiteTarget;continue;}
       if(isSupporterEffectSuppressed(source)||isTargetImmuneToEffectOwner(source,player))continue;
@@ -232,8 +241,10 @@
     if(id==='141'){card._umbrellaPrivate=!!card.faceDown;card._umbrellaReady=true;return;}
     if(id==='142'){
       const eligible=c=>!!c && c!==card && !isTargetImmuneToEffectOwner(c,player);
-      const link=c=>{
+      const link=async c=>{
         if(!c)return;
+        if(c.owner!==player && !G._suppressEffectPrompt && typeof checkReactions==='function'
+          && !await checkReactions('targeting_effect',{card,sourceOwner:player,target:c,affectedOwners:[c.owner]}))return;
         card._parasiteTarget=c.iid;
         if(!isHiddenEffectForViewer(card))flashCardEffect(c,'societal_parasite',{label:'Societal Parasite',soundKey:'neet-link:'+card.iid+':'+G.turn});
       };
@@ -241,7 +252,7 @@
       if(!options.length)return;
       if(G.aiEnabled && G.aiPlayer===player){
         const score=c=>(c.owner!==player?100:0)+Number(c.currentFate??c.fate);
-        link(window.redirectMobileUmbrella(options.sort((a,b)=>score(b)-score(a))[0],player));
+        await link(window.redirectMobileUmbrella(options.sort((a,b)=>score(b)-score(a))[0],player));
       }else pickCardFromAnyZone('Societal Parasite · Choose a card to leech Fate from.',link,eligible);
       return;
     }
@@ -261,11 +272,11 @@
         target.counters||={};target.counters.sandomanFate=Number(target.counters.sandomanFate||0)+(target.currentFate-before);
       }
     }else if(id==='132'){
-      const choices=localChoices();
+      const choices=localChoices(player);
       const apply=value=>{const choice=choices.find(o=>o.value===value);choice?.clear();const system=G._moralePressure;if(system){const before=system.morale[player];system.morale[player]+=28;window.presentLegacyMoraleDelta?.({playerIndex:player,before,after:system.morale[player],sourceIid:card.iid,reason:'MAGIC_STEAK'});}refreshStatusEffectsNow();renderGame();};
       if(!choices.length){apply(null);}
       else if(G.aiEnabled&&G.aiPlayer===player){
-        const harmful=/Suppressed|Semper|Poison|Bloat|Watcher|Penalty|Locked|Artillery|Taklamakan/i;
+        const harmful=/Time Stop|Poop Throw|Suppressed|Semper|Poison|Bloat|Watcher|Penalty|Locked|Artillery|Taklamakan/i;
         choices.sort((a,b)=>Number((b.playerIndex===player)===harmful.test(b.label))-Number((a.playerIndex===player)===harmful.test(a.label)));
         apply(choices[0].value);
       }else await new Promise(resolve=>window.showMagicSteakPicker(choices,value=>{apply(value);resolve();}));

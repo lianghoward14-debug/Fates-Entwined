@@ -1365,6 +1365,7 @@ function cardRenderSignature(card, z, r, c) {
     Number(card.counters?.boleslawCounters) || 0,
     Number(card.counters?.santiagoSupporterCounters) || 0,
     Number(card.counters?.infernoCounters) || 0,
+    Number(card.counters?.gatchaCounters) || 0,
     Number(card.counters?.storyCounters) || 0,
     card.statuses?.includes('HAUNTED_NO_EFFECTS') || card.counters?.ellieHauntedVisual === true ? 1 : 0
   ].join(':');
@@ -4298,6 +4299,7 @@ function getAnnePlanningStatusEffects(game,viewer) {
 
 function getStatusEffectIcon(kind) {
   const icons = {
+    time_stop: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5h16M8 27h16M10 5c0 8 4 8 6 11-2 3-6 3-6 11M22 5c0 8-4 8-6 11 2 3 6 3 6 11M4 12v8m24-8v8"/><path fill="currentColor" stroke="none" d="M12 9h8l-4 5zM11 25l5-5 5 5z"/></svg>',
     covert_moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6.25 6.25 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>',
     merchant_bargain: '<svg class="merchant-bargain-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></svg>',
     concealed_cards: '<svg viewBox="0 -2.25 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18 8.18 4.5a.93.93 0 0 1 0 1.64l-8.18 4.5a1.75 1.75 0 0 1-1.66 0l-8.18-4.5a.93.93 0 0 1 0-1.64l8.18-4.5a1.75 1.75 0 0 1 1.66 0Z"/><path d="m2 12 9.17 5.04a1.75 1.75 0 0 0 1.66 0L22 12"/></svg>',
@@ -4555,7 +4557,7 @@ function createBoardCardEl(card, z, r, c, reuseMap) {
     ${zoeFieldLocked?'<span class="bc-zoe-field-lock" aria-hidden="true"><span class="bc-zoe-field-lock-icon">'+getStatusEffectIcon('zoe_overlay')+'</span></span>':''}
     ${jaimeHealingSquare?'<span class="bc-jaime-healing-square" aria-hidden="true"><span class="bc-jaime-heal-icon">'+getStatusEffectIcon('heal_outline')+'</span></span>':''}
     ${lowMoraleExpiry.active?'<span class="bc-low-morale-expiry" data-turns-left="'+lowMoraleExpiry.turnsLeft+'" aria-hidden="true"><span class="bc-low-morale-heart">♥</span></span>':''}
-    ${(()=>{const key=({bh01:'braveHorizonsCounters','36':'deterranceCounters','86':'boleslawCounters','103':'santiagoSupporterCounters','121':'infernoCounters'})[String(card.id)]||'storyCounters';const count=Math.max(0,Math.floor(Number(key==='braveHorizonsCounters'?(card.counters?.[key]??card._braveHorizonsCounters):card.counters?.[key])||0));if(!count)return '';const shown=Math.min(count,6);return '<span class="bc-voyager-counters" aria-label="'+count+' counters">'+Array.from({length:shown},()=>'<i aria-hidden="true">✦</i>').join('')+(count>shown?'<b aria-hidden="true">+'+(count-shown)+'</b>':'')+'</span>';})()}
+    ${(()=>{const key=card.counterResourceKey||({'134':'gatchaCounters',bh01:'braveHorizonsCounters','36':'deterranceCounters','86':'boleslawCounters','103':'santiagoSupporterCounters','121':'infernoCounters'})[String(card.id)]||'storyCounters';const count=Math.max(0,Math.floor(Number(key==='braveHorizonsCounters'?(card.counters?.[key]??card._braveHorizonsCounters):card.counters?.[key])||0));if(!count)return '';const shown=Math.min(count,6);return '<span class="bc-voyager-counters" aria-label="'+count+' counters">'+Array.from({length:shown},()=>'<i aria-hidden="true">✦</i>').join('')+(count>shown?'<b aria-hidden="true">+'+(count-shown)+'</b>':'')+'</span>';})()}
     <div class="bc-fate${fateStateCls}${changed?' pulse':''}">${visual.displayFate}</div>`;
   // Spawn mini floater on the card if fate changed
   if(changed && !shouldUseCanvasBoardVisuals()){
@@ -5899,7 +5901,7 @@ function renderTopbarEffects() {
   for(const owner of [0,1]){
     if(G._timeStopSide!==owner && !(G._phase7Statuses||[]).some(st=>st.type==='TIME_STOP' && st.playerIndex===owner))continue;
     const boss=(G._fourPlayer||G._fourPlayerOnline)&&owner===1;
-    allEffects.push({owner,icon:'⌛',label:'Time Stop',cardName:'Sorcerer of Curses (Sasabiki)',cardAbility:'Time Stop',
+    allEffects.push({owner,icon:getStatusEffectIcon('time_stop'),label:'Time Stop',cardName:'Sorcerer of Curses (Sasabiki)',cardAbility:'Time Stop',
       cardEffect:(boss?'Draw one fewer card':'Skip the next normal draw')+' and skip timed card effects next turn.',
       extraClass:'effect-pill-chaparral',statusInstanceKey:'time-stop:'+owner});
   }
@@ -7144,7 +7146,7 @@ function updatePlayerBanners() {
   if(G.aiEnabled){
     const ai = G._selectedAI;
     const d = G.aiDifficulty || 'medium';
-    const aiName = ai ? ai.name : G.players[1].name;
+    const aiName = String((ai ? ai.name : G.players[1].name)||'').replaceAll('(choyo)','(Choyo)');
     const aiElo = ai ? ai.elo : ({easy:800,medium:1000,hard:1200,extreme:1400}[d]||1000);
     if(oppPicEl){
       const _aiFrameStyle = typeof getRankFrameStyle === 'function' ? getRankFrameStyle(aiElo,'icon') : '';
@@ -7201,7 +7203,7 @@ function updatePlayerBanners() {
       }
     }
     if(oppNameEl) {
-      const oppNameText = oppProfile.name || `Player ${oppP + 1}`;
+      const oppNameText = (oppProfile.isAI ? oppProfile.name?.replaceAll('(choyo)','(Choyo)') : oppProfile.name) || `Player ${oppP + 1}`;
       if(oppNameEl.textContent !== oppNameText) oppNameEl.textContent = oppNameText;
     }
     if(oppStatEl){
@@ -7317,7 +7319,13 @@ function buildCardDetailTrackerHTML(card, viewerP, hideCard) {
   let sub = '';
 
   const declaredAffiliation = card.counters?.lastDeclaredAffiliation || card.counters?.declaredAffiliation || card.counters?.moraleAffiliation || card._declaredAff || card._moraleAffiliation || card._riveraDeclaredAff;
-  if(trackerId === '130'){
+  if(trackerId === '138'){
+    const held=card.counters?.parakeetsHeld ?? (card.iid == null ? 0 :
+      activeHandHoldersOnSide(1-owner).reduce((n,p)=>n+(p.hand||[]).filter(b=>b?.id==='parakeettoken' && b.parakeetSourceIid===card.iid).length,0));
+    label='Parakeet Morale Damage';
+    value=String(card.counters?.parakeetDamage || 0);
+    sub="Parakeets in opponent's hand · "+held;
+  } else if(trackerId === '130'){
     const names={reality:'Reality',third_great_war:'Third Great War',expanded_worlds:'Expanded Worlds',eventide:'Eventide'};
     const first=card.counters?.elementalAffiliationA;
     const second=card.counters?.elementalAffiliationB;
@@ -10481,19 +10489,23 @@ function toast(msg, durationMs) {
 }
 
 function showCipherDiscardBanner(handCards, actorPlayer, viewerPlayer){
-  if(typeof document==='undefined')return;
   if(!handCards?.length)return;
+  const own=Number(actorPlayer)===Number(viewerPlayer??0);
+  showCardNotificationBanner('Flaming Lightning Storm',(own?'Opponent hand: ':'Your hand: ')+handCards.join(', '));
+}
+function showCardNotificationBanner(heading,message){
+  if(typeof document==='undefined')return;
   let banner=document.getElementById('cipher-discard-banner');
   if(!banner){banner=document.createElement('div');banner.id='cipher-discard-banner';document.body.appendChild(banner);}
   banner.replaceChildren();
-  const title=document.createElement('strong');title.textContent='Flaming Lightning Storm';banner.appendChild(title);
-  const own=Number(actorPlayer)===Number(viewerPlayer??0);
-  const hand=document.createElement('span');hand.textContent=(own?'Opponent hand: ':'Your hand: ')+handCards.join(', ');banner.appendChild(hand);
+  const title=document.createElement('strong');title.textContent=heading;banner.appendChild(title);
+  const hand=document.createElement('span');hand.textContent=message;banner.appendChild(hand);
   banner.classList.remove('on');void banner.offsetWidth;banner.classList.add('on');
   clearTimeout(banner._hideTimer);
   banner._hideTimer=setTimeout(()=>banner.classList.remove('on'),5200);
 }
 window.showCipherDiscardBanner=showCipherDiscardBanner;
+window.showCardNotificationBanner=showCardNotificationBanner;
 
 function showSupporterHardCapBanner(player) {
   if(typeof document === 'undefined') return false;
@@ -11022,6 +11034,8 @@ function showMariaDiscardBadge(targetCard, count, z, r, c) {
 
 
 const CINEMATIC_VOICELINES = Object.freeze({
+  '137': 'Your time is at an end!',
+  '138': 'Though we are small in stature, our bravery is beyond doubt!',
   '131': 'Unlimited Pooooower!',
   '132': 'The fucking bass is fucking raw',
   '128': 'I have no mouth but I must scream',

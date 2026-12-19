@@ -252,7 +252,7 @@ return {stop(){torchNodes.forEach(n=>{try{n.stop()}catch(e){}});out.disconnect()
  return {stop(){bus.disconnect()},finish(){}}
 }
 
-function schedule(ac,destination,id,volume=1){
+function schedule(ac,destination,id,volume=1,longBlade=false){
 if(String(id)==='81')return kitchenBoil(ac,destination,volume);
 function singularitySound(ac,destination,volume){
 const out=ac.createGain(),now=ac.currentTime;out.gain.value=Math.max(0,Math.min(1,volume))*.74;out.connect(destination)
@@ -267,7 +267,7 @@ if(String(id)==='10')return singularitySound(ac,destination,volume);
 if(['04','17'].includes(String(id)))return scheduleGazeAndAtoms(ac,destination,id,volume);
 if(String(id)==='29')return scheduleDylanRadiance(ac,destination,volume);
 if(String(id)==='bh17'){const gain=ac.createGain();gain.gain.value=Math.min(1,volume);gain.connect(destination);const sound=scheduleJakobShield(ac,gain);return {stop(){sound.stop();gain.disconnect();}};}
-    const score=cues[String(id)];if(!score||volume<=0)return null;
+    const score=longBlade?[...cues.bh16.slice(0,6),['wind',1.31,.65,2320],['metal',1.58,.36,790],['wind',1.71,.62,1930],['metal',1.98,.37,620],['wind',2.11,.66,1520],['metal',2.38,.47,480],['crack',2.63,.34,1150]]:cues[String(id)];if(!score||volume<=0)return null;
     const now=ac.currentTime,out=ac.createGain(),nodes=[out],sources=[];
     // Stronger attacks than the old quiet signature tones; the game's existing
     // SFX bus supplies compression and room ambience. User volume is applied once.
@@ -313,7 +313,7 @@ if(String(id)==='bh17'){const gain=ac.createGain();gain.gain.value=Math.min(1,vo
     const materialGain={projector:1.4,griddle:1.7,chalkwipe:1.7,sketch:1.6,diplomatic:1.5,diesel:1.3,heartbeat:1.4,woodblock:1.5,radio:1.8,pencil:2.5,plucked:1.4,ratchet:2,mallet:1.4,anvil:1.2,sonar:1.3,coins:2,relay:2,dance:2.5,specter:2.5,chuckle:3,garden:3,writing:4,eraser:4,cloth:3.8,circuit:5,charge:5,origami:2.2,parchment:2.5,wind:2.2,flutter:3.3,rope:2.3,net:2.3,dough:2.1,sailing:2.5,maelstrom:2.2,wing:1.7,engine:1.5,chauffeur:2.2,chain:1.8,blade:1.4,sizzle:2,sand:1.8,glitch:2,rifle:1.3,wood:1.4};
     if(theme)out.gain.setValueAtTime(Math.min(1,volume)*.72*(materialGain[theme]||1)*(String(id)==='77'?1.8:1),now);
     function materialVoice(material,at,dur,f,level,role){
-      dur=Math.min(dur,1.94-at);if(dur<=0)return;
+      dur=Math.min(dur,(longBlade?3:1.94)-at);if(dur<=0)return;
       const source=ac.createBufferSource(),buffer=cachedSamples(ac,['material',material,at,dur,f,role].join(':'),dur,function(data){
       let seed=1337+Math.round(at*999+f),low=0,previous=0,phase=0,waterBand=0;
       const tonal=['glass','ice','ukulele','harp','coin','balance','mechanism','forge','space'].includes(material);
@@ -597,7 +597,7 @@ if(String(id)==='bh17'){const gain=ac.createGain();gain.gain.value=Math.min(1,vo
       '83':[.35,.51,.67,.83,1.3], '87':[1.00,1.063,1.125,1.188,1.251,1.314,1.377,1.47,1.54,1.61],
       '90':[.34,.46,.58,.7,.82,.94,1.24], 'bh06':[.39,.83,1.25],
       'bh13':[.57,.79,1.01,1.48], 'bh14':[.7,1.03,1.18,1.33],
-      'bh16':[.42,.82,1.22], 'bh19':[.46,.6,.74,.88,1.02],
+      'bh16':longBlade?[.42,.82,1.22,1.62,2.02,2.42]:[.42,.82,1.22], 'bh19':[.46,.6,.74,.88,1.02],
       'bh20':[.31,.64,.97,1.3,1.63], 'bh22':[.58,.86,1.18,1.47]
     }[String(id)]||(preserveOriginal?[.47,.89,1.37]:[]);
     cueLevel=.28;

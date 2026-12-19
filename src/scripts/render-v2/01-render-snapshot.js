@@ -166,7 +166,7 @@
     base.fate = card.fate;
     base.currentFate = card.currentFate;
     if(onBoard){
-      const visibleCounterKeys=['braveHorizonsCounters','deterranceCounters','boleslawCounters','santiagoSupporterCounters','infernoCounters','storyCounters','ellieHauntedVisual'];
+      const visibleCounterKeys=['braveHorizonsCounters','deterranceCounters','boleslawCounters','santiagoSupporterCounters','infernoCounters','gatchaCounters','storyCounters','ellieHauntedVisual'];
       base.counters={};
       for(const key of visibleCounterKeys){
         if(card.counters?.[key] !== undefined) base.counters[key]=card.counters[key];
@@ -366,7 +366,7 @@
     });
     return {
       index:player,
-      name:p.name || ('Player ' + (player + 1)),
+      name:((p.isAI || (player===1 && g._selectedAI)) ? p.name?.replaceAll('(choyo)','(Choyo)') : p.name) || ('Player ' + (player + 1)),
       color:p.color || '',
       isViewer,
       handCount:hand.length,

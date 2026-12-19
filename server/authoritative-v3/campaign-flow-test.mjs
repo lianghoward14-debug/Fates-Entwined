@@ -44,20 +44,21 @@ for(const players of [['host','ally'],['host','ally','third']]){
   assert.equal(view.phase,'map');
   for(const p of players){
    const v=get(p),old=v.inventory;
+   if(old.marks<60)continue;
    const pack=act(p,'buy',{offerId:'pack'}).inventory;
    assert.equal(pack.marks,old.marks-60);
-   assert.equal(pack.collection.length,old.collection.length+9);
+   assert.equal(pack.collection.length,old.collection.length+4);
    assert.throws(()=>act(p,'buy',{offerId:'pack'}));
    const deck=old.deck.slice();deck[0]=pack.packCards[0];
    assert.deepEqual(act(p,'saveDeck',{deck}).inventory.deck,deck);
-   act(p,'buy',{offerId:'morale'});
+   if(pack.marks>=40)act(p,'buy',{offerId:'morale'});
   }
   if(i===2)restart('map');
   if(i===7){
    const prior=get();ready();const battle=act('host','start');
    outcomes.set(battle.matchId,{turn:13,campaignSpeed:{count:2,saved:.5},outcome:{winner:1},moralePressure:{morale:[0,120]}});
    const loss=get();assert.equal(loss.phase,'map');assert.equal(loss.endurance,4);
-   assert.equal(loss.lastResult.points,Math.floor((1800+150)/4));
+   assert.equal(loss.lastResult.points,250);
    assert.deepEqual(loss.offers,prior.offers);assert.deepEqual(loss.inventory.nextBuffs,[]);
    assert.equal(loss.inventory.collection.length,prior.inventory.collection.length);
   }
@@ -69,17 +70,17 @@ for(const players of [['host','ally'],['host','ally','third']]){
    const r=get(p),inv=r.inventory,old=before[j].inventory;
    assert.equal(r.phase,'shop');assert.equal(r.lastResult.stage,i);
    assert.equal(r.lastResult.speedPercent,50);
-   assert.equal(r.score,before[j].score+1600+100*i);
-   assert.equal(inv.marks,old.marks+160+10*i);
+   assert.equal(r.score,before[j].score+1250);
+   assert.equal(inv.marks,old.marks+100);
    assert.deepEqual(inv.nextBuffs,[]);assert.deepEqual(inv.purchases,[]);
    assert.equal(inv.collection.length,old.collection.length+(i%8===7?1:9));
    if(i%8===7)assert(starPool.includes(inv.stageCards[0]));
    assert.equal(get(p).inventory.collection.length,inv.collection.length);
-   if(i>0)act(p,'buy',{offerId:'hand'});
+   if(i%2===1)act(p,'buy',{offerId:'hand'});
   }
   if(i===7||i===15)restart('shop');
   ready();act('host','continue');
-  if(i>0)assert.deepEqual(get('ally').inventory.nextBuffs,['hand']);
+  if(i%2===1)assert.deepEqual(get('ally').inventory.nextBuffs,['hand']);
  }
  assert.equal(get().history.length,18);
  assert.equal(c.leaderboard()[0].score,get().score);db.close();

@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {createInitialState} from '../../shared/engine/index.mjs';
+import {applyOperation} from '../../shared/engine/operations.mjs';
+import {isEffectSourceSuppressed} from '../../shared/engine/modifiers.mjs';
+import {takeFromHandToBoard} from './test-helpers.mjs';
+const cards=createRequire(import.meta.url)('../fate-card-catalog.js').getCardCatalog().cards;
+const state=createInitialState({matchId:'wolf',seed:'wolf',cardDefinitions:cards,handSize:99,
+  players:[{id:'p0',deckIds:['54','bh01','76','32']},{id:'p1',deckIds:['32']}]});
+const place=(id,z,c)=>takeFromHandToBoard(state,0,id,{z,r:2,c});
+const wolf=place('54',0,0), voyager=place('bh01',0,1), alpine=place('76',0,2), other=place('32',1,0);
+const move=(card,z,c)=>applyOperation({state,events:[],ruleEvents:[]},{type:'MOVE_CARD',sourceIid:wolf.iid,sourceController:0,cardIid:card.iid,destination:{z,r:2,c},allowSwap:true});
+assert.throws(()=>move(alpine,1,1));
+assert.throws(()=>move(other,0,2));
+move(voyager,1,0);
+assert.equal(voyager.counters.braveHorizonsCounters,1);
+move(other,1,0);
+assert.equal(voyager.counters.braveHorizonsCounters,2);
+state.statuses.push({type:'TIMED_PLAYER_STATUS',statusType:'SUPPORTER_EFFECTS_BLOCKED',playerIndex:0,activeFromTurn:state.turn,remainingTargetTurns:1});
+assert.equal(isEffectSourceSuppressed(state,wolf),true);
+state.statuses.push({type:'PAMPERED_KITTY',playerIndex:0,remainingOwnerTurns:1});
+assert.equal(isEffectSourceSuppressed(state,wolf),false);
+console.log('PASS Wolf Creek moves, swap protection, Voyager counters and Custard immunity');

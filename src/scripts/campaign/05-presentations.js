@@ -62,11 +62,12 @@ figcaption{margin-top:1cqw;overflow-wrap:anywhere}
 @keyframes glint{from{background-position:100%}to{background-position:0%}}
 `;
 function panel(scene,tag,body){
+ const matchupHeader=/^Stage [0-9]+$/.test(tag);
  const d=document.createElement('dialog');
  d.style.cssText='padding:0;border:0;max-width:none;max-height:none;background:transparent;overflow:visible;margin:auto;position:fixed;inset:0;box-shadow:0 0 0 100vmax #0c09128a';
  const root=document.createElement('div').attachShadow({mode:'open'});
  d.append(root.host);
- root.innerHTML='<style>'+style+'</style><main><img class="scene" src="'+safe(scene)+'"><section><header><span>△　 ALPINE　 /　 Jeremiah’s Expedition</span>'+safe(tag)+'</header>'+body+'</section></main>';
+ root.innerHTML='<style>'+style+'</style><main><img class="scene" src="'+safe(scene)+'"><section><header><span>'+(matchupHeader?'<span style="font-size:1.65em;vertical-align:-.08em;margin-right:.48em">△</span>':'△　 ')+'ALPINE　 /　 Jeremiah’s Expedition</span>'+safe(tag)+'</header>'+body+'</section></main>';
  document.body.append(d);d.showModal();
  const close=()=>{d.close();d.remove()};
  d.oncancel=e=>{e.preventDefault();if(root.querySelector('button'))close()};
@@ -86,8 +87,9 @@ async function matchup(scene,stage,place,party,boss,landscape,fatePercent=stage%
  await new Promise(r=>setTimeout(r,5200));return close;
 }
 function report(scene,r,inv,art,mark,score,endurance,failed,onContinue){
- const b=r.breakdown,rows=[[r.won?'Victory':'Loss · 25%',b.victory],['Stage '+(r.stage+1),b.stage],['Morale · '+r.morale,b.morale],[r.timedTurns?'Speed · '+r.speedPercent+'% time left':'Speed · No timed turns',b.speed]];
- const {root,d}=panel(scene,'Stage '+(r.stage+1)+'　 /　 After action','<h1>'+(r.won?'Stage Cleared':r.forfeit?'Stage Forfeited':failed?'Expedition Ended':'Stage Lost')+'</h1><div class="pair"><div class="paper">'+rows.map(([label,n],i)=>'<div class="line" style="animation-delay:'+i*.26+'s">'+safe(label)+'<b>+'+num(n)+'</b></div>').join('')+'<div class="pay"><span>0</span> pts → '+mark+'<span>0</span></div></div><div style="width:50%">'+(r.won?'<div class="cards">'+inv.stageCards.map((id,i)=>'<div style="animation-delay:'+(2.4+i*.18)+'s"><img src="'+safe(art(id))+'">'+(r.starReward?'★ ×1':'×3')+'</div>').join('')+'</div><h2>'+(r.starReward?'Star card added to your collection':'Added to your collection')+'</h2>': (r.rescued?'':'<svg aria-hidden="true" style="display:block;width:9cqw;margin:auto;fill:#99959c;stroke:#b6b2b7;stroke-width:.45" viewBox="0 0 24 24"><path d="M12 22C9 19 1 13 1 7a5.7 5.7 0 0 1 11-1.6A5.7 5.7 0 0 1 23 7c0 6-8 12-11 15Z"/></svg>')+'<h2>'+(r.rescued?'Emergency Extraction · Protected':'−1 Endurance')+'</h2>'+endurance+' Endurance remaining')+'</div></div><footer><span>'+num(score)+' total points<br>10 points = 1 Mark'+(inv.assetIncome?'<br>+'+num(inv.assetIncome)+' Marks from assets':'')+'</span><button>'+(r.won?'Supply Bureau ↗':failed?'Expedition results →':'Return to map')+'</button></footer>');
+ const b=r.breakdown||{};
+ const rows=[[r.won?'Victory':'Loss',b.victory??r.points],['Morale · '+num(r.morale),b.morale||0],['Speed · '+(r.timedTurns?r.speedPercent+'% time left':'—'),b.speed||0],['Turns played',r.turns]];
+ const {root,d}=panel(scene,'Stage '+(r.stage+1)+'　 /　 After action','<h1>'+(r.won?'Stage Cleared':r.forfeit?'Stage Forfeited':failed?'Expedition Ended':'Stage Lost')+'</h1><div class="pair"><div class="paper">'+rows.map(([label,n],i)=>'<div class="line" style="animation-delay:'+i*.26+'s">'+safe(label)+'<b>'+(i<3?'+':'')+num(n)+'</b></div>').join('')+'<div class="pay"><span>0</span> pts → '+mark+'<span>0</span></div></div><div style="width:50%">'+(r.won?'<div class="cards">'+inv.stageCards.map((id,i)=>'<div style="animation-delay:'+(2.4+i*.18)+'s"><img src="'+safe(art(id))+'">'+(r.starReward?'★ ×1':'×3')+'</div>').join('')+'</div><h2>'+(r.starReward?'Star card added to your collection':'Added to your collection')+'</h2>': (r.rescued?'':'<svg aria-hidden="true" style="display:block;width:9cqw;margin:auto;fill:#99959c;stroke:#b6b2b7;stroke-width:.45" viewBox="0 0 24 24"><path d="M12 22C9 19 1 13 1 7a5.7 5.7 0 0 1 11-1.6A5.7 5.7 0 0 1 23 7c0 6-8 12-11 15Z"/></svg>')+'<h2>'+(r.rescued?'Emergency Extraction · Protected':'−1 Endurance')+'</h2>'+endurance+' Endurance remaining')+'</div></div><footer><span>'+num(score)+' total points<br>100 points = 8 Marks'+(inv.assetIncome?'<br>+'+num(inv.assetIncome)+' Marks from assets':'')+'</span><button>'+(r.won?'Supply Bureau ↗':failed?'Expedition results →':'Return to map')+'</button></footer>');
  if(onContinue){
    let finished=false;
    const finish=()=>{if(finished)return;finished=true;d.close();d.remove();onContinue()};
@@ -110,8 +112,8 @@ function report(scene,r,inv,art,mark,score,endurance,failed,onContinue){
   if(d.isConnected&&f(1600)<1)requestAnimationFrame(tick);
  }requestAnimationFrame(tick);
 }
-function pack(scene,name,icon,cards,variant=0,copies=3){
- const {root}=panel(scene,'Supply Bureau','<h2>'+safe(name)+'</h2><div class="deck">'+cards.map(src=>'<div class="prize"><img src="'+safe(src)+'"><span>×'+copies+'</span></div>').join('')+'<div class="wrap"><div class="foil"><small>ALPINE</small>'+icon+safe(name)+'<small>03　 ×　 0'+copies+'</small></div></div></div><footer><span>'+(copies===3?'Nine':'Three')+' cards added to your collection</span><button>Continue</button></footer>');
+function pack(scene,name,icon,cards,variant=0,copies=2){
+ const {root}=panel(scene,'Supply Bureau','<h2>'+safe(name)+'</h2><div class="deck">'+cards.map(src=>'<div class="prize"><img src="'+safe(src)+'"><span>×'+copies+'</span></div>').join('')+'<div class="wrap"><div class="foil"><small>ALPINE</small>'+icon+safe(name)+'<small>0'+cards.length+'　 ×　 0'+copies+'</small></div></div></div><footer><span>'+(cards.length*copies)+' cards added to your collection</span><button>Continue</button></footer>');
  const cue=(ms,kind,i)=>setTimeout(()=>{if(root.host.isConnected)window.playExpeditionCue?.(kind,i)},ms);
  cue(variant===0?850:950,'tear');
  const wrap=root.querySelector('.wrap'),ease='cubic-bezier(.21,.85,.28,1)';
@@ -133,9 +135,9 @@ function pack(scene,name,icon,cards,variant=0,copies=3){
  }else animate(wrap,[{transform:'none'},{opacity:0,transform:variant===1?'rotateY(270deg) scale(.65)':'translateY(38cqw) rotate(-16deg)'}],950,720);
  root.querySelectorAll('.prize').forEach((el,i)=>{
   cue(1120+i*(variant===1?320:130),'fan',i);
-  const x=(i-1)*26;
+  const x=(i-(cards.length-1)/2)*26;
   const end='translateX('+x+'cqw)';
-  animate(el,[{opacity:0,transform:variant===1?end+' rotateY(90deg)':variant===0||variant===2?'translateY(5cqw) scale(.6)':'scale(.8)'},{opacity:1,transform:variant===0||variant===2?end+' translateY(-3cqw) rotate('+(i-1)*11+'deg)':end,offset:.72},{opacity:1,transform:end}],1120+i*(variant===1?320:130),850);
+  animate(el,[{opacity:0,transform:variant===1?end+' rotateY(90deg)':variant===0||variant===2?'translateY(5cqw) scale(.6)':'scale(.8)'},{opacity:1,transform:variant===0||variant===2?end+' translateY(-3cqw) rotate('+ (i-(cards.length-1)/2)*11+'deg)':end,offset:.72},{opacity:1,transform:end}],1120+i*(variant===1?320:130),850);
  });
 }
 window.ExpeditionShow={pack,report,matchup};

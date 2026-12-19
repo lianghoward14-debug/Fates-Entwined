@@ -49,7 +49,7 @@ try{
     }
     assert.equal(run.phase,'map');assert.equal(run.endurance,hearts);const r=run.lastResult;
     assert.equal(r.timedTurns,0);
-    assert.equal(r.points,Math.floor((1100+2*r.morale)/4));
+    assert.equal(r.points,250);
     assert.equal(run.score,run.history.reduce((sum,h)=>sum+h.points,0));
     assert.equal(run.lastResult.forfeit,true);
     assert.equal((await request('ally',id)).endurance,hearts);

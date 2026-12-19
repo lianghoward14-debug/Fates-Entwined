@@ -20,7 +20,8 @@ export function createPlacementPrior(state,player,entries){
     if(!card || !p.destination || !['SET_CARD','CONSOLIDATE_CARD','SET_CARD_FROM_DECK'].includes(command.type))return 0;
     let score=card.id==='137' && state.turn<state.maxTurns && !state.statuses.some(s=>s.type==='TIME_STOP' && s.playerIndex!==player)?6:0;
     const z=p.destination.z;
-    if(card.id==='parakeettoken')score+=9;
+    // The holder pays on their next draw, two side-turns from now.
+    if(card.id==='parakeettoken' && state.turn+2<=state.maxTurns)score+=9;
     if(command.type==='CONSOLIDATE_CARD' && entries.some(e=>e.z===z && e.card.id==='138' && controllerOf(e.card)===player
       && !e.card.faceDown && !isEffectSourceSuppressed(state,e) && !p.tributeIids?.includes(e.card.iid)))score+=5;
     // Leaving an empty square behind also restores Fate to every beneficiary.

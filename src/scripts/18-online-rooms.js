@@ -6907,7 +6907,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     }
     for(const event of events)if(event.type==='CARD_COUNTER_SET'
       && ['storyCounters','braveHorizonsCounters','deterranceCounters','boleslawCounters',
-        'santiagoSupporterCounters','infernoCounters'].includes(String(event.counterKey || ''))
+        'santiagoSupporterCounters','infernoCounters','gatchaCounters'].includes(String(event.counterKey || ''))
       && Number(event.value)>0
       && !/COST|SPEND|COPY|EXPEND|CALL_TO_ARMS/i.test(String(event.reason || ''))
       && !events.some(spent=>spent.type==='CARD_COUNTER_SPENT'
@@ -7903,6 +7903,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       const played = window.FateCharacterBoardEffects?.play(
         block.type === 'zoe' ? 'cage' : 'possibility',
         {iid:block.sourceIid}, {z:Number(block.z),r:Number(block.r),c:Number(block.c)});
+      if(block.type==='zoe')window.playSfx?.('zoeBlock');
       if(played || block.type !== 'carolyn') continue;
       const soundKey = 'carolyn-square:' + key(block);
       if(typeof window.playCarolynLockSfx === 'function') window.playCarolynLockSfx(soundKey);

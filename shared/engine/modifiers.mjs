@@ -89,7 +89,7 @@ export function isEffectSourceSuppressed(state, value){
   if(card.statuses?.includes('HAUNTED_NO_EFFECTS')) return true;
   if(isEffectImmutable(card)) return false;
   if(card.statuses?.includes('EFFECTS_SUPPRESSED')) return true;
-  if(entry && structuralCardType(state, card) === 'Supporter'
+  if(entry && !isImmuneToOpponentEffects(card,state) && structuralCardType(state, card) === 'Supporter'
     && (state.statuses || []).some(status=>status.type === 'TIMED_PLAYER_STATUS'
       && status.statusType === 'SUPPORTER_EFFECTS_BLOCKED'
       && Number(status.playerIndex) === controllerOf(card)

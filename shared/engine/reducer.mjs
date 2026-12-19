@@ -468,7 +468,7 @@ function supporterEffectBlock(state, card, playerIndex, resuming = false){
   }
   if(structuralCardType(state, card) === 'Supporter'){
     const status = activeTimedPlayerStatus(state, 'SUPPORTER_EFFECTS_BLOCKED', playerIndex);
-    if(status){
+    if(status && !isImmuneToOpponentEffects(card,state)){
       return status;
     }
   }
@@ -921,7 +921,7 @@ function openInstructionPrompt(state, frame, instruction, ctx){
       instruction.landscapeChoices !== true
       || (option.value !== state.landscapeId && !landscapeChangeBlockReason(state, option.value))
     ).filter(option=>!instruction.excludeLocal || option.value !== frame.locals[instruction.excludeLocal]);
-    if(instruction.statusChoices) options=clearableStatusChoices(state);
+    if(instruction.statusChoices) options=clearableStatusChoices(state,frame.controller);
     if(instruction.moralePaymentStep){
       const maximum=Math.floor(Math.max(0,Number(state.moralePressure?.morale?.[frame.controller])||0)/15);
       options=Array.from({length:maximum+1},(_,i)=>({value:String(i*15),label:i?'Pay '+(i*15)+' Morale — Draw '+i:'Do not pay'}));
@@ -1265,9 +1265,9 @@ function runEffectStack(state, ctx){
       }
       frame.instructionIndex++;continue;
     }
-    if(instruction?.kind==='CHOOSE_OPTION' && instruction.statusChoices && !clearableStatusChoices(state).length){frame.locals[instruction.local]=null;frame.instructionIndex++;continue;}
+    if(instruction?.kind==='CHOOSE_OPTION' && instruction.statusChoices && !clearableStatusChoices(state,frame.controller).length){frame.locals[instruction.local]=null;frame.instructionIndex++;continue;}
     if(instruction?.kind==='TANAKA_CLEAR'){
-      const chosen=clearableStatusChoices(state).find(s=>s.value===String(frame.locals.clearedStatus));
+      const chosen=clearableStatusChoices(state,frame.controller).find(s=>s.value===String(frame.locals.clearedStatus));
       if(chosen){
         const removed=clearChosenStatus(state,chosen);
         ctx.events.push({type:'STATUS_REMOVED',statusId:removed.statusId,statusType:removed.statusType||removed.type,sourceIid:frame.sourceIid,playerIndex:removed.playerIndex});
@@ -1770,11 +1770,12 @@ function runEffectStack(state, ctx){
         ctx.events.push({type:'EFFECT_CONDITION_UNMET',sourceIid:frame.sourceIid,semanticSourceCardId:'bh25',reason:'TURN_BEFORE_18'});
         continue;
       }
-      const eligibleIds = new Set(['15','46','86','95','100','106','109','bh02','bh08','bh01','130']);
+      const eligibleIds = new Set(['15','46','95','100','106','109','bh02','bh08','bh01','130','142']);
       const sources = boardEntries(state).filter(entry=>
         String(entry.card.iid || '') !== String(frame.sourceIid || '')
         && controllerOf(entry.card) === controllerOf(engineerEntry.card)
         && eligibleIds.has(runtimeRuleId(entry.card))
+        && (runtimeRuleId(entry.card)!=='142' || (entry.card.counters?.parasiteTarget && findBoardCard(state,entry.card.counters.parasiteTarget)))
         && (runtimeRuleId(entry.card) !== '109' || !entry.card.faceDown)
         && (runtimeRuleId(entry.card) !== '130' || [entry.card.counters?.elementalAffiliationA,entry.card.counters?.elementalAffiliationB].every(Boolean))
         && !isEffectSourceSuppressed(state, entry)
@@ -1809,9 +1810,8 @@ function runEffectStack(state, ctx){
             if(id === 'bh08') target.card.counters.wintertideTriggerCount = Math.max(0, Number(target.card.counters.wintertideTriggerCount) || 0) + 1;
             applyResolvedEffectOperation(ctx,{type:'MODIFY_FATE',targetIid:target.card.iid,amount,permanentFateGain:id !== 'bh08',sourceIid:entry.card.iid,sourceController:owner,semanticSourceCardId:id,reason:'ENGINEERS_AMBITION_FORCED_PROC',bypassReaction:true,presentationDelayMs:3500},frame);
           }
-        }else if(id === '86'){
-          applyResolvedEffectOperation(ctx,{type:'DRAW_CARD',playerIndex:owner,count:1,activatedEffect:true,sourceIid:entry.card.iid,sourceController:owner,semanticSourceCardId:id,reason:'ENGINEERS_AMBITION_FORCED_PROC'},frame);
-          applyResolvedEffectOperation(ctx,{type:'MODIFY_FATE',targetIid:entry.card.iid,amount:2,sourceIid:entry.card.iid,sourceController:owner,semanticSourceCardId:id,reason:'ENGINEERS_AMBITION_FORCED_PROC',bypassReaction:true,presentationDelayMs:3500},frame);
+        }else if(id === '142'){
+          resolveParasite(ctx,entry,owner);
         }else if(id === '109'){
           applyResolvedEffectOperation(ctx,{type:'ROLL_FATE_DIE',targetIid:entry.card.iid,
             sourceIid:entry.card.iid,sourceController:owner,semanticSourceCardId:id,
@@ -1834,8 +1834,7 @@ function runEffectStack(state, ctx){
             applyOperation(ctx,{type:'SET_CARD_COUNTER',targetIid:entry.card.iid,counterKey:'triggeredFateHistoryTotal',
               value:Math.max(0,Number(entry.card.counters?.triggeredFateHistoryTotal)||0)+1,sourceIid:entry.card.iid});
           }
-          for(const target of boardEntries(state).filter(candidate=>candidate.z===entry.z
-            && canTarget(state,entry.card,candidate.card,{type:'MODIFY_FATE',sourceController:owner,
+          for(const target of zoneTargets.filter(candidate=>canTarget(state,entry.card,candidate.card,{type:'MODIFY_FATE',sourceController:owner,
               sourceIid:entry.card.iid,targetIid:candidate.card.iid}).ok)){
             applyResolvedEffectOperation(ctx,{type:'MODIFY_FATE',targetIid:target.card.iid,amount:1,
               sourceIid:entry.card.iid,sourceController:owner,semanticSourceCardId:id,
@@ -1932,6 +1931,24 @@ function resolveElViajeDelHombrePinaTurn(state, ctx){
       });
     }
   }
+}
+
+function resolveParasite(ctx,source,owner){
+  const state=ctx.state;
+  const id=source.card.counters?.parasiteTarget;
+  if(!id||controllerOf(source.card)!==owner||isEffectSourceSuppressed(state,source))return;
+  const target=findBoardCard(state,id);
+  if(!target||id===source.card.iid)return;
+  if(Number(target.card.currentFate)<=0||effectiveFate(state,target)<=0){
+    for(const cardIid of [source.card.iid,id])ctx.events.push({type:'PARASITE_OVERLAY',sourceIid:source.card.iid,cardIid});
+    return;
+  }
+  const op={type:'MODIFY_FATE',sourceIid:source.card.iid,sourceController:owner,reason:'SOCIETAL_PARASITE'};
+  const loss={...op,targetIid:id,amount:-1},gain={...op,targetIid:source.card.iid,amount:1};
+  if(!inspectOperation(state,loss).ok||!inspectOperation(state,gain).ok)return;
+  const before=target.card.currentFate;
+  applyOperation(ctx,loss);
+  if(target.card.currentFate<before)applyOperation(ctx,gain);
 }
 
 function completeEndTurn(state, ctx, actorIndex){
@@ -2051,25 +2068,19 @@ function completeEndTurn(state, ctx, actorIndex){
     if(!stopped && !parasitesProcessed){
       parasitesProcessed=true;
       for(const source of boardEntries(state)){
-        const id=source.card.counters?.parasiteTarget;
-        if(!id||controllerOf(source.card)!==state.activePlayer||isEffectSourceSuppressed(state,source))continue;
-        const target=findBoardCard(state,id);
-        if(!target||id===source.card.iid)continue;
-        if(Number(target.card.currentFate)<=0||effectiveFate(state,target)<=0){
-          for(const cardIid of [source.card.iid,id])ctx.events.push({type:'PARASITE_OVERLAY',sourceIid:source.card.iid,cardIid});
-          continue;
-        }
-        const op={type:'MODIFY_FATE',sourceIid:source.card.iid,sourceController:state.activePlayer,reason:'SOCIETAL_PARASITE'};
-        const loss={...op,targetIid:id,amount:-1},gain={...op,targetIid:source.card.iid,amount:1};
-        if(!inspectOperation(state,loss).ok||!inspectOperation(state,gain).ok)continue;
-        const before=target.card.currentFate;
-        applyOperation(ctx,loss);
-        if(target.card.currentFate<before)applyOperation(ctx,gain);
+        resolveParasite(ctx,source,state.activePlayer);
       }
     }
     if(!stopped) for(const bird of state.players[state.activePlayer].hand.filter(c=>c.id==='parakeettoken')){
+      const before=state.moralePressure?.morale?.[state.activePlayer] ?? 0;
       applyOperation(ctx,{type:'MODIFY_MORALE',playerIndex:state.activePlayer,amount:-5,sourceIid:bird.iid,
         sourceController:1-state.activePlayer,semanticSourceCardId:'138',reason:'POKING_ATTACK'});
+      const dealt=Math.max(0,before-(state.moralePressure?.morale?.[state.activePlayer] ?? before));
+      const source=bird.parakeetSourceIid && findCard(state,bird.parakeetSourceIid)?.card;
+      if(source && dealt){
+        source.counters ||= {};
+        source.counters.parakeetDamage=(source.counters.parakeetDamage || 0)+dealt;
+      }
     }
     applyOperation(ctx, {type:'DRAW_CARD', playerIndex:state.activePlayer, count:headmaster ? (merchantDrawSkipped||stopped?1:2) : 1, activatedEffect:false});
   }
@@ -2638,6 +2649,14 @@ function resolvePrompt(state, ctx, actorIndex, payload){
     frame.waitingFor = null;
     state.pendingPrompt = null;
     ctx.events.push({type:'PROMPT_RESOLVED', promptId:prompt.promptId, selectedIids:selected});
+    if(frame.program[frame.instructionIndex]?.kind==='PARASITE_LINK' && selected.length===1){
+      const reactions=targetReactionOptions(state,frame,{targetIid:selected[0]});
+      if(reactions.length){
+        openReactionPrompt(state,frame,reactions,'LINK_TARGET');
+        ctx.events.push({type:RULE_EVENT_TYPES.CARD_TARGETED,sourceIid:frame.sourceIid,targetIid:selected[0]});
+        return;
+      }
+    }
     runEffectStack(state, ctx);
     return;
   }

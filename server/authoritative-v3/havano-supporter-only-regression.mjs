@@ -18,7 +18,7 @@ function fixture(sourceId){
   return {result,source};
 }
 
-for(const id of ['47','53','114']){
+for(const id of ['47','53','114','129','140']){
   const {result,source}=fixture(id);
   assert.equal(result.state.pendingPrompt?.type,'REACTION',`${id} must offer Havano`);
   const option=result.state.pendingPrompt.options.find(value=>value.kind==='HAVANO');
@@ -84,4 +84,23 @@ for(const id of ['47','53','114']){
     'Story Never Ends must not offer Havano when it selects an opposing card');
 }
 
+for(const side of [0,1]){
+  const state=createInitialState({matchId:'parasite',seed:'link',handSize:99,cardDefinitions:definitions,
+    players:[{id:'p0',deckIds:['142','32']},{id:'p1',deckIds:['79','32']}]});
+  const hand=state.players[side].hand;
+  const target=hand.splice(hand.findIndex(c=>c.id==='32'),1)[0];
+  state.board[0][side?0:2][1]=target;
+  const play=(s,p,n,type,payload)=>{
+    const result=reduceCommand(s,command(s,'p'+p,n,type,payload),{playerIndex:p});
+    assert(result.ok,JSON.stringify(result.rejection));return result.state;
+  };
+  let s=play(state,0,1,'SET_CARD',{cardIid:state.players[0].hand.find(c=>c.id==='142').iid,destination:{z:0,r:2,c:0}});
+  s=play(s,0,2,'ANSWER_PROMPT',{promptId:s.pendingPrompt.promptId,selectedIid:target.iid});
+  if(side){
+    assert(s.pendingPrompt?.options.some(o=>o.kind==='HAVANO'));
+    assert(!s.board[0][2][0].counters.parasiteTarget);
+    s=play(s,1,3,'ANSWER_PROMPT',{promptId:s.pendingPrompt.promptId,choice:'DECLINE'});
+  }
+  assert.equal(s.board[0][2][0].counters.parasiteTarget,target.iid);
+}
 console.log('PASS Havano suppresses opponent-facing Supporters, including passive entries');

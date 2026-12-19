@@ -23,7 +23,7 @@ export function pandaCoinRule(decks){
 }
 const statusNames={SUPPORTER_EFFECTS_BLOCKED:'Semper Fidelis',MORALE_DAMAGE_INFLICTED_ZERO:'Shield Wall',ZONE_ACTIONS_BLOCKED:'Artillery Distance',FORT_CALVIN_WATCHER:'Fort Calvin Watcher',CONSOLIDATION_COST_MODIFIER:'Administrative Bloat',PAMPERED_KITTY:'Pampered Kitty',MOVEMENT_GRANT:'Movement Grant',RIVERA_AFFILIATION_BONUS:'Affiliation Bonus',FACE_DOWN_CONSOLIDATION_PERMISSION:'Hidden Consolidation',DRAW_PHASE_LOCKED:'Draw Phase Locked',MERCHANT_DRAW_PENALTY:'Merchant Draw Penalty'};
 const title=value=>String(value||'Status effect').toLowerCase().replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
-export function clearableStatusChoices(state){
+export function clearableStatusChoices(state,viewer=state.activePlayer){
   const choices=(state.statuses||[]).flatMap((s,index)=>{
     const type=s.statusType||s.type;
     // Usage ledgers and pending deliveries are game bookkeeping, not effects.
@@ -32,9 +32,15 @@ export function clearableStatusChoices(state){
     const name=YACHIMATA_STATUS[type]?.name||statusNames[type]||title(type);
     return [{value:String(index),label:name,playerIndex:type==='MORALE_DAMAGE_INFLICTED_ZERO'?s.sourceController:s.playerIndex??s.sourceController,
       description:YACHIMATA_STATUS[type]?.description||title(type),sourceIid:s.sourceIid,
-      statusId:s.statusId,positive:!['SUPPORTER_EFFECTS_BLOCKED','ZONE_ACTIONS_BLOCKED','FORT_CALVIN_WATCHER','CONSOLIDATION_COST_MODIFIER','POISON_POISON_FRUIT','POOP_THROW'].includes(type)}];
+      statusId:s.statusId,positive:!s.negative && !['SUPPORTER_EFFECTS_BLOCKED','ZONE_ACTIONS_BLOCKED','FORT_CALVIN_WATCHER','CONSOLIDATION_COST_MODIFIER','POISON_POISON_FRUIT','POOP_THROW','TIME_STOP','MERCHANT_DRAW_DENIAL'].includes(type)}];
   });
   for(const card of state.board.flat(2).filter(Boolean)){
+    const side=card.controller??card.owner;
+    if((card.faceDown || card.counters?.umbrellaPrivate) && side!==viewer)continue;
+    if(card.counters?.umbrellaReady){
+      choices.push({value:'umbrella:'+card.iid,label:'Mobile Umbrella',description:'Remove the next single-card redirection.',
+        playerIndex:side,cardIid:card.iid,cardStatus:'MOBILE_UMBRELLA',positive:true});
+    }
     for(const status of card.statuses||[]){
       if(!['EFFECTS_SUPPRESSED','IMMUNE_TO_OPPONENT_EFFECTS','IMMUNE_TO_ALL_EFFECTS','CANNOT_MOVE','CANNOT_CONSOLIDATE'].includes(status))continue;
       choices.push({value:`card:${card.iid}:${status}`,label:`${card.name}: ${title(status)}`,description:'Clear this status from the card.',playerIndex:card.controller??card.owner,cardIid:card.iid,cardStatus:status,positive:status.startsWith('IMMUNE')});
@@ -50,7 +56,8 @@ export function clearChosenStatus(state,choice){
   if(choice.cardIid){
     const card=state.board.flat(2).find(c=>c?.iid===choice.cardIid);
     if(!card)return null;
-    card.statuses=card.statuses.filter(s=>s!==choice.cardStatus);
+    if(choice.cardStatus==='MOBILE_UMBRELLA')card.counters.umbrellaReady=0;
+    else card.statuses=card.statuses.filter(s=>s!==choice.cardStatus);
     return {type:choice.cardStatus,playerIndex:choice.playerIndex,cardIid:card.iid};
   }
   if(choice.value.startsWith('square:'))return state.geometry.squareStatuses.splice(Number(choice.value.slice(7)),1)[0];

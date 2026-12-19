@@ -29,7 +29,8 @@ import {createNewPublicDeckPrior} from './new-public-deck-heuristics.mjs';
 export function createCommandOrderer(state,player,personality='balanced'){
   const entries=boardEntries(state);
   const cards=new Map([...entries.map(e=>e.card),...state.players.flatMap(p=>[...(p.hand || []),...(p.deck || []),...(p.discard || [])])].map(card=>[card.iid,card]));
-  const margins=[0,1,2].map(z=>zoneScore(state,z,player)-zoneScore(state,z,1-player));
+  const enemyScores=[0,1,2].map(z=>zoneScore(state,z,1-player));
+  const margins=enemyScores.map((enemy,z)=>zoneScore(state,z,player)-enemy);
   const own=entries.filter(e=>controllerOf(e.card)===player);
   const erbs=own.filter(e=>e.card.id==='40' && !e.card.faceDown && !e.card.statuses?.includes('EFFECTS_SUPPRESSED'));
   const armed=erbs.some(e=>e.card.statuses?.includes('NEXT_DRAW_GAINS_6'));
@@ -270,6 +271,12 @@ export function createCommandOrderer(state,player,personality='balanced'){
       // A replacement only adds the difference over the sacrificed Fate.
       const spent=(p.tributeIids||[]).reduce((sum,id)=>sum+(zonesById.get(id)===z?Number(cards.get(id)?.currentFate||0):0),0);
       const delta=command.type==='MOVE_CARD' && zonesById.get(card?.iid)===z ? 0 : gain-spent;
+      if(command.type==='CONSOLIDATE_CARD' || command.type==='SET_CARD'){
+        const net=gain-(p.tributeIids?.length ? departureValue(p.tributeIids) : 0);
+        const pressure=Math.min(1,enemyScores[z]/12);
+        const close=Math.max(0,1-Math.abs(margin)/Math.max(12,gain+6));
+        score+=Math.max(0,net)*(.45+.65*pressure*close);
+      }
       if(margin<=0 && margin+delta>0)score+=4;
       else if(margin<0 && margin+delta===0)score+=2;
       else if(margin>0 && margin+delta<=0)score-=4;

@@ -60,7 +60,7 @@
 .jr-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:18px}
 .jr-groups article{background:#132530;padding:20px;border-top:3px solid #86b9b4}.jr-groups article:first-child{background:#363d31;border-color:#ada881}.jr-groups article:last-child{background:#422f38;border-color:#bd856e}
 .jr-groups h3{font-size:22px}.jr-offer{padding:20px 0;border-top:1px solid #af986255}.jr-offer p{color:#c2bdac;margin:7px 0}.jr-screen .jr-offer button{padding:9px;gap:5px;background:#13222b;color:#e0c48a}
-.jr-pack{display:flex;justify-content:center;align-items:center;height:220px}.jr-pack img{width:36%;max-width:125px;margin:0 -6%;box-shadow:0 6px 15px #0008;transform:rotate(-12deg)}.jr-pack img:last-child{transform:rotate(12deg)}.jr-pack img:nth-child(2){z-index:1;transform:translateY(-12px)}
+.jr-pack{display:flex;justify-content:center;align-items:center;height:220px}.jr-pack img{width:36%;max-width:125px;margin:0 -2%;box-shadow:0 6px 15px #0008;transform:rotate(-9deg)}.jr-pack img:last-child{z-index:1;transform:rotate(9deg)}
 @media(max-width:1150px){.jr-route .jr-roster small,.jr-route i{display:none}.jr-roster{gap:6px}.jr-route article{padding:8px;gap:8px}.jr-roster strong{font-size:14px}}
 @media(max-width:800px){.jr-mast,.jr-roster{flex-wrap:wrap}.jr-route{display:flex;flex-direction:column;overflow:auto}.jr-route>section{min-height:380px}.jr-route aside{min-height:350px}.jr-route article{flex:1 1 160px}}
 
@@ -513,3 +513,9 @@
   position:relative;inset:auto;transform:rotate(-2deg);width:fit-content;
   margin:0;padding:5cqh 5cqw;font-size:min(5.8cqw,8cqh);line-height:1.28;
 }
+
+.campaign-ui .buff-pager{display:flex;align-items:center;gap:.6vw;justify-content:space-between;min-width:0;max-height:none}
+.campaign-ui .buff-pager>div>:not(:first-child){display:none}
+.campaign-ui .buff-pager button{background:transparent;border:none;box-shadow:none;padding:0 .25em;color:#76482c;font: bold 1.6vw Georgia;cursor:pointer}
+.campaign-ui .buff-pager .dispatch-paper{background:none;box-shadow:none;padding:0;transform:none;min-height:0}
+.campaign-ui .buff-pager .dispatch-paper:before,.campaign-ui .buff-pager .dispatch-paper:after{display:none}

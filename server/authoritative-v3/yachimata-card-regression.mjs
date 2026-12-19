@@ -127,6 +127,13 @@ for(const hidden of [false,true]){
  s=act(s,0,'SET_CARD',{cardIid:s.players[0].hand[0].iid,destination:{z:0,r:2,c:0},faceDown:hidden});
  const guard=s.board[0][2][0];
  assert(guard.counters?.umbrellaReady);
+ const copy=structuredClone(s);
+ const umbrella=clearableStatusChoices(copy,0).find(o=>o.cardStatus==='MOBILE_UMBRELLA');
+ assert(umbrella);
+ assert.equal(clearableStatusChoices(copy,1).some(o=>o.cardStatus==='MOBILE_UMBRELLA'),!hidden);
+ clearChosenStatus(copy,umbrella);
+ assert.equal(copy.board[0][2][0].counters.umbrellaReady,0);
+ assert.equal(copy.board[0][2][0].faceDown,hidden);
  s=act(s,0,'END_TURN');
  s=set(s,1,'142');
  assert(!s.pendingPrompt.eligibleIids.includes(s.board[0][0][0].iid));
@@ -169,5 +176,25 @@ for(const hidden of [false,true]){
    assert.deepEqual(hand.sort(),before[i].sort());
    assert(projectFourPlayerState(s,'p'+i).state.statuses.some(x=>x.type==='POOP_THROW' && x.activeFromTurn===s.turn));
  });
+}
+for(const targetSeat of [0,1,2]){
+ const guardSeat=(targetSeat+1)%3;
+ let s=createFourPlayerState({matchId:'umbrella-team',seed:'four',handSize:6,cardDefinitions:cards,
+   players:[0,1,2,3].map(i=>({id:'p'+i,kind:'human',deckIds:['141','142','32','33','34','35']}))});
+ function play(seat,type,payload={}){
+   const r=reduceFourPlayerCommand(s,command(s,'p'+seat,++seq,type,payload),{playerId:'p'+seat});
+   assert(r.ok,JSON.stringify(r.rejection));s=r.state;
+ }
+ function deploy(seat,id,c){
+   const cardIid=projectFourPlayerState(s,'p'+seat).state.players[seat===3?1:0].hand.find(card=>card.id===id).iid;
+   play(seat,'SET_CARD',{cardIid,destination:{z:0,r:seat===3?0:2,c},faceDown:id==='141'});
+   return cardIid;
+ }
+ const guard=deploy(guardSeat,'141',0),victim=deploy(targetSeat,'32',1);
+ for(const seat of [0,1,2])play(seat,'END_TURN');
+ deploy(3,'142',0);
+ play(3,'ANSWER_PROMPT',{promptId:s.pendingPrompt.promptId,selectedIid:victim});
+ assert.equal(s.board[0][0][0].counters.parasiteTarget,guard);
+ assert.equal(s.board[0][2][0].counters.umbrellaReady,0);
 }
 console.log('Shield Wall and Yachimata rule regressions passed.');

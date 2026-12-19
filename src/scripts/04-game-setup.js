@@ -308,13 +308,13 @@ function startGame(vsAI=false, options={}) {
   if(!tutorialRunning && !keepHowardDevMode && useHostDeckInFreePlay()) G.p2Deck = [...G.p1Deck];
   if(options.expedition){
     const e=G._expedition;
-    G._selectedAI={name:e.stage.bossCharacterName,style:e.stage.style,deck:e.boss,elo:600};
+    G._selectedAI={name:e.stage.bossCharacterName,profileImg:e.stage.bossPhotoURL,style:e.stage.style,deck:e.boss,elo:600};
     G.p2Deck=e.boss.slice();G.players[1].name=e.stage.bossCharacterName||e.stage.bossName;
     G._devRewardsDisabled=true;G._freePlayGameSettings=null;
     G._onlineGameSong=e.stage.landscapeId.replace('igb','board');
   }
   initGameState();
-  G._aiFateMultiplier = options.expedition ? ((G._expedition.stage.fatePercent ?? (G._expedition.milestone?125:100))/100) : vsAI ? getAIFateMultiplier(G._selectedAI) : 1;
+  G._aiFateMultiplier = options.expedition ? ((G._expedition.stage.fatePercent ?? (G._expedition.milestone?135:100))/100) : vsAI ? getAIFateMultiplier(G._selectedAI) : 1;
   if(options.tutorialPractice === true && typeof options.prepareOpening === 'function') options.prepareOpening();
   // The replacement authoritative screen is incomplete and remains an explicit
   // test route. Ordinary AI matches continue through the shipping renderer.
@@ -488,6 +488,7 @@ if(typeof document !== 'undefined' && !window.__fateHowardDevCommandInstalled) {
 function getAIProfileImg(ai, shape='circle') {
   if(!ai) return null;
   const name = String(ai.name || ai.username || 'ai');
+  if(G?._expedition?.stage?.bossCharacterName===name && G._expedition.stage.bossPhotoURL)return G._expedition.stage.bossPhotoURL;
   const pools = [];
   if(typeof AI_OPPONENTS !== 'undefined' && Array.isArray(AI_OPPONENTS)) pools.push(AI_OPPONENTS);
   if(typeof MONTHLY_AI_OPPONENTS !== 'undefined' && Array.isArray(MONTHLY_AI_OPPONENTS)) pools.push(MONTHLY_AI_OPPONENTS);

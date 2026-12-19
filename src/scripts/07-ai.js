@@ -4421,7 +4421,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
 
   if(typeof applyRiveraBuffToPlacedCard === 'function') applyRiveraBuffToPlacedCard(inst, inst.owner);
 
-  if(G.oppSuppressedNextTurn && G.suppressTarget===cp && inst.type === 'Supporter' && !isFullyEffectImmuneCard(inst)) {
+  if(isPlayerSupporterEffectsSuppressed(cp) && inst.type === 'Supporter' && !isFullyEffectImmuneCard(inst)) {
     if(typeof triggerMajaMischievousActivities === 'function') triggerMajaMischievousActivities(opp, {mode:'suppressed', sourceCard:inst});
     showBlockedAnimation('Effect SUPPRESSED - Semper Fidelis');
     return;
@@ -4689,8 +4689,8 @@ async function aiTriggerWhenSet(inst, z, r, c) {
         G.blockedCells.push({z,r:best.r,c:best.c,type:'zoe',owner:cp,blockedPlayer:opp,sourceIid:inst.iid});
         
         if(typeof showBlockVisual === 'function') showBlockVisual(z,best.r,best.c,'zoe');
-        const cagePlayed = window.FateCharacterBoardEffects?.play('cage', {iid:inst.iid}, {z,r:best.r,c:best.c});
-        if(!cagePlayed && typeof playSfx === 'function') playSfx('zoeBlock');
+        window.FateCharacterBoardEffects?.play('cage', {iid:inst.iid}, {z,r:best.r,c:best.c});
+        if(typeof playSfx === 'function') playSfx('zoeBlock');
         if(typeof refreshStatusEffectsNow === 'function') refreshStatusEffectsNow();
         log('p2',`AI: Zoe locked Zone ${z+1} row ${best.r+1} col ${best.c+1}`);
       }
@@ -5479,7 +5479,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     case '54': { // Wolf Creek: reposition the formation without opening a human picker
       const candidates = [];
       (G.board[z] || []).forEach((row, rr)=>row && row.forEach((fieldCard, cc)=>{
-        if(!fieldCard || window.isFourPlayerAIProtected?.(fieldCard) || fieldCard.owner !== cp || fieldCard.iid === inst.iid || fieldCard.cantBeMoved) return;
+        if(!fieldCard || window.isFourPlayerAIProtected?.(fieldCard) || fieldCard.owner !== cp || fieldCard.iid === inst.iid || !isWolfCreekMoveCandidateCard(fieldCard,cp)) return;
         candidates.push({card:fieldCard, z, r:rr, c:cc});
       }));
       if(!candidates.length) break;
@@ -5513,6 +5513,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       const destination = options[0];
       G.board[source.z][source.r][source.c] = null;
       G.board[destination.z][destination.r][destination.c] = source.card;
+      wolfCreekVoyagerReward(source.card);
       if(typeof markMovementEffectFlash === 'function') markMovementEffectFlash(source.card, 'movement:wolf-creek-ai:' + String(source.card.iid || source.card.id) + ':' + String(G.turn || 0));
       if(typeof triggerRozsiPassive === 'function') triggerRozsiPassive(source.card, destination.z);
       log('p2','AI: Wolf Creek repositioned ' + source.card.name + ' into Zone ' + (destination.z + 1));
@@ -6101,6 +6102,11 @@ async function aiRunEffect(card, z, r, c, options = {}) {
         targets.sort((a,b)=>aiOpponentCardDecisionFate(b.card,b.z)-aiOpponentCardDecisionFate(a.card,a.z));
         const dest = openCells[0];
         const target = targets[0];
+        const state=G,turn=G.turn;
+        try{await window.FateJuanCarlosTargetFx?.play(card,target.card,{z,r:dest.r,c:dest.c});}
+        catch(err){console.warn('Juan Carlos animation failed',err);}
+        if(G!==state||G.turn!==turn)break;
+        if(G.board[target.z][target.r][target.c]!==target.card||G.board[z][dest.r][dest.c])break;
         G.board[target.z][target.r][target.c] = null;
         G.board[z][dest.r][dest.c] = target.card;
         if(typeof markMovementEffectFlash === 'function') markMovementEffectFlash(target.card, 'movement:juan-ai:' + String(target.card.iid || target.card.id) + ':' + String(G.turn || 0));

@@ -1,4 +1,4 @@
-import {playerForSeat} from './four-player-seats.mjs';
+import {playerForSeat,seatsOnSide} from './four-player-seats.mjs';
 import {cloneSerializable} from './serialization.mjs';
 import {effectiveFate, isEffectSourceSuppressed} from './modifiers.mjs';
 import {zoneScore} from './scoring.mjs';
@@ -21,6 +21,16 @@ function hiddenSource(state, iid, viewer){
   return source?.faceDown === true && (viewer == null || Number(source.controller ?? source.owner) !== Number(viewer));
 }
 function boardProjection(state, viewer){
+  const held=new Map();
+  for(const side of [0,1]){
+    const holders=state.fourPlayer ? seatsOnSide(side,state).map(id=>playerForSeat(state,id)) : [state.players[side]];
+    for(const holder of holders) for(const bird of holder.hand){
+      if(bird.id==='parakeettoken' && bird.parakeetSourceIid){
+        const key=side+':'+bird.parakeetSourceIid;
+        held.set(key,(held.get(key)||0)+1);
+      }
+    }
+  }
   return state.board.map((zone,z)=>zone.map((row,r)=>row.map((card,c)=>{
     if(!card) return null;
     const fate = effectiveFate(state, {card, zone:'board', z, r, c});
@@ -29,6 +39,8 @@ function boardProjection(state, viewer){
       name:'Face-down card', img:'back.png', statuses:[], counters:{}, _authoritativeFate:fate
     };
     const projected = {...cloneSerializable(card), ...flowerPickingProjection(state, card), _authoritativeFate:fate};
+    const count=held.get((1-(card.controller??card.owner))+':'+card.iid);
+    if(count || card.id==='138') (projected.counters ||= {}).parakeetsHeld=count || 0;
     if(projected.counters?.umbrellaPrivate && Number(card.controller??card.owner)!==viewer){
       delete projected.counters.umbrellaPrivate;
       delete projected.counters.umbrellaReady;

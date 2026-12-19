@@ -7,7 +7,7 @@
     if(!window.fateAuthorityV3Beta?.campaignRequest)throw Error('The campaign connection is still loading.');
     return window.fateAuthorityV3Beta.campaignRequest(path,options);
   };
-  const local=()=>import(new URL('src/scripts/campaign/local.mjs?v=clock4',document.baseURI).href);
+  const local=()=>import(new URL('src/scripts/campaign/local.mjs?v=performance6',document.baseURI).href);
   const api=async(path='',options={})=>{
     const saves=await local(),id=path.split('/')[0];
     if(!path&&!options.method){
@@ -103,7 +103,8 @@
     return buffs;
   }
   function ownBuffs(){
-    return buffList().map(([who,effect],i)=>'<article class="dispatch-paper" title="'+esc(who)+'"><strong>'+(effect==='No active buffs'?'Party':'Buff '+String(i+1).padStart(2,'0'))+'</strong>'+esc(effect).replace(/^(\+\d+) /,'<b>$1</b> ')+'</article>').join('');
+    const notes=buffList().map(([who,effect],i)=>'<article class="dispatch-paper" title="'+esc(who)+'"><strong>'+(effect==='No active buffs'?'Party':'Buff '+String(i+1).padStart(2,'0'))+'</strong>'+esc(effect).replace(/^(\+\d+) /,'<b>$1</b> ')+'</article>').join('');
+    return buffList().length>1?'<article class="dispatch-paper">'+buffPager(notes)+'</article>':notes;
   }
   function commanderFor(st,index){
     const pool=typeof CARDS==='undefined'?[]:CARDS.filter(c=>c.cinematicPortrait||c.pfpId);
@@ -135,7 +136,7 @@
       <div class="dispatch-shell landscape-dispatch">${partyRail()}<main>
       <div class="dispatch-board"><aside class="dispatch-opponent ${points===null?"":"stage-done"}" >${points===null?"":completedNote(points)}<img class="brief-scene" src="ingamebackgrouds/${esc(landscape)}.png" alt="">
       <img src="${esc(portrait)}" alt=""><div><small>OPPOSING COMMANDER</small><h3>${esc(name)}</h3>
-      <span>${esc(st.bossDescription)}</span><p>${st.morale} Morale</p>${st.fatePercent>100||index===7?'<div class="milestone-notice">AI zone Fate ×'+((st.fatePercent||125)/100).toFixed(2)+(index===7?'　·　★ Win one random Star card':'')+'</div>':''}</div></aside>
+      <span>${esc(st.bossDescription)}</span><p>${st.morale} Morale</p>${st.fatePercent>100||index===7?'<div class="milestone-notice">AI zone Fate ×'+((st.fatePercent||135)/100).toFixed(2)+(index===7?'　·　★ Win one random Star card':'')+'</div>':''}</div></aside>
       <section><article class="dispatch-paper"><strong>${esc(landscapeInfo?.name||st.name)}</strong>${esc(landscapeInfo?.description||'')}</article>${ownBuffs()}</section></div>
       </main></div>`;
     const controls=[button('Back to map',()=>{selectedStage=null;render();})];
@@ -162,11 +163,24 @@
   }
 
   const mark='<svg width="28" height="28" viewBox="0 0 40 40" fill="#30292b" stroke="#daba79" stroke-width="2"><path d="M12 2H28L38 12V28L28 38H12L12 38 2 28V12Z"/><path d="M10 29V14L20 23 30 14V29M20 8V16"/></svg>';
-  const perks={morale:'+30 party Morale',fate:'+10 Fate in each zone',hand:'+3 opening cards',heart:'+1 party Endurance',scout:'Reveal the next opponent’s deck',ward:'+10 party Morale each stage',pack:'Three draws · three copies each',card:'Add to your collection'};
+  const perks={morale:'+30 party Morale',fate:'+10 Fate in each zone',hand:'+3 opening cards',heart:'+1 party Endurance',scout:'Reveal the next opponent’s deck',ward:'+10 party Morale each stage',pack:'Two draws · Two copies each',card:'Add to your collection'};
+  function buffPager(html){
+    if(buffList().length<2)return '<div>'+html+'</div>';
+    return '<div class="buff-pager"><button type="button" aria-label="Previous buff" data-step="-1">‹</button><div>'+html+'</div><button type="button" aria-label="Next buff" data-step="1">›</button></div>';
+  }
+  document.addEventListener('click',e=>{
+    const button=e.target.closest?.('.buff-pager button');
+    if(!button)return;
+    const list=button.parentElement.querySelector('div'),items=[...list.children];
+    const index=(Number(list.dataset.index||0)+Number(button.dataset.step)+items.length)%items.length;
+    list.dataset.index=index;
+    if(items.length>1)window.playSfx?.('searchFound');
+    items.forEach((item,i)=>item.style.display=i===index?'block':'none');
+  });
   function journalTeam(){
     const party=run.party.filter(Boolean).map(p=>'<article><img src="'+esc(p.photoURL||'blank.png')+'" alt=""><div><strong>'+esc(p.name)+'</strong><small>'+esc(getRank(p.rankElo).name)+'</small></div></article>').join('');
     const buffs=buffList().map(([who,effect])=>'<div title="'+esc(who)+'">'+esc(effect)+'</div>').join('');
-    return '<div class="jr-roster">'+party+'</div><div class="buff-slip"><small>Active buffs</small><div>'+buffs+'</div></div>';
+    return '<div class="jr-roster">'+party+'</div><div class="buff-slip"><small>Active buffs</small>'+buffPager(buffs)+'</div>';
   }
   function roster(){
     return '<div class="jr-roster">'+run.party.filter(Boolean).map(p=>'<article><img src="'+esc(p.photoURL||'blank.png')+'" alt=""><div><strong>'+esc(p.name)+'</strong>'+renderRankBadge(p.rankElo,'md')+'</div><i title="'+(p.online?'Online':'Offline')+'" class="'+(p.online?'online':'')+'"></i></article>').join('')+'<small>Expedition party</small></div>';
@@ -225,7 +239,7 @@
     const sections=[['Booster pack',['pack','card']],['Next match',['morale','fate','hand']],['Expedition Assets',['heart','scout','ward',...Object.keys(run.assetInfo?.catalog||{})]]];
     function offer(o){
       const bought=inv.purchases.includes(o.id),price=o.price,limit=o.cap&&(inv.assets?.[o.kind]||0)>=o.cap;
-      const preview=o.pool?.slice(0,3)||[];
+      const preview=o.pool?.slice(0,2)||[];
       return (preview.length?'<div class="jr-pack">'+preview.map(id=>'<img src="'+esc(art(id))+'" alt="">').join('')+'</div>':'')+'<div class="jr-offer"><div>'+window.ExpeditionAssets.icon(o.kind)+'<strong>'+esc(o.cardId?card(o.cardId).name:o.name)+'</strong><p>'+esc(o.description||perks[o.kind])+'</p></div><button data-offer="'+esc(o.id)+'" '+(inv.ready||bought||o.reserved||limit||(inv.marks??inv.embers)<price?'disabled':'')+'>'+(bought?'Purchased':o.reserved?'Reserved':limit?'Owned':mark+price)+'</button></div>';
     }
     return '<div class="jr-screen supply-office">'+mast('Supply Bureau')+roster()+'<div class="jr-groups">'+sections.map(([name,kinds])=>{
