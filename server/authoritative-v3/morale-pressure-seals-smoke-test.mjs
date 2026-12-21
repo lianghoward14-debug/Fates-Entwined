@@ -159,33 +159,33 @@ const fieldCard = lowMorale.players[0].hand.find(card=>card.id === 'init');
 applyOperation({state:lowMorale,events:[],ruleEvents:[]},{
   type:'SET_CARD',playerIndex:0,cardIid:fieldCard.iid,destination:{z:0,r:2,c:0},playedFromHand:true
 });
-lowMorale.moralePressure.morale[0] = 80;
-assert.equal(zoneScore(lowMorale,0,0),6,'40% Morale does not reduce zone Fate');
+lowMorale.moralePressure.morale[0] = 120;
+assert.equal(zoneScore(lowMorale,0,0),6,'60% Morale does not reduce zone Fate');
 const handBeforePenalty = lowMorale.players[0].hand.map(card=>card.iid);
 const lowResult = reduceCommand(lowMorale,command(lowMorale,'p0',1,'END_TURN'),{playerId:'p0'});
 assert.equal(lowResult.ok,true);
-assert.equal(lowResult.state.players[0].hand.length,handBeforePenalty.length-1,'40% Morale discards exactly one hand card at turn end');
-const moraleDiscardEvent = lowResult.events.find(event=>event.type === 'MORALE_40_HAND_DISCARDED');
-assert(moraleDiscardEvent,'40% Morale emits a dedicated presentation event');
+assert.equal(lowResult.state.players[0].hand.length,handBeforePenalty.length-1,'60% Morale discards exactly one hand card at turn end');
+const moraleDiscardEvent = lowResult.events.find(event=>event.type === 'MORALE_60_HAND_DISCARDED');
+assert(moraleDiscardEvent,'60% Morale emits a dedicated presentation event');
 assert(handBeforePenalty.includes(moraleDiscardEvent.cardIid),'the discarded card is chosen from the ending player hand');
 assert.notEqual(moraleDiscardEvent.cardName,'Card','the public event names the discarded card');
 assert(lowResult.events.some(event=>
   event.type === 'CARD_DISCARDED'
-  && event.reason === 'MORALE_40_RANDOM_HAND_DISCARD'
+  && event.reason === 'MORALE_60_RANDOM_HAND_DISCARD'
   && event.cardName === moraleDiscardEvent.cardName
 ),'the underlying discard is revealed and auditable');
 
 const aboveThreshold = createInitialState({
-  matchId:'morale-above-40-smoke',seed:'morale-above-40-smoke',
+  matchId:'morale-above-60-smoke',seed:'morale-above-60-smoke',
   players:[{id:'p0',deckIds:['init','down']},{id:'p1',deckIds:['init','down']}],
   cardDefinitions:definitions,handSize:2,activePlayer:0,
   gameSettings:{healthPressureSeals:true,pressureCardReworks:false,zoneControlRework:true,expandedContestedRow:true}
 });
-aboveThreshold.moralePressure.morale[0] = 81;
+aboveThreshold.moralePressure.morale[0] = 121;
 const aboveHandSize = aboveThreshold.players[0].hand.length;
 const aboveResult = reduceCommand(aboveThreshold,command(aboveThreshold,'p0',1,'END_TURN'),{playerId:'p0'});
-assert.equal(aboveResult.state.players[0].hand.length,aboveHandSize,'Morale above 40% does not trigger the random discard');
-assert(!aboveResult.events.some(event=>event.type === 'MORALE_40_HAND_DISCARDED'));
+assert.equal(aboveResult.state.players[0].hand.length,aboveHandSize,'Morale above 60% does not trigger the random discard');
+assert(!aboveResult.events.some(event=>event.type === 'MORALE_60_HAND_DISCARDED'));
 
 let expiryState = createInitialState({
   matchId:'morale-20-supporter-expiry-smoke',seed:'morale-20-supporter-expiry-smoke',
@@ -241,12 +241,12 @@ for(const legacyOnlyId of ['10','41','87','bh19']){
 assert(cardRule('bh19', {gameSettings:{pressureCardReworks:false}}).timings.includes('WHEN_SET'), 'Abed remains an automatic when-set effect with the experiment off');
 
 const moraleUiSource = fs.readFileSync(path.resolve('src/scripts/27-morale-pressure-ui.js'),'utf8');
-assert(moraleUiSource.includes("if(type === 'MORALE_40_HAND_DISCARDED')"),'the morale UI presents the discard event');
-assert(moraleUiSource.includes('function resolveLegacyMoraleLowHandDiscard'),'legacy AI matches use the same 40% random-discard rule');
+assert(moraleUiSource.includes("if(type === 'MORALE_60_HAND_DISCARDED')"),'the morale UI presents the discard event');
+assert(moraleUiSource.includes('function resolveLegacyMoraleLowHandDiscard'),'legacy AI matches use the same 60% random-discard rule');
 assert(moraleUiSource.includes('was randomly discarded from your hand'),'the notification banner identifies the discarded card');
-assert(moraleUiSource.includes('discard 1 random card from your hand'),'the 40% tooltip documents the random-discard rule');
+assert(moraleUiSource.includes('discard 1 random card from your hand'),'the 60% tooltip documents the random-discard rule');
 assert(moraleUiSource.includes("legacyMoralePenaltyActive(player, 20)"),'legacy Supporter expiry activates at 20% Morale');
-assert(moraleUiSource.includes("legacyMoralePenaltyActive(seat,40)"),'legacy random hand discard activates at 40% Morale');
+assert(moraleUiSource.includes("legacyMoralePenaltyActive(seat,60)"),'legacy random hand discard activates at 60% Morale');
 assert(moraleUiSource.includes('damage[1-owner]*=multiplier'),'legacy Cook Islands Duelist doubles zone-difference Morale damage');
 assert(!moraleUiSource.includes('Your Fate total in every zone is reduced by 25%.'),'the retired 20% Fate penalty copy is removed');
 assert(moraleUiSource.includes('damage[result.damagedPlayer]+=Math.floor(result.difference*33/100)'),'legacy Morale calculations take 33% of each zone Fate difference and round down');

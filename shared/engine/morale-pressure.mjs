@@ -8,8 +8,8 @@ export const ZONE_CONTROL_REWORK_FLAG = 'zoneControlRework';
 export const STARTING_MORALE = 200;
 export const MORALE_PENALTY_THRESHOLDS = Object.freeze({
   consolidation:80,
-  alternatingDraw:60,
-  randomHandDiscard:40,
+  randomHandDiscard:60,
+  alternatingDraw:40,
   supporterExpiry:20
 });
 
@@ -305,9 +305,6 @@ export function modifyMorale(ctx, operation = {}){
   const system = state.moralePressure;
   const before = Number(system.morale[player] || 0);
   let requestedAmount = Number(operation.amount || 0);
-  if(String(state.landscapeId || '') === 'igb23'
-    && requestedAmount < 0
-    && /(?:^|_)COST$/i.test(String(operation.reason || ''))) requestedAmount = 0;
   const perMatchingCard = Number(operation.amountPerMatchingZoneCard || 0);
   if(perMatchingCard && operation.sourceIid){
     const source = findBoardCard(state, operation.sourceIid);
@@ -857,19 +854,6 @@ export function resolveMoralePressureCycle(ctx){
   // the end of Turn 4, then continues on Turns 6, 8, 10, and so on.
   if(!moralePressureEnabled(state) || !state.moralePressure || turn < 4 || turn % 2 !== 0) return null;
   // Resolve all cycle healing before damage so lethal damage cannot be undone.
-  if(String(state.landscapeId || '') === 'igb23'){
-    for(let player = 0; player < 2; player += 1){
-      const before = Number(state.moralePressure.morale[player] || 0);
-      const requested = Math.max(0, Number(state.players?.[player]?.hand?.length || 0) * 2);
-      const after = before + requested;
-      const amount = after - before;
-      state.moralePressure.morale[player] = after;
-      if(amount){
-        pushEvent(ctx, {type:'MORALE_HEALED',playerIndex:player,amount,before,after,sourceIid:'landscape:igb23',semanticSourceCardId:'igb23',reason:'SHORES_OF_LA_HELENA'});
-        applyMoraleHealFateConversion(ctx, player, amount);
-      }
-    }
-  }
   const resolution = resolveZoneFateMoraleDamage(ctx);
   state.moralePressure.cycle += 1;
   return resolution;

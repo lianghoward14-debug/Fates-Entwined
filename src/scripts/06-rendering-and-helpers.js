@@ -2064,6 +2064,8 @@ function renderLandscapePanel() {
     return;
   }
   syncGameLandscapeClass(landscape.id);
+  if(!tutorialLandscapeDisplay && typeof G!=='undefined' && G)
+    window.enterLandscapeAudio?.(G._landscapeMatchId || G.matchId || G,landscape.id);
   const perspectivePlayer = (typeof getPerspectivePlayerIndex === 'function') ? getPerspectivePlayerIndex() : (typeof G !== 'undefined' && G ? G.currentPlayer : 0);
   let note = '';
   let noteHtml = '';
@@ -2235,14 +2237,11 @@ function triggerLandscapeFlash(label, sfxKind) {
   // as immediate so a stale presentation timestamp cannot hold the number.
   if(typeof G !== 'undefined' && G) G._landscapeFeedbackImmediateUntil = Date.now() + 900;
   const panel = document.getElementById('landscape-panel');
-  if(sfxKind !== 'none' && sfxKind !== false && typeof playSfx === 'function') {
-    const now = Date.now();
-    const type = sfxKind === 'major' ? 'landscapeMajor' : 'landscapePulse';
-    if(!triggerLandscapeFlash._lastSfxAt) triggerLandscapeFlash._lastSfxAt = {};
-    if(now - (triggerLandscapeFlash._lastSfxAt[type] || 0) > 180) {
-      triggerLandscapeFlash._lastSfxAt[type] = now;
-      playSfx(type);
-    }
+  if(sfxKind !== 'none' && sfxKind !== false && typeof playSfx === 'function'){
+    const id=typeof G!=='undefined' && G?.landscapeId;
+    if(id && label!=='Landscape change blocked' && label!=='Shizuku Token activated'){
+      if(label!=='Landscape resolved') window.playLandscapeCue?.(id);
+    }else playSfx(sfxKind==='major' ? 'landscapeMajor' : 'landscapePulse');
   }
   if(!panel) return;
   panel.classList.remove('landscape-flash');

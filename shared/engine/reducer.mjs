@@ -1,4 +1,5 @@
 import {clearableStatusChoices,clearChosenStatus,supporterFaceDownAllowed,personalStatus} from './cards/yachimata.mjs';
+import {landscapeRule} from './landscapes/registry.mjs';
 import {supporterAllowance,bindSeat,seatsOnSide,synchronizeSeats,sourceSeat,playerForSeat} from './four-player-seats.mjs';
 import {activationRuleIdFor,zoeFieldLeaveLock,recordDylanReductionUses,canTarget} from './modifiers.mjs';
 import {emeraldChildrenEligible,emeraldChildrenFreeSet} from './emerald-children.mjs';
@@ -110,6 +111,7 @@ import {
   expireCaliforniqueHandCards,
   completeBattleOfPellaThreshold,
   landscapeChangeBlockReason,
+  landscapeFrame,
   landscapeSupporterEffectLimitReached,
   recordLandscapeSupporterEffect,
   resetLandscapeTurnCounters,
@@ -1216,6 +1218,12 @@ function runEffectStack(state, ctx){
       state.effectStack.push({frameId:nextId(state,'frame'),kind:'CARD_EFFECT',...arrival,sourceCardId:'91',sourceType:'Supporter',timing:'HAND_ARRIVAL',instructionIndex:0,waitingFor:null,locals:{},program:cloneSerializable(cardRule('91',state).program)});
     }
     const frame = state.effectStack[state.effectStack.length - 1];
+    if(frame.kind === 'RESUME_TURN_START'){
+      state.effectStack.pop();
+      for(const seat of frame.restoreSeats || []) bindSeat(state,seat);
+      continueTurnStart(state,ctx);
+      continue;
+    }
     if(state.fourPlayer && Number.isInteger(frame.controller)){
       frame.seatId ??= sourceSeat(state,frame.sourceIid,frame.controller);
       bindSeat(state,frame.seatId);
@@ -1460,7 +1468,8 @@ function runEffectStack(state, ctx){
           counterKey:'boleslawLastActivatedWhenSetId',value:String(frame.sourceCardId),
           sourceIid:frame.sourceIid,sourceController:frame.controller,reason:'BOLESLAW_RANDOM_EFFECT'});
       }
-      ctx.events.push({type:'EFFECT_RESOLVED', sourceIid:frame.sourceIid, frameId:frame.frameId});
+      ctx.events.push({type:'EFFECT_RESOLVED', sourceIid:frame.sourceIid, frameId:frame.frameId,
+        ...(state.landscapeId==='igb15' ? {sourceType:frame.sourceType} : {})});
       continue;
     }
     if(instruction.kind === 'SPEND_BOLESLAW_COUNTERS'){
@@ -2038,6 +2047,35 @@ function completeEndTurn(state, ctx, actorIndex){
   state.extraSupportersThisTurn[state.activePlayer] = 0;
   resetMoraleTurnCounters(state, state.activePlayer);
   resetLandscapeTurnCounters(state, state.activePlayer);
+  if(state.landscapeId === 'igb23' && landscapeRule('igb23').resolutionTurns.includes(state.turn)){
+    ctx.events.push({type:'LANDSCAPE_ACTIVATED',landscapeId:'igb23',turn:state.turn,playerIndex:state.activePlayer});
+    // Suspend the draw until every nonempty discard has resolved in turn order.
+    const resume = landscapeFrame(state,'igb23',state.activePlayer,'TURN_START',[]);
+    resume.kind = 'RESUME_TURN_START';
+    if(state.fourPlayer) resume.restoreSeats = [...state.fourPlayer.boundSeats];
+    state.effectStack.push(resume);
+    for(const side of [1-state.activePlayer,state.activePlayer]){
+      const seats = state.fourPlayer ? [...seatsOnSide(side,state)].reverse() : [null];
+      for(const seatId of seats){
+        const player = seatId === null ? state.players[side] : playerForSeat(state,seatId);
+        if(!player.discard.length) continue;
+        const pick = landscapeFrame(state,'igb23',side,'TURN_START',[
+          {kind:'SELECT_CARDS',local:'recoveredIid',min:1,max:1,cancellable:false,
+            title:'The Shores of La Helena',prompt:'Choose one card from your discard pile to return to your hand.',
+            filter:{playerIndex:'controller',locations:['discard']}},
+          {kind:'OPERATION',operation:{type:'TRANSFER_CARDS',targetIid:'$recoveredIid',
+            playerIndex:side,destinationPile:'hand',reason:'MESSAGES_IN_A_BOTTLE'}}
+        ]);
+        if(seatId !== null) pick.seatId = seatId;
+        state.effectStack.push(pick);
+      }
+    }
+    return;
+  }
+  continueTurnStart(state,ctx);
+}
+
+function continueTurnStart(state,ctx){
   // Consume once per side, before binding individual allied seats.
   const stopped=state.statuses.some(s=>s.type==='TIME_STOP' && s.playerIndex===state.activePlayer);
   if(stopped){
@@ -2075,7 +2113,7 @@ function completeEndTurn(state, ctx, actorIndex){
       playerIndex:state.activePlayer,
       turn:state.turn,
       remainingDrawPhases:merchantDenials.reduce((sum,status)=>sum+Math.max(0,status.remainingDrawPhases),0),
-      reason:stopped ? 'TIME_STOP' : merchantDrawSkipped ? 'MERCHANT_DRAW_DENIAL' : emeraldDrawSkipped ? 'PERMANENT_DRAW_PHASE_LOCK' : landscapeDrawSkipped ? 'LANDSCAPE_IGB13_ALTERNATING_SKIP' : 'MORALE_60_ALTERNATING_DRAW'
+      reason:stopped ? 'TIME_STOP' : merchantDrawSkipped ? 'MERCHANT_DRAW_DENIAL' : emeraldDrawSkipped ? 'PERMANENT_DRAW_PHASE_LOCK' : landscapeDrawSkipped ? 'LANDSCAPE_IGB13_ALTERNATING_SKIP' : 'MORALE_40_ALTERNATING_DRAW'
     });
   }else{
     if(!stopped && !parasitesProcessed){
@@ -2117,21 +2155,21 @@ function resolveMoraleLowHandDiscard(state, ctx, playerIndex){
   const discarded = applyOperation(ctx, {
     type:'RANDOM_DISCARD_HAND',
     playerIndex:player,
-    sourceIid:'morale:40',
-    semanticSourceCardId:'MORALE_THRESHOLD_40',
+    sourceIid:'morale:60',
+    semanticSourceCardId:'MORALE_THRESHOLD_60',
     sourceController:player,
-    reason:'MORALE_40_RANDOM_HAND_DISCARD',
+    reason:'MORALE_60_RANDOM_HAND_DISCARD',
     revealDiscard:true
   });
   if(!discarded?.discardedIid) return null;
   const event = {
-    type:'MORALE_40_HAND_DISCARDED',
+    type:'MORALE_60_HAND_DISCARDED',
     playerIndex:player,
     cardIid:String(discarded.discardedIid),
     cardId:String(discarded.cardId || ''),
     cardName:String(discarded.cardName || 'Card'),
-    threshold:40,
-    reason:'MORALE_40_RANDOM_HAND_DISCARD'
+    threshold:MORALE_PENALTY_THRESHOLDS.randomHandDiscard,
+    reason:'MORALE_60_RANDOM_HAND_DISCARD'
   };
   ctx.events.push(event);
   return event;
@@ -2822,6 +2860,12 @@ function performCommand(state, ctx, command, actorIndex, options){
   }
   if(command.type === 'END_TURN' && payload.expirePickers === true){
     assertActivePlayer(state, actorIndex);
+    // Expiring the picker must still complete the suspended turn start.
+    while(state.pendingPrompt?.sourceIid === 'landscape:igb23'){
+      const prompt = state.pendingPrompt;
+      resolvePrompt(state,ctx,prompt.playerIndex,{promptId:prompt.promptId,selectedIid:prompt.eligibleIids[0]});
+      runEffectStack(state,ctx);
+    }
     if(state.pendingPrompt) ctx.events.push({type:'PICKER_EXPIRED', promptId:state.pendingPrompt.promptId, playerIndex:state.pendingPrompt.playerIndex});
     state.pendingPrompt = null;
     state.effectStack = [];

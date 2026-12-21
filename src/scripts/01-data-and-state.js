@@ -870,7 +870,7 @@ const LANDSCAPES = {
     id:'igb23',
     name:'Pacifica Nights: The Shores of La Helena',
     shortName:'The Shores of La Helena',
-    description:'All Morale costs required by card effects cost no Morale. At each Morale Calculation, each player recovers Morale equal to twice the number of cards in their hand.'
+    description:'At the start of turns 6, 12, and 18, each player chooses one card from their discard pile and returns it to their hand.'
   },
   igb24: {
     id:'igb24',

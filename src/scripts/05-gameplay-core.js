@@ -1018,29 +1018,19 @@ function resolveBreakfastRepublicBusser(inst, player, options) {
     if(!chosen||!discard.some(function(card){return String(card.iid||'')===String(chosen.iid||'');}))return false;
     const system=G._moralePressure;
     if(system&&Array.isArray(system.morale)){
-      const before=Math.max(0,Number(system.morale[cp]||0));system.morale[cp]=Math.max(0,before-((typeof isLandscapeActive==='function'&&isLandscapeActive('igb23'))?0:25));
+      const before=Math.max(0,Number(system.morale[cp]||0));system.morale[cp]=Math.max(0,before-25);
       if(typeof window.presentLegacyMoraleDelta==='function')window.presentLegacyMoraleDelta({playerIndex:cp,before:before,after:system.morale[cp],sourceIid:String(inst?.iid||''),semanticSourceCardId:'69',reason:'BREAKFAST_REPUBLIC_BUSSER_COST'});
       else if(typeof window.refreshLegacyMoralePressure==='function')window.refreshLegacyMoralePressure({announce:true});
     }
     G.players[cp].discard=discard.filter(function(card){return String(card.iid||'')!==String(chosen.iid||'');});
-    // A recovered Initiator is being given a new opportunity to be set. Clear
-    // the previous field visit's one-shot state so its Initiator effect can
-    // resolve again (notably Zoe's square selection).
-    chosen.effectUsedInitial=false;
-    chosen._effectTurnLocked=false;
-    chosen._effectNegatedByReaction=false;
-    chosen.whenSetActivated=false;
-    delete chosen._effectActivationInFlight;
-    delete chosen._pendingWhenSetEffect;
-    delete chosen._pendingWhenSetActivationInFlight;
+    resetRecoveredCardForHand(chosen);
     if(typeof addCardToHand==='function')addCardToHand(cp,chosen,{arrivalKind:'discard_recovery'});else G.players[cp].hand.push(chosen);
     if(typeof playSfx==='function')playSfx('searchFound');
-    toast(((typeof isLandscapeActive==='function'&&isLandscapeActive('igb23'))?'La Helena waived the Morale cost. Returned ':'Paid 25 Morale and returned ')+chosen.name+' to your hand.');
+    toast('Paid 25 Morale and returned '+chosen.name+' to your hand.');
     renderEffectResolutionForPlayer(cp,{hand:false,piles:true,topbar:true});return true;
   };
   if(opts.auto===true){candidates.sort(function(a,b){return Number(b.fate||0)-Number(a.fate||0);});return commit(candidates[0]);}
-  const freeMoraleCost=typeof isLandscapeActive==='function'&&isLandscapeActive('igb23');
-  pickCardsVisual(candidates,{title:'Corner! Behind!',subtitle:(freeMoraleCost?'La Helena waives the Morale cost — choose an Initiator from your discard.':'Pay 25 Morale — choose an Initiator from your discard.'),minCount:1,maxCount:1,confirmLabel:freeMoraleCost?'Recover Initiator':'Pay 25 Morale',immediate:true},function(picked){commit(picked&&picked[0]);});
+  pickCardsVisual(candidates,{title:'Corner! Behind!',subtitle:'Pay 25 Morale — choose an Initiator from your discard.',minCount:1,maxCount:1,confirmLabel:'Pay 25 Morale',immediate:true},function(picked){commit(picked&&picked[0]);});
   return true;
 }
 window.resolveBreakfastRepublicBusser=resolveBreakfastRepublicBusser;
@@ -1791,6 +1781,49 @@ function applyCrushingMomentumAfterConsolidation(card, playerIndex) {
 }
 window.applyCrushingMomentumAfterConsolidation = applyCrushingMomentumAfterConsolidation;
 
+function resetRecoveredCardForHand(card){
+  // A recovered card is being given a new opportunity to be set. Clear
+  // the previous field visit's one-shot state so its Initiator effect can
+  // resolve again (notably Zoe's square selection).
+  card.effectUsedInitial=false;
+  card._effectTurnLocked=false;
+  card._effectNegatedByReaction=false;
+  card.whenSetActivated=false;
+  delete card._effectActivationInFlight;
+  delete card._pendingWhenSetEffect;
+  delete card._pendingWhenSetActivationInFlight;
+}
+
+async function resolveMessagesInABottle(){
+  const game = G;
+  triggerLandscapeFlash('The Shores of La Helena','major');
+  for(const side of [game.currentPlayer,1-game.currentPlayer]){
+    for(const holder of activeHandHoldersOnSide(side)){
+      if(!holder.discard.length) continue;
+      const recover = async ()=>{
+        const cards = [...holder.discard];
+        const auto = game._fourPlayerState ? holder.controller==='ai' : game.aiEnabled && side===game.aiPlayer;
+        const choice = auto
+          ? cards.sort((a,b)=>Number(b.fate||0)-Number(a.fate||0))[0]
+          : await new Promise(resolve=>pickCardsVisual(cards,{
+              title:'The Shores of La Helena',subtitle:'Choose one card from your discard pile to return to your hand.',
+              minCount:1,maxCount:1,allowCancel:false,immediate:true,viewerPlayerIndex:side,
+              fourPlayerSeat:game._fourPlayerState ? holder.id : undefined,confirmLabel:'Confirm'
+            },picked=>resolve(picked[0])));
+        if(G!==game) return;
+        const index = holder.discard.findIndex(card=>card.iid===choice?.iid);
+        if(index<0) return;
+        const [card] = holder.discard.splice(index,1);
+        resetRecoveredCardForHand(card);
+        addCardToHand(side,card,{arrivalKind:'discard_recovery'});
+      };
+      if(game._fourPlayerState) await window.withFourPlayerSeat(holder.id,recover);
+      else await recover();
+      if(G!==game) return;
+    }
+  }
+}
+
 async function nextPlayerTurn() {
   const endingPlayer = G.currentPlayer;
   if(typeof window.stopBh19TurnSong === 'function') window.stopBh19TurnSong();
@@ -1827,6 +1860,11 @@ async function nextPlayerTurn() {
   // Turn-based restrictions expire now, before turn-start effects and pickers.
   if(typeof window.renderGameImmediate === 'function') window.renderGameImmediate({board:true});
   else renderGame({board:true});
+  if(isLandscapeActive('igb23') && [6,12,18].includes(Number(G.turn))){
+    const game = G;
+    await resolveMessagesInABottle();
+    if(G!==game) return;
+  }
   G.board.forEach((zone,z)=>zone.forEach((row,r)=>row.forEach((card,c)=>{
     if(!card || (String(card.id)!=='106' && String(card._whisperCopiedEffectId||'')!=='106')) return;
     if(timeStopped && card.owner===G.currentPlayer)return;
@@ -4359,7 +4397,7 @@ async function clickCell(z,r,c) {
     }
     triggerRozsiPassive(mv.card, z);
     toast('Landscape movement: ' + mv.card.name + ' moved.');
-    if(typeof triggerLandscapeFlash === 'function') triggerLandscapeFlash('Panacea movement', 'none');
+    if(typeof triggerLandscapeFlash === 'function') triggerLandscapeFlash('Panacea movement', 'minor');
     renderGame({board:true, scores:true, blocks:true, landscape:true, topbar:true});
     return;
   }
@@ -5904,13 +5942,20 @@ function finalizeConsolidate(card, tributes, targetIdx, conContext) {
 
     const bonusFate = getGreatOakConsolidationBonus(tributes);
     const transferredFate = getBerkeleyInitiatorTransfer(tributes);
+    if(isLandscapeActive('igb10') && tributes.some(({card})=>card?.aff==='third_great_war' && isCardSupporterForRules(card,cp) && !isCardEffectImmutable(card)))
+      window.playLandscapeCue?.('igb10');
+    if(isLandscapeActive('igb22') && G._landscapeState?.targetZones?.includes(targetZ))
+      window.playLandscapeCue?.('igb22');
     const inst = newInstance(card);
     inst.owner = cp;
     inst._wasConsolidated = true;
     const basePrintedFate = card.fate;
     inst.currentFate = getPlacedCardFate(card, {bonusFate:0, tributeCount: tributes.length});
     applyGreatOakConsolidationBonus(inst, bonusFate);
-    if(transferredFate) modifyFate(inst, transferredFate, 'permanent', cp);
+    if(transferredFate){
+      modifyFate(inst, transferredFate, 'permanent', cp);
+      window.playLandscapeCue?.('igb11');
+    }
     preparePlacementFateReveal(inst, card, 'consolidation');
     markCardSetTurn(inst, cp);
     if(typeof applyLandscapePlacementBonuses === 'function') applyLandscapePlacementBonuses(inst, targetZ, targetR, targetC);
@@ -6321,6 +6366,7 @@ function resolveGreatOakAfterSearchSelection(player,context={}){
     card.counters ||= {};
     card.counters.chauffeurFreeSet=true;
     card.counters.greatOakFreeSet=true;
+    window.playLandscapeCue?.('igb6');
     addCardToHand(player,card,{arrivalKind:'search'});
     renderEffectResolutionForPlayer(player,{hand:true,piles:true});
     return card;
@@ -8641,7 +8687,7 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
       const morale = G && G._moralePressure && Array.isArray(G._moralePressure.morale) ? G._moralePressure.morale : null;
       if(morale){
         const before = Math.max(0, Number(morale[cp]) || 0);
-        const after = Math.max(0, before - ((typeof isLandscapeActive === 'function' && isLandscapeActive('igb23')) ? 0 : 15));
+        const after = Math.max(0, before - 15);
         morale[cp] = after;
         if(typeof window.presentLegacyMoraleDelta === 'function'){
           window.presentLegacyMoraleDelta({playerIndex:cp,before:before,after:after,sourceIid:String(inst.iid || ''),semanticSourceCardId:'bh24',reason:'DEFENSE_IN_DEPTH_COST'});
@@ -8650,7 +8696,7 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
       if(!Array.isArray(G._bh24DefenseInDepth)) G._bh24DefenseInDepth = [null, null];
       G._bh24DefenseInDepth[cp] = {sourceIid:String(inst.iid || ''),remaining:1,fateBonus:4};
       if(typeof renderTopbarEffects === 'function') renderTopbarEffects();
-      toast((typeof isLandscapeActive === 'function' && isLandscapeActive('igb23') ? 'The Shores of La Helena waived the Morale cost. ' : 'Defense in Depth: paid 15 Morale. ') + 'Your next Supporter ignores the ordinary set limit and gains 4 Fate, but cannot exceed the global 5-per-turn cap.');
+      toast('Defense in Depth: paid 15 Morale. ' + 'Your next Supporter ignores the ordinary set limit and gains 4 Fate, but cannot exceed the global 5-per-turn cap.');
       break;
     }
     case 'bh09':
@@ -8915,10 +8961,9 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
       }
       pickFromDiscard(cp,'Supporter','Add a Supporter from discard to hand:',(c)=>{
         const system=G._moralePressure;
-        const freeMoraleCost=typeof isLandscapeActive==='function'&&isLandscapeActive('igb23');
         if(system&&Array.isArray(system.morale)){
           const before=Math.max(0,Number(system.morale[cp]||0));
-          system.morale[cp]=Math.max(0,before-(freeMoraleCost?0:15));
+          system.morale[cp]=Math.max(0,before-15);
           if(typeof window.presentLegacyMoraleDelta==='function') window.presentLegacyMoraleDelta({playerIndex:cp,before:before,after:system.morale[cp],sourceIid:String(inst?.iid||''),semanticSourceCardId:'58',reason:'CROSSROADS_WORKER_COST'});
           else if(typeof window.refreshLegacyMoralePressure==='function') window.refreshLegacyMoralePressure({announce:true});
         }
@@ -8933,7 +8978,7 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
         else G.players[cp].hand.push(c);
         G.players[cp].discard=G.players[cp].discard.filter(d=>d.iid!==c.iid);
         renderHand();
-        toast((freeMoraleCost?'La Helena waived the Morale cost. Added ':'Paid 15 Morale and added ')+c.name+' to hand');
+        toast('Paid 15 Morale and added '+c.name+' to hand');
       }, {sourceCardId:'58',minCount:1,subtitle:'Pay 15 Morale, then choose a Supporter from your discard.'}); break;
     case '60': // IB Student resolves on placement, never as a manual board ability.
       markInitialEffectResolved(inst);
@@ -9265,7 +9310,7 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
     case '45': // Chingachlook
       if(pressureCardReworkTimingActive()){
         const system=G._moralePressure;
-        if(system){const before=Math.max(0,Number(system.morale[cp]||0));system.morale[cp]=Math.max(0,before-((typeof isLandscapeActive==='function'&&isLandscapeActive('igb23'))?0:50));if(typeof window.presentLegacyMoraleDelta==='function'&&system.morale[cp]!==before)window.presentLegacyMoraleDelta({playerIndex:cp,before:before,after:system.morale[cp],sourceIid:String(inst.iid||''),semanticSourceCardId:'45',reason:'THE_LAST_MOHICAN_COST'});else if(typeof window.refreshLegacyMoralePressure==='function')window.refreshLegacyMoralePressure({announce:true});}
+        if(system){const before=Math.max(0,Number(system.morale[cp]||0));system.morale[cp]=Math.max(0,before-50);if(typeof window.presentLegacyMoraleDelta==='function'&&system.morale[cp]!==before)window.presentLegacyMoraleDelta({playerIndex:cp,before:before,after:system.morale[cp],sourceIid:String(inst.iid||''),semanticSourceCardId:'45',reason:'THE_LAST_MOHICAN_COST'});else if(typeof window.refreshLegacyMoralePressure==='function')window.refreshLegacyMoralePressure({announce:true});}
         pickCardFromAnyZone('The Last Mohican: select any card on the field to discard.',function(target,tz,tr,tc){
           if(!target)return;
           if(typeof discardBoardCard==='function') discardBoardCard(target,tz,tr,tc);
@@ -9820,7 +9865,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
       const morale = G && G._moralePressure && Array.isArray(G._moralePressure.morale) ? G._moralePressure.morale : null;
       if(morale){
         const before = Math.max(0, Number(morale[cp]) || 0);
-        const after = Math.max(0, before - ((typeof isLandscapeActive === 'function' && isLandscapeActive('igb23')) ? 0 : 15));
+        const after = Math.max(0, before - 15);
         morale[cp] = after;
         if(typeof window.presentLegacyMoraleDelta === 'function'){
           window.presentLegacyMoraleDelta({playerIndex:cp,before:before,after:after,sourceIid:String(card.iid || ''),semanticSourceCardId:'bh24',reason:'DEFENSE_IN_DEPTH_COST'});
@@ -9829,7 +9874,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
       if(!Array.isArray(G._bh24DefenseInDepth)) G._bh24DefenseInDepth = [null, null];
       G._bh24DefenseInDepth[cp] = {sourceIid:String(card.iid || ''),remaining:1,fateBonus:4};
       if(typeof renderTopbarEffects === 'function') renderTopbarEffects();
-      toast((typeof isLandscapeActive === 'function' && isLandscapeActive('igb23') ? 'The Shores of La Helena waived the Morale cost. ' : 'Defense in Depth: paid 15 Morale. ') + 'Your next Supporter ignores the ordinary set limit and gains 4 Fate, but cannot exceed the global 5-per-turn cap.');
+      toast('Defense in Depth: paid 15 Morale. ' + 'Your next Supporter ignores the ordinary set limit and gains 4 Fate, but cannot exceed the global 5-per-turn cap.');
       break;
     }
     case '03':

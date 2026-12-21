@@ -12,6 +12,15 @@ import {effectiveFate,isEffectImmutable,canUseAsConsolidationTribute,effectiveCo
 // Strategic restrictions belong to the AI, not the game's legal rules.
 export function filterAiTargets(commands,state,player){
   const reaction=state.pendingPrompt;
+  if(reaction?.type==='BOARD_TARGET' && reaction.playerIndex===player){
+    const entries=boardEntries(state);
+    const source=entries.find(e=>e.card.iid===reaction.sourceIid);
+    if(source && runtimeRuleId(source.card)==='93'){
+      const useful=new Set(entries.filter(e=>controllerOf(e.card)!==player && effectiveFate(state,e)>0).map(e=>e.card.iid));
+      const hits=commands.filter(c=>c.type==='ANSWER_PROMPT' && useful.has(c.payload?.targetIid||c.payload?.selectedIid||c.payload?.selectedIids?.[0]));
+      if(hits.length)return hits;
+    }
+  }
   if(reaction?.type==='REACTION' && Number(reaction.playerIndex)===Number(player)){
     const source=boardEntries(state).find(entry=>entry.card.iid===reaction.sourceIid)?.card;
     if(reaction.hiddenSource===true || source?.faceDown===true){
@@ -39,6 +48,15 @@ export function filterAiTargets(commands,state,player){
       }
       if(cmd.deferredPicker){
         if(cmd.cardId==='80')return false;
+        // Two declined snowballs can otherwise keep reopening one another.
+        if(cmd.cardId==='93'){
+          const frame=state.deferredPickerEffects?.find(item=>item.frame.sourceIid===cmd.payload.sourceIid)?.frame;
+          const step=frame?.program?.[frame.instructionIndex];
+          if(step?.kind==='SELECT_BOARD'){
+            const eligible=eligibleBoardTargets(state,frame,step.filter);
+            return entries.some(e=>eligible.includes(e.card.iid) && effectiveFate(state,e)>0);
+          }
+        }
         const frame=state.deferredPickerEffects?.find(item=>item.controller===player && item.frame.sourceIid===cmd.payload.sourceIid)?.frame;
         const step=frame?.program?.[frame.instructionIndex];
         if(step?.kind==='SELECT_BOARD' && eligibleBoardTargets(state,frame,step.filter).length<Math.max(1,step.min??1))return false;
@@ -51,9 +69,14 @@ export function filterAiTargets(commands,state,player){
     });
     // After declining a picker, wait for a change before reconsidering it.
     // Keep this policy out of human legal actions.
-    const deferred=state.deferredPickerEffects?.filter(item=>item.controller===player && item.deferredRevision===state.revision);
-    if(deferred?.length && commands.some(c=>c.type==='END_TURN')){
-      commands=commands.filter(c=>!c.deferredPicker || !deferred.some(item=>item.frame.sourceIid===c.payload.sourceIid));
+    // A retry and its cancellation consume two revisions. Skip the entire
+    // uninterrupted chain, otherwise two failed choices can alternate forever.
+    if(state.deferredPickerEffects?.length && commands.some(c=>c.type==='END_TURN')){
+      const declined=new Map(state.deferredPickerEffects.filter(item=>item.controller===player)
+        .map(item=>[item.deferredRevision,item.frame.sourceIid]));
+      const skip=new Set();
+      for(let rev=state.revision;declined.has(rev);rev-=2)skip.add(declined.get(rev));
+      commands=commands.filter(c=>!c.deferredPicker || !skip.has(c.payload.sourceIid));
     }
     // A cancelled optional wound remains activatable. Do not reopen an
     // empty picker before the next action has a chance to change the zone.

@@ -120,7 +120,7 @@ function nextLandscapeFrameId(state, kind){
   return `${state.matchId}:${kind}:${state.revision + 1}:${state.eventSeq}`;
 }
 
-function landscapeFrame(state, landscapeId, controller, timing, program){
+export function landscapeFrame(state, landscapeId, controller, timing, program){
   return {
     frameId:nextLandscapeFrameId(state, 'frame'),
     kind:'LANDSCAPE_TRIGGER',

@@ -546,6 +546,11 @@ function consolidateCard(ctx, operation){
       ? Math.max(0, Number(entry.card.currentFate ?? entry.card.baseFate ?? entry.card.fate)
         - Number(entry.card.baseFate ?? entry.card.fate ?? 0)) : 0), 0)
     : 0;
+  const landscapeId = ctx.state.landscapeId;
+  const landscapeReinforcement = landscapeId === 'igb10' && tributes.some(({card})=>
+    effectiveCardType(ctx.state,card)==='Supporter' && card.affiliation==='third_great_war' && !isEffectImmutable(card));
+  const landscapeCost = landscapeId === 'igb22'
+    && ctx.state.landscapeState?.targetZones?.map(Number).includes(Number(destinationEntry.z));
   const reservedIndex = player.hand.findIndex(card=>String(card.iid) === String(handEntry.card.iid));
   const reservedCard = player.hand.splice(reservedIndex, 1)[0];
   for(const entry of tributes){
@@ -596,6 +601,9 @@ function consolidateCard(ctx, operation){
       permanentFateGain:true,
       reason:'BERKELEY_INITIATOR_CONSOLIDATION_TRANSFER'
     }, false);
+  }
+  if(landscapeReinforcement || landscapeCost || (initiatorTransfer>0 && placedCard && !isEffectImmutable(placedCard))){
+    ctx.events.push({type:'LANDSCAPE_ACTIVATED',landscapeId,playerIndex,cardIid:placement.cardIid});
   }
   emit(ctx, {
     type:RULE_EVENT_TYPES.CARD_CONSOLIDATED,

@@ -9,11 +9,11 @@ for(const four of [false,true]){
  const lengths=[];let serial=0;
  for(let cycle=0;cycle<6;cycle++){
   const side=state.activePlayer;
-  state.moralePressure.morale=[120,four?240:120];
+  state.moralePressure.morale=[80,four?160:80];
   const seats=four?(side===0?[0,1,2]:[3]):[side];
   for(const seat of seats){const cmd={matchId:state.matchId,expectedRevision:state.revision,commandId:'end-'+serial++,type:'END_TURN',payload:{}};const result=four?reduceFourPlayerCommand(state,cmd,{playerId:'p'+seat}):reduceCommand(state,cmd,{playerIndex:side});assert(result.ok,JSON.stringify(result.rejection));state=result.state;}
-  lengths.push(four?[0,1,2,3].map(i=>playerForSeat(state,i).hand.length):state.players.map(p=>p.hand.length));
+  lengths.push(four?[0,1,2,3].map(i=>playerForSeat(state,i).hand.length+playerForSeat(state,i).discard.length):state.players.map(p=>p.hand.length+p.discard.length));
  }
  if(four){assert.deepEqual(lengths,[[6,6,6,11],[7,7,7,11],[7,7,7,11],[7,7,7,11],[7,7,7,13],[8,8,8,13]]);}else assert.deepEqual(lengths,[[6,7],[7,7],[7,7],[7,7],[7,8],[8,8]]);
- console.log('PASS: '+(four?'Headmaster: all allied seats and boss':'Normal multiplayer')+' alternate draw/skip/draw at 60% Morale.');
+ console.log('PASS: '+(four?'Headmaster: all allied seats and boss':'Normal multiplayer')+' alternate draw/skip/draw at 40% Morale.');
 }

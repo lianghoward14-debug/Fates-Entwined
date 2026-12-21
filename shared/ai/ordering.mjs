@@ -20,6 +20,7 @@ import {createEndlessSeaPrior} from './endless-sea-heuristics.mjs';
 import {createPublicComboPrior} from './public-combo-heuristics.mjs';
 import {createComboPlanPrior} from './combo-plan.mjs';
 import {createDeckPreservationPrior} from './deck-preservation.mjs';
+import {createReinforcementPrior} from './reinforcement-plans.mjs';
 import {createArchiveExpansionPrior} from './archive-expansion-heuristics.mjs';
 import {contestedCommandDelta} from './contested-space.mjs';
 import {createSupportCompanyPrior} from './support-company.mjs';
@@ -46,6 +47,7 @@ export function createCommandOrderer(state,player,personality='balanced'){
   const publicComboPrior=createPublicComboPrior(state,player,entries,cards);
   const comboPlanPrior=createComboPlanPrior(state,player);
   const deckPreservationPrior=createDeckPreservationPrior(state,player,entries,cards);
+  const reinforcementPrior=createReinforcementPrior(state,player,own,cards,promptSource);
   const archiveExpansionPrior=createArchiveExpansionPrior(state,player,entries,cards);
   const revolutionPrior=createRevolutionPrior(state,player);
   const havanoViajePrior=createHavanoViajePrior(state,player);
@@ -163,7 +165,7 @@ export function createCommandOrderer(state,player,personality='balanced'){
       // merely because the discarded card has powerful operation tags.
       return (chargeSantiago && card?.type==='Supporter'?2:-8)-departureValue([p.targetIid || p.sourceIid])+deckPreservationPrior(command)+contestedCommandDelta(state,player,command,cards);
     }
-    let score=improvisorPrior(command,card)+placementPrior(command,card)+havanoViajePrior(command)+revolutionPrior(command)+lakesMomentumPrior(command)+newPublicDeckPrior(command)+value(card)+incelPrior(command)+assaultPrior(command)+freeWorldPrior(command)+majaPrior(command)+timePrior(command)+patiencePrior(command)+wintertidePrior(command)+endlessSeaPrior(command)+publicComboPrior(command)+archiveExpansionPrior(command)+comboPlanPrior(command)+deckPreservationPrior(command);
+    let score=reinforcementPrior(command,card)+improvisorPrior(command,card)+placementPrior(command,card)+havanoViajePrior(command)+revolutionPrior(command)+lakesMomentumPrior(command)+newPublicDeckPrior(command)+value(card)+incelPrior(command)+assaultPrior(command)+freeWorldPrior(command)+majaPrior(command)+timePrior(command)+patiencePrior(command)+wintertidePrior(command)+endlessSeaPrior(command)+publicComboPrior(command)+archiveExpansionPrior(command)+comboPlanPrior(command)+deckPreservationPrior(command);
     if(card && ['SET_CARD','SET_CARD_FROM_DECK','CONSOLIDATE_CARD'].includes(command.type)){
       const id=String(card.id||''),enemy=entries.filter(e=>controllerOf(e.card)===1-player&&!e.card.faceDown);
       if(id==='121')score+=4;

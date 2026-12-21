@@ -148,6 +148,9 @@ const FATE_SAMPLE_SFX = {
   effectNegated: {src:'soundeffects/codex-redesign/reaction_interrupt_sting.wav', gain:0.78},
   suppressionImpact: {src:'soundeffects/codex-redesign/suppression_impact.wav', gain:0.9},
   negateImpact: {src:'soundeffects/codex-redesign/negate_impact.wav', gain:0.88},
+  ...Object.fromEntries(Array.from({length:24},(_,i)=>[
+    'landscape:igb'+(i+1),{src:'soundeffects/landscape-cues/igb'+(i+1)+'.wav',gain:.76}
+  ])),
   landscapePulse: {src:'soundeffects/codex-redesign/effect_order_mark.wav', gain:0.82},
   landscapeMajor: {src:'soundeffects/codex-redesign/level_up_compact_fanfare.wav', gain:0.86},
   effect: {src:'soundeffects/codex-redesign/effect_order_mark.wav', gain:0.88},
@@ -877,6 +880,53 @@ function playCenterSmashSound(ctx,bus,impact){
   source.buffer=buffer;
   source.connect(bus);
   source.start();
+}
+
+// Landscape effects use the normal SFX bus. Group multi-card resolutions and
+// delayed acknowledgements without making ambient audio depend on SFX volume.
+const landscapeCueTimes = new Map();
+function playLandscapeCue(id){
+  if(!/^igb(?:[1-9]|1[0-9]|2[0-4])$/.test(id)) return;
+  const now=Date.now();
+  if(now-(landscapeCueTimes.get(id) ?? -Infinity)<850) return;
+  landscapeCueTimes.set(id,now);
+  playSfx('landscape:'+id);
+}
+
+// Continuous landscapes have no separate activation command. Signal them
+// once on entry, even when the online renderer replaces its board snapshot.
+const localLandscapeCues = new WeakMap();
+let landscapeCueMatch, landscapeCueId;
+function enterLandscapeAudio(match,id){
+  if(!match || !id) return;
+  if(typeof match==='object'){
+    if(localLandscapeCues.get(match)===id) return;
+    localLandscapeCues.set(match,id);
+  }else{
+    if(landscapeCueMatch===match && landscapeCueId===id) return;
+    landscapeCueMatch=match;
+    landscapeCueId=id;
+  }
+  if(['igb1','igb10','igb11','igb12','igb14','igb15','igb18','igb22'].includes(id)) playLandscapeCue(id);
+}
+
+function playLandscapeEventCue(event,state){
+  if(!event) return;
+  const id=event.landscapeId || state?.landscapeId;
+  if(['LANDSCAPE_ACTIVATED','LANDSCAPE_RESOLUTION_STARTED','LANDSCAPE_CHANGED'].includes(event.type)
+    || (event.type==='LANDSCAPE_RESOLVED' && id!=='igb2' && id!=='igb8')){
+    playLandscapeCue(id);
+    return;
+  }
+  // Do not replay the bottle sound for the individual hand transfers or the
+  // second player's prompt. A first-set bookkeeping flag is also silent.
+  if(!id || ['igb2','igb8','igb23'].includes(id) || event.counterKey==='wodnyCounterFirstSetChecked') return;
+  if(event.sourceIid==='landscape:'+id || event.semanticSourceCardId===id
+    || event.reason?.startsWith?.('LANDSCAPE_'+id.toUpperCase()+'_')
+    || (id==='igb7' && event.reason==='LANDSCAPE_PANACEA_MOVE')
+    || (id==='igb15' && event.type==='EFFECT_RESOLVED' && event.sourceType==='Supporter')){
+    playLandscapeCue(id);
+  }
 }
 
 function playSfx(type) {

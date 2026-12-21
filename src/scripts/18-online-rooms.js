@@ -3735,6 +3735,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
         || (projected.gameSettings?.zoneControlRework === false ? 20 : 24)),
       _makennaBirdCultActivated:projected.makennaBirdCultActivated === true,
       phase:String(projected.phase || 'main'),
+      _landscapeMatchId:projected.matchId,
       landscapeId:String(projected.landscapeId || 'igb1'),
       landscapeBgNum,
       _turnTimerSeconds:Math.max(30, Math.min(600, Math.round(Number(projected.turnTimerSeconds) || 180))),
@@ -5118,7 +5119,8 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
         title:title,
         promptKey:key,
         onReroll:openingPrompt?.allowReroll?()=>{const cmd=openingCommands.find(c=>c.payload?.choice==='REROLL');if(cmd){phase7CurrentUiSession.pickerKey='';return phase7SubmitCommand(cmd);}}:null,
-        subtitle:minimum === maximum
+        allowCancel:openingPrompt?.cancellable === false ? false : undefined,
+        subtitle:openingPrompt?.prompt ? openingPrompt.prompt : minimum === maximum
           ? 'Select exactly ' + minimum
           : 'Select ' + minimum + ' to ' + maximum,
         minCount:minimum,
@@ -7106,6 +7108,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       return shownAny;
     };
     events.forEach(function(event, eventIndex){
+      window.playLandscapeEventCue?.(event,view?.state);
       const type = String(event?.type || '').toUpperCase();
       if((type === 'CARD_COUNTER_SET' &&
           ((event.counterKey === 'boleslawCounters' && event.reason === 'BOLESLAW_CONSOLIDATION')
@@ -7648,16 +7651,16 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
         return;
       }
       if(type === 'LANDSCAPE_RESOLUTION_STARTED'){
-        if(typeof window.triggerLandscapeFlash === 'function') window.triggerLandscapeFlash('Landscape resolving', 'major');
+        if(typeof window.triggerLandscapeFlash === 'function') window.triggerLandscapeFlash('Landscape resolving', 'none');
         else if(window.toast) toast('Resolving the landscape.');
         return;
       }
       if(type === 'LANDSCAPE_RESOLVED'){
-        if(typeof window.triggerLandscapeFlash === 'function') window.triggerLandscapeFlash('Landscape resolved');
+        if(typeof window.triggerLandscapeFlash === 'function') window.triggerLandscapeFlash('Landscape resolved', 'none');
         return;
       }
       if(type === 'LANDSCAPE_ACTIVATED'){
-        if(typeof window.triggerLandscapeFlash === 'function') window.triggerLandscapeFlash('Landscape effect activated', 'major');
+        if(typeof window.triggerLandscapeFlash === 'function') window.triggerLandscapeFlash(event.landscapeId==='igb23'?'The Shores of La Helena':'Landscape effect activated', 'none');
         else if(window.toast) toast('Landscape effect activated.');
         return;
       }

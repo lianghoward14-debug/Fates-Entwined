@@ -392,7 +392,7 @@
     if(!system) return false;
     if(!Array.isArray(system.drawAlternation)) system.drawAlternation = [0,0];
     const seat = Number(player);
-    if(!legacyMoralePenaltyActive(seat, 60)){
+    if(!legacyMoralePenaltyActive(seat, 40)){
       system.drawAlternation[seat] = 0;
       return false;
     }
@@ -825,16 +825,6 @@
     }
     const system = state._moralePressure;
     // Healing precedes damage; it cannot revive a player after lethal cycle damage.
-    if(String(state.landscapeId||'')==='igb23'){
-      for(let player=0;player<2;player+=1){
-        const before=Math.max(0,Number(system.morale[player])||0);
-        const requested=Math.max(0,Number(state.players?.[player]?.hand?.length||0)*2);
-        const after=before+requested;
-        const amount=after-before;
-        system.morale[player]=after;
-        if(amount)events.push({type:'MORALE_HEALED',playerIndex:player,amount:amount,before:before,after:after,sourceIid:'landscape:igb23',semanticSourceCardId:'igb23',reason:'SHORES_OF_LA_HELENA'});
-      }
-    }
     (state.blockedCells||[]).filter(function(block){return block&&block.type==='jaime';}).forEach(function(block){
       const player=Number(block.owner);
       const card=state.board?.[Number(block.z)]?.[Number(block.r)]?.[Number(block.c)]||null;
@@ -964,7 +954,7 @@
     const system = state?._moralePressure;
     const morale = Math.max(0, Number(system?.morale?.[seat] || 0));
     const hand = handOwner ? handOwner.hand : state?.players?.[seat]?.hand;
-    if(!system || morale <= 0 || !legacyMoralePenaltyActive(seat,40) || !Array.isArray(hand) || !hand.length) return null;
+    if(!system || morale <= 0 || !legacyMoralePenaltyActive(seat,60) || !Array.isArray(hand) || !hand.length) return null;
     const eligible=hand.filter(c=>c.id!=='parakeettoken');
     if(!eligible.length)return null;
     const card=eligible[Math.floor(Math.random()*eligible.length)];
@@ -974,14 +964,14 @@
     else if(typeof fatePushDiscard === 'function') fatePushDiscard(seat,card,{sound:false});
     if(typeof playDiscardSfx === 'function') playDiscardSfx();
     return {
-      type:'MORALE_40_HAND_DISCARDED',
+      type:'MORALE_60_HAND_DISCARDED',
       playerIndex:seat,
       cardIid:String(card.iid || ''),
       cardId:String(card.id || ''),
       cardName:String(card.name || 'Card'),
-      threshold:40,
+      threshold:60,
       targetSeatId:handOwner?.id ?? null,
-      reason:'MORALE_40_RANDOM_HAND_DISCARD'
+      reason:'MORALE_60_RANDOM_HAND_DISCARD'
     };
   }
 
@@ -1220,8 +1210,8 @@
     return '<header><span>Morale</span><b>' + morale + '/' + max + '</b></header>' +
       '<div class="mp-morale-rule active"><b>Every 2 turns, starting Turn 4</b><span>In each zone you do not control, 33% of the Fate difference is dealt as Morale damage (rounded down).</span></div>' +
       '<div class="mp-morale-rule ' + (morale <= max * .8 ? 'active' : '') + '"><b>80% Morale</b><span>Maximum 2 consolidations per turn.</span></div>' +
-      '<div class="mp-morale-rule ' + (morale <= max * .6 ? 'active' : '') + '"><b>60% Morale</b><span>Your normal draw phase occurs every other personal turn.</span></div>' +
-      '<div class="mp-morale-rule ' + (morale <= max * .4 ? 'active' : '') + '"><b>40% Morale</b><span>At the end of each of your turns, discard 1 random card from your hand.</span></div>' +
+      '<div class="mp-morale-rule ' + (morale <= max * .6 ? 'active' : '') + '"><b>60% Morale</b><span>At the end of each of your turns, discard 1 random card from your hand.</span></div>' +
+      '<div class="mp-morale-rule ' + (morale <= max * .4 ? 'active' : '') + '"><b>40% Morale</b><span>Your normal draw phase occurs every other personal turn.</span></div>' +
       '<div class="mp-morale-rule ' + (morale <= max * .2 ? 'active' : '') + '"><b>20% Morale</b><span>Your Supporters discard themselves after 2 completed turns.</span></div>' +
       '<div class="mp-morale-rule ' + (morale <= 0 ? 'active' : '') + '"><b>0 Morale</b><span>You immediately lose the match.</span></div>' +
       '<div class="mp-morale-rule"><b>Turn 24</b><span>A player with Morale remaining wins by controlling at least 2 of 3 zones.</span></div>';
@@ -1346,7 +1336,7 @@
     // the new number and the gain/loss floater reach the same browser frame.
     refreshVisibleMatchMoraleSurface();
     // Low-Morale Supporter warnings are board overlays. Repaint the board in
-    // this same presentation step so crossing 40% shows them immediately,
+    // this same presentation step so crossing 60% shows them immediately,
     // instead of waiting for the next placement or turn action.
     try{
       if(typeof renderGame === 'function') renderGame({board:true,topbar:false,scores:false,effects:false,hand:false,piles:false,landscape:false});
@@ -1587,10 +1577,10 @@
       if(type === 'MORALE_SUPPORTER_EXPIRED' && typeof window.toast === 'function'){
         window.toast((event.cardName || 'Supporter') + ' discarded itself after two turns at low Morale.');
       }
-      if(type === 'MORALE_40_HAND_DISCARDED'){
+      if(type === 'MORALE_60_HAND_DISCARDED'){
         showMoraleLowHandDiscardBanner(event);
       }
-      if(type === 'DRAW_PHASE_SKIPPED' && event.reason === 'MORALE_60_ALTERNATING_DRAW' && typeof window.toast === 'function'){
+      if(type === 'DRAW_PHASE_SKIPPED' && event.reason === 'MORALE_40_ALTERNATING_DRAW' && typeof window.toast === 'function'){
         window.toast('Low Morale: this draw phase is skipped. You will draw next turn.');
       }
       if(type === 'SEAL_CHECKPOINT' && typeof window.showMoralePressureCheckpoint === 'function'){

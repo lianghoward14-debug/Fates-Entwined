@@ -425,8 +425,10 @@ function applyLandscapePlacementBonuses(card, z, r, c) {
   if(card.counterResourceKey && !card.counters?.wodnyCounterFirstSetChecked){
     card.counters ||= {};
     card.counters.wodnyCounterFirstSetChecked=true;
-    if(isLandscapeActive('igb18')) card.counters[card.counterResourceKey]=
-      Math.max(0,Number(card.counters[card.counterResourceKey])||0)+2;
+    if(isLandscapeActive('igb18')){
+      card.counters[card.counterResourceKey]=Math.max(0,Number(card.counters[card.counterResourceKey])||0)+2;
+      window.playLandscapeCue?.('igb18');
+    }
   }
   if (!Array.isArray(card._landscapeBonusIds)) card._landscapeBonusIds = [];
   if (typeof isFullyEffectImmuneCard === 'function' ? isFullyEffectImmuneCard(card) : isCardEffectImmutable(card)) return 0;

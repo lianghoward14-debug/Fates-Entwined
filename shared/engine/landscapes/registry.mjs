@@ -21,7 +21,7 @@ const LANDSCAPE_RULES = Object.freeze({
   igb20:{kind:'TOTAL_FATE_THRESHOLDS', thresholds:[20, 35, 50]},
   igb21:{kind:'CATALOG_TO_HAND', maxCards:4, excludeRarity:'star', oncePerGame:true},
   igb22:{kind:'ZONE_CONSOLIDATION_COST', randomZoneCount:2, amount:1},
-  igb23:{kind:'MORALE_COST_WAIVER_AND_HAND_HEAL', handMultiplier:2},
+  igb23:{kind:'MESSAGES_IN_A_BOTTLE', resolutionTurns:[6,12,18]},
   igb24:{kind:'TURN_BOARD_SUPPORTER_FATE_BONUS', resolutionTurn:20, requiredBoardTurns:10, amount:6}
 });
 

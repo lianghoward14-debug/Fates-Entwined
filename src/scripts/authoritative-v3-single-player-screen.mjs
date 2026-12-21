@@ -631,8 +631,9 @@ export class FateAuthoritativeV3SinglePlayerScreen {
     this.visualPromptKey = key;
     this.window.pickCardsVisual(cards, {
       promptKey:key,
-      title:source?.name ? `Resolve ${source.name}` : 'Resolve Effect',
-      subtitle:minimum === maximum ? `Select exactly ${minimum}` : `Select ${minimum} to ${maximum}`,
+      allowCancel:prompt.cancellable === false ? false : undefined,
+      title:prompt.title || (source?.name ? `Resolve ${source.name}` : 'Resolve Effect'),
+      subtitle:prompt.prompt ? prompt.prompt : minimum === maximum ? `Select exactly ${minimum}` : `Select ${minimum} to ${maximum}`,
       minCount:minimum,
       maxCount:maximum,
       confirmLabel:'Confirm',
@@ -711,6 +712,7 @@ export class FateAuthoritativeV3SinglePlayerScreen {
       return;
     }
     for(const event of batch){
+      this.window.playLandscapeEventCue?.(event,this.view?.state);
       const type = String(event?.type || '').toUpperCase();
       const squareType = type === 'SQUARE_STATUS_CREATED' ? event.statusType : type;
       if(['FIELD_LEAVE_LOCKED','CONSOLIDATION_BLOCKED','PERMANENTLY_BLOCKED'].includes(squareType)){
@@ -892,6 +894,7 @@ export class FateAuthoritativeV3SinglePlayerScreen {
     setText('my-deck-count', human.deckCount);
     setText('my-discard-count', human.discard?.length || 0);
     setText('hand-count', `(${human.handCount})`);
+    this.window.enterLandscapeAudio?.(view.state.matchId,view.state.landscapeId);
     setText('landscape-panel', view.state.landscapeId || 'No landscape');
     const endTurn = this.document.getElementById('btn-end-turn');
     if(endTurn){

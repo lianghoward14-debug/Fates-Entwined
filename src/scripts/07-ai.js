@@ -1628,7 +1628,21 @@ function aiEvaluateMove(move,mixedPlan=null) {
   return score;
 }
 
+function aiReinforcementPlan(deckId){
+  if(!deckId || typeof AI_ONLY_RANDOM_DECKS==='undefined')return null;
+  const deck=AI_ONLY_RANDOM_DECKS.find(d=>d.id===deckId);
+  return deck?.pilot==='reinforcement' ? deck : null;
+}
+
 function aiDeckSearchPriority(deckId, kind) {
+  const deck=aiReinforcementPlan(deckId);
+  if(deck && !G._expedition){
+    const held=new Set(G.players[G.aiPlayer].hand.map(c=>c.id));
+    const order=[deck.faceCardId,...deck.displayCardIds,'09','74','60','28'];
+    if(deck.id==='ai_copper_foundry' && kind==='lina' &&
+      (!aiOwnBoardCardsById('124').length || aiOwnBoardCardsById('38').length))order.unshift('124');
+    return [...new Set(order)].sort((a,b)=>Number(held.has(a))-Number(held.has(b)));
+  }
   if(aiMixedDeckActive()) return aiMixedPriority(kind);
   const plan=G._expedition?.plan;
   if(plan){
@@ -2071,6 +2085,34 @@ function aiDeckStrategyBonus(move, deckId) {
     && (move.tributes || []).some(t=>t.card?.id === '100' && !t.card.faceDown)) return -100000;
   let bonus = 0;
   const cp = G.aiPlayer;
+
+  const deck=aiReinforcementPlan(deckId);
+  if(deck && move.card && Number.isInteger(move.z) && ['place','consolidate'].includes(move.type)){
+    const id=move.card.id,lead=deck.faceCardId;
+    const here=key=>aiCountOwnCardsInZone(move.z,c=>c.id===key&&!c.faceDown);
+    if(id===lead && !['30','127','122'].includes(id) && G.turn<=14)bonus+=95;
+    if(deck.displayCardIds.slice(2).includes(id))bonus+=45;
+    if(['121','38','01','124','109'].includes(lead)){
+      if(id==='27' && G.players[cp].hand.length<=4)bonus+=145;
+      if(id==='06' && !aiOwnBoardCardsById(lead).length && !G.players[cp].hand.some(c=>c.id===lead))bonus+=110;
+      if(id==='08' && !aiOwnBoardCardsById(lead).length)bonus+=115;
+      if(id==='109'||id==='124')bonus-=here(id)*125;
+      if(lead==='38' && id==='124' && !here('124'))bonus+=175;
+      if(id==='23')bonus+=aiCountOwnCardsInZone(move.z,c=>c.type!=='Supporter')*75;
+      if(id==='05' && here('38'))bonus+=135;
+      if(id==='35' && G.turn<20)bonus+=140;
+      if(id==='110' && G.turn<18 && !aiOwnBoardCardsById('110').length)bonus+=120;
+      if(lead==='01' && ['01','15','19'].includes(id))bonus+=80*(here('15')+here('19'));
+    }
+    if(id==='63')bonus+=here('63')*155;
+    if(move.type==='consolidate' && here('138') && G.turn<G.maxTurns)bonus+=145;
+    if(id==='05' && here('35'))bonus+=145;
+    if(id==='47' && lead==='121' && aiOwnBoardCardsById('121').length)bonus+=105;
+    if(id==='127' && G.turn<=2)bonus-=450;
+    if(id==='86'||move.card.type!=='Supporter'&&move.card.aff==='expanded_worlds')bonus+=here('86')*80;
+    if(move.card.type==='Coordinator')bonus+=90*(here('15')+here('19')+here('57'));
+    if(['third_great_war','reality'].includes(move.card.aff))bonus+=here('130')*105;
+  }
 
   if(deckId === 'ai_oppression_old_elite') {
     const id=String(move.card?.id||''), hand=G.players[cp].hand;
@@ -4616,7 +4658,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       const morale = G && G._moralePressure && Array.isArray(G._moralePressure.morale) ? G._moralePressure.morale : null;
       if(morale){
         const before = Math.max(0, Number(morale[cp]) || 0);
-        const after = Math.max(0, before - ((typeof isLandscapeActive === 'function' && isLandscapeActive('igb23')) ? 0 : 15));
+        const after = Math.max(0, before - 15);
         morale[cp] = after;
         if(typeof window.presentLegacyMoraleDelta === 'function'){
           window.presentLegacyMoraleDelta({playerIndex:cp,before:before,after:after,sourceIid:String(inst.iid || ''),semanticSourceCardId:'bh24',reason:'DEFENSE_IN_DEPTH_COST'});
@@ -4625,7 +4667,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       if(!Array.isArray(G._bh24DefenseInDepth)) G._bh24DefenseInDepth = [null, null];
       G._bh24DefenseInDepth[cp] = {sourceIid:String(inst.iid || ''),remaining:1,fateBonus:4};
       if(typeof renderTopbarEffects === 'function') renderTopbarEffects();
-      toast((typeof isLandscapeActive === 'function' && isLandscapeActive('igb23') ? 'The Shores of La Helena waived the Morale cost. ' : 'Defense in Depth: paid 15 Morale. ') + 'Your next Supporter ignores the ordinary set limit and gains 4 Fate, but cannot exceed the global 5-per-turn cap.');
+      toast('Defense in Depth: paid 15 Morale. ' + 'Your next Supporter ignores the ordinary set limit and gains 4 Fate, but cannot exceed the global 5-per-turn cap.');
       break;
     }
     case 'bh09':
@@ -5536,9 +5578,8 @@ async function aiTriggerWhenSet(inst, z, r, c) {
         if(!best) { sups.sort((a,b)=>(b.fate||0)-(a.fate||0)); best = sups[0]; }
         const system=G._moralePressure;
         if(system&&Array.isArray(system.morale)){
-          const freeMoraleCost=typeof isLandscapeActive==='function'&&isLandscapeActive('igb23');
           const before=Math.max(0,Number(system.morale[cp]||0));
-          system.morale[cp]=Math.max(0,before-(freeMoraleCost?0:15));
+          system.morale[cp]=Math.max(0,before-15);
           if(typeof window.presentLegacyMoraleDelta==='function') window.presentLegacyMoraleDelta({playerIndex:cp,before:before,after:system.morale[cp],sourceIid:String(inst?.iid||''),semanticSourceCardId:'58',reason:'CROSSROADS_WORKER_COST'});
         }
         best.effectUsedInitial=false;
