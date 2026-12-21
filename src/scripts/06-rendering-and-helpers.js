@@ -7688,7 +7688,7 @@ function discardBerkeleyHomelessWithHandCost(card, z, r, c, options = {}) {
     renderBoardActionForPlayer(actionPlayer, {hand:true, piles:true});
     return true;
   }
-  const hand = G.players[actionPlayer].hand.filter(c=>c.id!=='parakeettoken');
+  const hand = discardableEffectHandCards(actionPlayer);
   if(hand.length < 2){
     toast('Cannot discard Berkeley Homeless - you need 2 cards in hand to expend');
     return true;
@@ -8041,25 +8041,26 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
       // Coordinators: passive, no manual activation needed
       if(false){
         // No button needed — coordinators are automatic
-      } else if(bc.type==='Initiator' && bc.effectUsedInitial && !['38','40'].includes(typeof getCardRuntimeEffectId === 'function' ? getCardRuntimeEffectId(bc) : String(bc.id || ''))){
+      } else if(bc.type==='Initiator' && bc.effectUsedInitial && !bc.counterResourceKey && !['38','40'].includes(typeof getCardRuntimeEffectId === 'function' ? getCardRuntimeEffectId(bc) : String(bc.id || ''))){
         // Initiator already fired — no button
       } else if((bc.type==='Improvisor' && !['36','40','86','102','103','104','105','121','128','134','bh16','bh01'].includes(String(bc.id || ''))) || bc.id==='89'){
         // Improvisors are conditional/reactive and should not show a manual activation button.
       } else {
         const act=document.createElement('button');
         act.className='btn sm pri';
-        act.textContent=String(bc.id || '') === 'bh01'
+        const actionId=getCardRuntimeEffectId(bc);
+        act.textContent=actionId === 'bh01'
           ? 'Move'
           : (String(bc.id || '') === '120' ? 'Daring Adventures'
-          : (String(bc.id || '') === '36' ? 'Expend 1 counter'
-          : (bc.id==='134' || String(bc.id || '') === '86' || String(bc.id || '') === '103' ? 'Expend 2 counters'
+          : (actionId === '36' ? 'Expend 1 counter'
+          : (['134','86','103'].includes(actionId) ? 'Expend 2 counters'
           : (String(bc.id || '') === '121' ? 'Expend 1 counter'
           : (String(bc.id || '') === '38' ? 'Fat Fuck' : (String(bc.id || '') === 'bh16' ? 'Storm of Ten Thousand Blades' : (String(bc.id || '') === '20' ? 'Shield Wall' : 'Activate Effect')))))));
         act.onclick=()=>{playEffectActivationButtonSound(); closeModal(); triggerCharacterEffect(bc,z,r,c);};
         acts.appendChild(act);
       }
     }
-    if(canUseBoardCard && String(bc.id||'')==='bh01' && !isFaceDownCard(bc) && Math.max(0,Number(bc._braveHorizonsCounters??bc.counters?.braveHorizonsCounters)||0)>=2){
+    if(canUseBoardCard && getCardRuntimeEffectId(bc)==='bh01' && !isFaceDownCard(bc) && Math.max(0,Number(bc._braveHorizonsCounters??bc.counters?.braveHorizonsCounters)||0)>=2){
       const call=document.createElement('button');call.className='btn sm pri';call.textContent='Expend 2 counters';
       call.onclick=()=>{window.playBraveHorizonsCounterSfx?.(true);closeModal();window.activateAnickaVoyagerCallToArms?.(bc);};
       acts.appendChild(call);
@@ -10203,7 +10204,7 @@ window.doMove=async function(i){
   const dest=window._moveDests[i];const from=window._moveFrom;
   if(!dest||!from||!window._moveCard)return;
   if(window._moveCard && isTargetImmuneToEffectOwner(window._moveCard, window._moveSourceCard ? window._moveSourceCard.owner : G.currentPlayer)){toast('this card is immune');closeModal();return;}
-  if(window._moveCard.cantBeMoved){toast('This card cannot be moved');closeModal();return;}
+  if(window._moveCard.cantBeMoved || isZoeFieldLeaveLockedAt(window._moveCard,from.z,from.r,from.c)){toast('This card cannot be moved');closeModal();return;}
   window._boleslawMoveConfirming=!!window._boleslawMoveTicket;
   if(String(window._moveSourceCard?.id||'')==='39' && window.FateJuanCarlosTargetFx){
     const moving=window._moveCard,source=window._moveSourceCard,targetZ=window._moveTargetZ;
@@ -10213,13 +10214,14 @@ window.doMove=async function(i){
     try{await window.FateJuanCarlosTargetFx.play(source,moving,{z:targetZ,r:dest.r,c:dest.c});}
     catch(e){/* Presentation failure must not strand a confirmed move. */}
     finally{window._juanMovePresentationPending=false;}
-    if(G!==state||G.turn!==turn||G.board[from.z]?.[from.r]?.[from.c]!==moving||G.board[targetZ]?.[dest.r]?.[dest.c]||moving.cantBeMoved||isTargetImmuneToEffectOwner(moving,source.owner)){
+    if(G!==state||G.turn!==turn||G.board[from.z]?.[from.r]?.[from.c]!==moving||G.board[targetZ]?.[dest.r]?.[dest.c]||!canDisplaceOpponentCard(moving,source.controller ?? source.owner,from.z,from.r,from.c)){
       window._boleslawMoveTicket?.(false);window._boleslawMoveTicket=null;window._boleslawMoveConfirming=false;return;
     }
     window._moveCard=moving;window._moveSourceCard=source;window._moveTargetZ=targetZ;
   }
   G.board[from.z][from.r][from.c]=null;
   G.board[window._moveTargetZ][dest.r][dest.c]=window._moveCard;
+  wolfCreekVoyagerReward(window._moveCard);
   if(typeof window.markMovementEffectFlash === 'function') window.markMovementEffectFlash(window._moveCard, 'movement:target-picker:' + String(window._moveCard.iid || window._moveCard.id) + ':' + String(G.turn || 0));
   if(typeof triggerRozsiPassive === 'function') triggerRozsiPassive(window._moveCard, window._moveTargetZ);
   if(window._moveSourceCard && typeof markInitialEffectResolved === 'function') markInitialEffectResolved(window._moveSourceCard);
@@ -10660,7 +10662,7 @@ function discardBoardCard(card, z, r, c, options = {}) {
   if(typeof isWojciechPierogiCounter === 'function' && isWojciechPierogiCounter(card)){toast(card.name+' cannot be discarded');return;}
   // ALPINE Infantry cannot be discarded
   if(card.id==='76'){toast(card.name+' cannot be discarded');return;}
-  if(discardBerkeleyHomelessWithHandCost(card, z, r, c, options)) return;
+  if(!options.berkeleyCostPaid && discardBerkeleyHomelessWithHandCost(card, z, r, c, options)) return;
   const revealDiscard = options.revealDiscard === true;
   if(revealDiscard) {
     card.faceDown = false;
@@ -12359,7 +12361,7 @@ function pickCardFromAnyZone(prompt, callback, filter) {
       const rowCap = typeof getBoardRowCapacity === 'function' ? getBoardRowCapacity(z, r) : 3;
       for(let c=0; c<rowCap; c++) {
         const cell = G.board[z] && G.board[z][r] ? G.board[z][r][c] : null;
-        if(cell && (!filter || filter(cell))) entries.push({card:cell, z:z, r:r, c:c});
+        if(cell && (!filter || filter(cell,z,r,c))) entries.push({card:cell, z:z, r:r, c:c});
       }
     }
   }
@@ -12421,7 +12423,7 @@ function pickCardFromAnyZone(prompt, callback, filter) {
           cellEl.style.cursor = 'default';
           cellEl.style.background = 'rgba(0,0,0,.3)';
         } else {
-          var ok = !filter || filter(cell);
+          var ok = !filter || filter(cell,z,r,c);
           var visual = getCardVisualData(cell, viewerP, {boardPos:{z,r,c}});
           cellEl.innerHTML = '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0a0a0f;">' +
             (visual.img?'<img src="'+visual.img+'" style="width:100%;height:100%;object-fit:cover;object-position:center 25%;" loading="lazy" decoding="async">':'<span style="font-size:1.4rem;opacity:.4;">'+getAffIcon(visual.aff)+'</span>') +

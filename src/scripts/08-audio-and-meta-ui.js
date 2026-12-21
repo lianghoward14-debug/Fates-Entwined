@@ -112,8 +112,10 @@ window.getCachedFateSfxNoiseBuffer = getCachedSfxNoiseBuffer;
 function warmFateSyntheticSfx(types) {
   const list = Array.isArray(types) && types.length ? types : ['place','consolidate','discard'];
   try {
+    if(list.length === 1 && list[0] === 'screenTransition' && (_masterVol <= 0 || _menuVol <= 0)) return;
     const ctx = getAudioCtx();
     getSfxBus(ctx);
+    if(list.includes('screenTransition')) getCachedSfxNoiseBuffer(ctx, 0.12, 1, 0.2);
     if(list.includes('place')) getCachedSfxNoiseBuffer(ctx, 0.06, 2.2, 0.5);
     if(list.includes('consolidate')) getCachedSfxNoiseBuffer(ctx, 0.04, 2.5, 0.3);
     if(list.includes('discard')) getCachedSfxNoiseBuffer(ctx, 0.35, 1.2, 0.35);
@@ -1866,9 +1868,7 @@ function playSfx(type) {
       gear.connect(gearLp); gearLp.connect(gearG); gearG.connect(vol);
       gear.start(now); gear.stop(now+0.05);
       // Hydraulic hiss � filtered noise sweep
-      const hBuf = ctx.createBuffer(1,ctx.sampleRate*0.12,ctx.sampleRate);
-      const hD = hBuf.getChannelData(0);
-      for(let i=0;i<hD.length;i++){const t=i/hD.length; hD[i]=(Math.random()*2-1)*(1-t)*0.2;}
+      const hBuf = getCachedSfxNoiseBuffer(ctx, 0.12, 1, 0.2);
       const hSrc = ctx.createBufferSource(); hSrc.buffer=hBuf;
       const hBp = ctx.createBiquadFilter(); hBp.type='bandpass';
       hBp.frequency.setValueAtTime(3000,now+0.02); hBp.frequency.exponentialRampToValueAtTime(1000,now+0.12);

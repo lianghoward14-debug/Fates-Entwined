@@ -1284,13 +1284,17 @@ function getWhisperCoordinatorEntries(player) {
   return entries;
 }
 
-function getWhisperDiscardableHandCards(player) {
+function discardableEffectHandCards(player) {
   const hand = G && G.players && G.players[player] && Array.isArray(G.players[player].hand) ? G.players[player].hand : [];
   return hand.filter(function(card){
     return !!card && card.id!=='parakeettoken'
       && !(typeof isFullyEffectImmuneCard === 'function' && isFullyEffectImmuneCard(card))
       && !(String(card.id || '') === '70' && card.guerilla_transferred === true);
   });
+}
+
+function getWhisperDiscardableHandCards(player) {
+  return discardableEffectHandCards(player);
 }
 
 function createWhisperOfTheHeartToken(player, sourceCard) {
@@ -1936,7 +1940,7 @@ async function nextPlayerTurn() {
     if(card.owner===G.currentPlayer) {
       card.effectUsedThisTurn = false;
       if(cardActsAsPassive(card, '73')) card._expMoved = false;
-      if(card.id==='bh01') card.bh01MovedThisTurn = false;
+      if(getCardRuntimeEffectId(card)==='bh01') card.bh01MovedThisTurn = false;
       if(getBusserTurnsLeft(card)>0) card._busserMovedThisTurn = false;
       card._landscapeEventideMovedTurn = null;
     }
@@ -3253,7 +3257,11 @@ function flashCardEffect(card, kind, options) {
         if(pendingFate.timer) clearTimeout(pendingFate.timer);
         delete card._pendingFateOverlaySync;
         card._suppressNextFatePulse = true;
-        if(window.FateMatchRendererAdapter && typeof window.FateMatchRendererAdapter.renderFromGameState === 'function') {
+        // A zone buff can pair many flashes in one task. Keep each delta and
+        // audio cue, but let the adapter commit their shared board only once.
+        if(typeof window.FateMatchRendererAdapter?.scheduleRender === 'function') {
+          window.FateMatchRendererAdapter.scheduleRender('paired-effect-overlay-fate-start');
+        } else if(window.FateMatchRendererAdapter && typeof window.FateMatchRendererAdapter.renderFromGameState === 'function') {
           window.FateMatchRendererAdapter.renderFromGameState({source:'paired-effect-overlay-fate-start'});
         } else if(typeof renderGame === 'function') {
           renderGame({board:true, scores:true});
@@ -3813,7 +3821,7 @@ function triggerRozsiPassive(card, destZ) {
 }
 
 function hasAnickaVoyagerMovedThisTurn(card) {
-  if(!card || String(card.id || '') !== 'bh01') return false;
+  if(getCardRuntimeEffectId(card) !== 'bh01') return false;
   return card.bh01MovedThisTurn === true || Number(card._braveHorizonsLastMoveTurn) === Number(G && G.turn);
 }
 
@@ -3996,7 +4004,8 @@ function triggerMajaMischievousActivities(player, context) {
 window.triggerMajaMischievousActivities = triggerMajaMischievousActivities;
 
 function getAnickaVoyagerMoveOptions(card, fromZ, fromR, fromC) {
-  if(!card || String(card.id || '') !== 'bh01' || card.owner !== G.currentPlayer || hasAnickaVoyagerMovedThisTurn(card)) return [];
+  if(!card || card.cantBeMoved || isCardEffectSuppressed(card) || isZoeFieldLeaveLockedAt(card,fromZ,fromR,fromC)) return [];
+  if(getCardRuntimeEffectId(card) !== 'bh01' || card.owner !== G.currentPlayer || hasAnickaVoyagerMovedThisTurn(card)) return [];
   const live = G.board?.[fromZ]?.[fromR]?.[fromC] || null;
   if(!live || (card.iid != null && String(live.iid || '') !== String(card.iid))) return [];
   const options = [];
@@ -4052,7 +4061,8 @@ async function resolveAnickaVoyagerMove(z, r, c) {
     return false;
   }
   const card = G.board?.[move.fromZ]?.[move.fromR]?.[move.fromC] || null;
-  if(!card || String(card.id || '') !== 'bh01' || String(card.iid == null ? '' : card.iid) !== String(move.sourceIid || '') || card.owner !== G.currentPlayer) {
+  if(!card || getCardRuntimeEffectId(card) !== 'bh01' || String(card.iid == null ? '' : card.iid) !== String(move.sourceIid || '') || card.owner !== G.currentPlayer
+    || card.cantBeMoved || isCardEffectSuppressed(card) || isZoeFieldLeaveLockedAt(card,move.fromZ,move.fromR,move.fromC)) {
     G._bh01Moving = null;
     G.placing = false;
     clearPlaceHighlights();
@@ -4100,7 +4110,7 @@ async function resolveAnickaVoyagerMove(z, r, c) {
   return true;
 }
 async function activateAnickaVoyagerCallToArms(card){
-  if(!G||!card||String(card.id)!=='bh01'||card.owner!==G.currentPlayer)return false;
+  if(!G||!card||getCardRuntimeEffectId(card)!=='bh01'||card.owner!==G.currentPlayer)return false;
   const count=Math.max(0,Number(card._braveHorizonsCounters??card.counters?.braveHorizonsCounters)||0);
   if(count<2){toast('Brave Horizons needs 2 counters for Call to Arms.');return false;}
   if(typeof isCardEffectSuppressed==='function'&&isCardEffectSuppressed(card)){toast('Brave Horizons is suppressed.');return false;}
@@ -4854,6 +4864,45 @@ function isZoeFieldLeaveLockedAt(card,z,r,c){
   });
 }
 window.isZoeFieldLeaveLockedAt=isZoeFieldLeaveLockedAt;
+
+function canDisplaceOpponentCard(card,owner,z,r,c){
+  return !!card && Number(card.controller ?? card.owner)===1-owner
+    && !card.cantBeMoved && !card.statuses?.includes('CANNOT_MOVE')
+    && !isTargetImmuneToEffectOwner(card,owner) && !isZoeFieldLeaveLockedAt(card,z,r,c);
+}
+
+function canDiscardOpponentCard(card,owner,z,r,c){
+  return !!card && Number(card.controller ?? card.owner)===1-owner
+    && !isTargetImmuneToEffectOwner(card,owner) && !isZoeFieldLeaveLockedAt(card,z,r,c)
+    && (card.id!=='62' || isCardEffectSuppressed(card) || discardableEffectHandCards(owner).length>=2);
+}
+
+function canDiscardOpponentSupporter(card,owner,z,r,c){
+  return canDiscardOpponentCard(card,owner,z,r,c)
+    && (typeof isCardSupporterForRules==='function' ? isCardSupporterForRules(card,1-owner) : card.type==='Supporter');
+}
+
+// Manual removal is limited to the acting player's row. Card effects can
+// reach Berkeley elsewhere, but still require the two-card payment.
+async function payBerkeleyEffectCost(card,owner,z,r,c){
+  if(!canDiscardOpponentCard(card,owner,z,r,c)) return false;
+  if(card.id!=='62' || isCardEffectSuppressed(card)) return true;
+  const state=G, turn=G.turn, hand=discardableEffectHandCards(owner);
+  const chosen=G.aiEnabled && owner===G.aiPlayer
+    ? hand.sort((a,b)=>Number(a.currentFate??a.fate)-Number(b.currentFate??b.fate)).slice(0,2)
+    : await new Promise(resolve=>pickCardsVisual(hand,{
+        title:'Discard 2 hand cards to remove Berkeley Homeless',minCount:2,maxCount:2,
+        confirmLabel:'Expend & Discard',onCancel:()=>resolve([])
+      },resolve));
+  if(G!==state || G.turn!==turn || G.board[z]?.[r]?.[c]!==card || chosen?.length!==2
+    || !canDiscardOpponentCard(card,owner,z,r,c)) return false;
+  const ids=new Set(chosen.map(item=>item.iid));
+  const payment=discardableEffectHandCards(owner).filter(item=>ids.has(item.iid));
+  if(ids.size!==2 || payment.length!==2) return false;
+  G.players[owner].hand=G.players[owner].hand.filter(item=>!ids.has(item.iid));
+  payment.forEach(item=>fatePushDiscard(owner,item,{sound:false}));
+  return true;
+}
 
 function isBlockedForConsolidate(z,r,c) {
   const cp = G.currentPlayer;
@@ -5809,7 +5858,7 @@ function recordBoleslawExpandedWorldsSet(placed, zoneIndex) {
   const zone=G.board?.[Number(zoneIndex)];
   if(!zone) return;
   zone.forEach(function(row){(row || []).forEach(function(source){
-    if(!headmasterOwnTrigger(source,placed,placed.owner) || !source || source === placed || String(source.id || '') !== '86'
+    if(!headmasterOwnTrigger(source,placed,placed.owner) || !source || source === placed || getCardRuntimeEffectId(source) !== '86'
       || Number(source.owner) !== Number(placed.owner) || source.faceDown
       || (typeof isCardEffectSuppressed === 'function' && isCardEffectSuppressed(source))) return;
     source.counters ||= {};
@@ -7969,6 +8018,7 @@ async function resolveTaylorCopiedEffect(taylor, z, r, c, selected) {
   taylor._bh05CopiedAbility = String(selected.ability || 'Copied Effect');
   taylor._bh05CopiedPrintedEffect = String(selected.effect || '');
   taylor._bh05CopiedPassiveId = String(selected.id || '');
+  taylor.counterResourceKey = selected.counterResourceKey || '';
   taylor._bh05CopiedTrackerState = {};
   Object.keys(selected).forEach(function(key){
     const value = selected[key];
@@ -7983,8 +8033,8 @@ async function resolveTaylorCopiedEffect(taylor, z, r, c, selected) {
     copiedSupporter:taylor._ledgerCopiedSupporterEffect
   };
   const previousSuppressPrompt = !!G._suppressEffectPrompt;
-  const copiedEffectIsPlayerTimed = typeof window.fateEffectRequiresManualActivationId === 'function'
-    && window.fateEffectRequiresManualActivationId(selected);
+  const copiedEffectIsPlayerTimed = !!selected.counterResourceKey ||
+    (typeof window.fateEffectRequiresManualActivationId === 'function' && window.fateEffectRequiresManualActivationId(selected));
   G._suppressEffectPrompt = true;
   try {
     taylor.id = String(selected.id || '');
@@ -8463,6 +8513,7 @@ function resolvePanaceaMilitia(card, z, cp) {
 async function resolveSofiaOriginalDeck(card, cp) {
   const deckTarget=G._fourPlayer ? await window.chooseFourPlayerOpponent(cp,'sofia') : G.players[1-cp];
   for(const target of G.players[cp].hand.slice()){
+    if(target.id==='parakeettoken') continue;
     if(typeof isTargetImmuneToEffectOwner==='function' && isTargetImmuneToEffectOwner(target,cp)) continue;
     G.players[cp].hand=G.players[cp].hand.filter(item=>item.iid!==target.iid);
     fatePushDiscard(cp,target,{source:'hand',sound:false});
@@ -8811,14 +8862,15 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
       });
       break;
     case '16': // MINAE Death Squad: discard opponent supporter in zone
-      pickCardInZone(z,'Select an opponent Supporter to discard:',(tgt,tz,tr,tc)=>{
+      pickCardInZone(z,'Select an opponent Supporter to discard:',async (tgt,tz,tr,tc)=>{
         if(tgt === inst || (tgt.iid && inst.iid && tgt.iid === inst.iid)){toast('MINAE Death Squad cannot discard itself');return;}
         if(tgt.owner!==opp || !(typeof isCardSupporterForRules === 'function' ? isCardSupporterForRules(tgt, opp) : tgt.type==='Supporter')){toast('Must select opponent Supporter');return;}
         if(typeof isTargetImmuneToEffectOwner === 'function' && isTargetImmuneToEffectOwner(tgt, cp)){showBlockedAnimation('this card is immune');return;}
-        discardBoardCard(tgt,tz,tr,tc);
+        if(!await payBerkeleyEffectCost(tgt,cp,tz,tr,tc))return;
+        discardBoardCard(tgt,tz,tr,tc,{berkeleyCostPaid:true});
         log(cp===0?'p1':'p2',`MINAE Death Squad: discarded ${tgt.name}`);
         renderEffectResolutionForPlayer(cp, {hand:false, piles:true});
-      },c=>c.owner===opp && (typeof isCardSupporterForRules === 'function' ? isCardSupporterForRules(c, opp) : c.type==='Supporter') && !(typeof isTargetImmuneToEffectOwner === 'function' && isTargetImmuneToEffectOwner(c, cp)), null, inst); break;
+      },(cell,tz,tr,tc)=>canDiscardOpponentSupporter(cell,cp,tz,tr,tc), null, inst); break;
     case '18': // 1st US Marines: suppress opponent's supporter effects next turn
       activateUsMarinesSuppressionEffect(cp, opp);
       break;
@@ -9269,14 +9321,14 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
       {
         const adjCards = getAdjacentAndDiagonalCards(z,r,c);
         let gained = 0;
-        adjCards.forEach(({card:ac,z:az,r:ar,c:ac2})=>{
-          if(ac.owner===opp && (typeof isCardSupporterForRules === 'function' ? isCardSupporterForRules(ac, opp) : ac.type==='Supporter') && !(typeof isTargetImmuneToEffectOwner === 'function' ? isTargetImmuneToEffectOwner(ac, cp) : (typeof isFullyEffectImmuneCard === 'function' && isFullyEffectImmuneCard(ac)))){
+        for(const {card:ac,z:az,r:ar,c:ac2} of adjCards){
+          if(canDiscardOpponentSupporter(ac,cp,az,ar,ac2) && await payBerkeleyEffectCost(ac,cp,az,ar,ac2)){
             G.board[az][ar][ac2]=null;
             fatePushDiscard(opp, ac, {sourceLocation:{zone:'board',z:az,r:ar,c:ac2}});
             gained++;
             log(cp===0?'p1':'p2',`Alondra discarded ${ac.name}`);
           }
-        });
+        }
         if(gained) {
           const before = Math.max(0, Number(inst.currentFate ?? inst.fate) || 0);
           inst.currentFate = before + gained * 3 * getSuperiorMarksMultiplier(z, cp);
@@ -10122,26 +10174,26 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
         if(!dylanResolved){clearEffectActivationInFlight();return false;}
       } break;
     case '30': // Santiago: discard an opponent card in this zone's contested row
-      pickCardInZone(z,'Select an opponent card in this zone\'s contested row to discard:',(tgt,tz,tr,tc)=>{
+      pickCardInZone(z,'Select an opponent card in this zone\'s contested row to discard:',async (tgt,tz,tr,tc)=>{
         if(tgt.owner===cp){toast('Must select opponent card');return;}
         if(typeof isFullyEffectImmuneCard === 'function' ? isFullyEffectImmuneCard(tgt) : (tgt.immuneFlag || tgt.id==='76')){showBlockedAnimation('this card is immune');return;}
         if(tr!==1){toast('Santiago can only target the contested row');return;}
-        discardBoardCard(tgt,tz,tr,tc, {revealDiscard:true});
+        if(!await payBerkeleyEffectCost(tgt,cp,tz,tr,tc))return;
+        discardBoardCard(tgt,tz,tr,tc, {revealDiscard:true,berkeleyCostPaid:true});
         log(cp===0?'p1':'p2',`El Matador del Mares: discarded ${tgt.name}`);
         markInitialEffectResolved(card);
         renderEffectResolutionForPlayer(cp, {hand:false, piles:true});
-      },(c,tz,tr)=>c.owner===opp && tr===1 && !(typeof isTargetImmuneToEffectOwner === 'function' ? isTargetImmuneToEffectOwner(c, cp) : (typeof isFullyEffectImmuneCard === 'function' && isFullyEffectImmuneCard(c))), null, card); break;
+      },(c,tz,tr,tc)=>tr===1 && canDiscardOpponentCard(c,cp,tz,tr,tc), null, card); break;
     case '39': // Juan Carlos: move opponent's card from ANY zone to open spot
       pickCardFromAnyZone('Select opponent\'s card to move:',(tgt,tz,tr,tc)=>{
-        if(tgt.owner===cp){toast('Select opponent card');return;}
-        if(typeof isTargetImmuneToEffectOwner === 'function' ? isTargetImmuneToEffectOwner(tgt, cp) : (tgt.immuneFlag || tgt.id==='76')){showBlockedAnimation('this card is immune');return;}
+        if(!canDisplaceOpponentCard(tgt,cp,tz,tr,tc)){showBlockedAnimation('This card cannot be moved');return;}
         showMoveTarget(tgt,tz,tr,tc,z,{
           title:'Juan Carlos',
           prompt:`Move ${tgt.name} into Juan Carlos' current zone`,
           horizontalZones:true,
           sourceCard:card
         });
-      },c=>c.owner===opp && !(typeof isTargetImmuneToEffectOwner === 'function' ? isTargetImmuneToEffectOwner(c, cp) : (c.immuneFlag || c.id==='76'))); break;
+      },(cell,tz,tr,tc)=>canDisplaceOpponentCard(cell,cp,tz,tr,tc)); break;
     case '43': { // Mark Kemper: choose one extra safe cell in this zone
       closeModal();
       const markChoiceRow = typeof getMarkSafeSquareChoiceRow === 'function' ? getMarkSafeSquareChoiceRow(z, cp) : (typeof getNextExtraRowIndex === 'function' ? getNextExtraRowIndex(z) : 3);
@@ -10449,7 +10501,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
       if(used>=2+(isLandscapeActive('igb18') && !card.counters?.wodnyExtraUseSpent ? 1 : 0)){toast('The Story Never Ends has no uses remaining.');break;}
       const entries=[];
       G.board.forEach((zone,tz)=>zone.forEach((row,tr)=>row.forEach((target,tc)=>{
-        if(target && target.faceDown!==true && target.counterResourceKey)entries.push({card:target,z:tz,r:tr,c:tc});
+        if(target && target.faceDown!==true && target.counterResourceKey && !isTargetImmuneToEffectOwner(target,cp))entries.push({card:target,z:tz,r:tr,c:tc});
       })));
       if(!entries.length){toast('No card with a counter ability is on the field.');break;}
       const selected=G.aiEnabled && cp===G.aiPlayer
@@ -10460,7 +10512,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
             onCancel:()=>resolve(null)},chosen=>resolve(chosen?.[0]||null)));
       if(!selected){clearEffectActivationInFlight();return false;}
       const target=G.board?.[selected.z]?.[selected.r]?.[selected.c];
-      if(target!==selected.card || target.faceDown===true || !target.counterResourceKey){clearEffectActivationInFlight();return false;}
+      if(target!==selected.card || target.faceDown===true || !target.counterResourceKey || isTargetImmuneToEffectOwner(target,cp)){clearEffectActivationInFlight();return false;}
       const key=target.counterResourceKey;
       target.counters ||= {};
       target.counters[key]=Math.max(0,Number(target.counters[key])||0)+1;
@@ -12724,7 +12776,7 @@ function startWolfCreekMove(cardToMove, fromZ, fromR, fromC, wolfCreekCard) {
 }
 
 function wolfCreekVoyagerReward(card){
-  if(card?.id!=='bh01'||isCardEffectSuppressed(card))return;
+  if(getCardRuntimeEffectId(card)!=='bh01'||isCardEffectSuppressed(card))return;
   card.counters??={};
   card.counters.braveHorizonsCounters=card._braveHorizonsCounters=Number(card._braveHorizonsCounters??card.counters.braveHorizonsCounters??0)+1;
   modifyFate(card,1,'permanent',card.owner);
@@ -12755,7 +12807,7 @@ function collectWolfCreekMoveCandidates(owner, sourceIid, sourceZone) {
   zone.forEach(function(row, r){
       if(!Array.isArray(row)) return;
       row.forEach(function(cell, c){
-        if(!isWolfCreekMoveCandidateCard(cell, owner, sourceIid)) return;
+        if(!isWolfCreekMoveCandidateCard(cell, owner, sourceIid) || isZoeFieldLeaveLockedAt(cell,z,r,c)) return;
         entries.push({card:cell, z, r, c});
       });
   });

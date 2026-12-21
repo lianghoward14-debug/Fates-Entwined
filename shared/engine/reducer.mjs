@@ -1,6 +1,6 @@
 import {clearableStatusChoices,clearChosenStatus,supporterFaceDownAllowed,personalStatus} from './cards/yachimata.mjs';
 import {supporterAllowance,bindSeat,seatsOnSide,synchronizeSeats,sourceSeat,playerForSeat} from './four-player-seats.mjs';
-import {zoeFieldLeaveLock,recordDylanReductionUses,canTarget} from './modifiers.mjs';
+import {activationRuleIdFor,zoeFieldLeaveLock,recordDylanReductionUses,canTarget} from './modifiers.mjs';
 import {emeraldChildrenEligible,emeraldChildrenFreeSet} from './emerald-children.mjs';
 import {havanoDestinations} from './havano-destinations.mjs';
 import {projectStateForPlayer,projectStateForSpectator} from './projections.mjs';
@@ -41,6 +41,7 @@ import {applyOperation, emitRuleEvent, applySpecialHandArrival, resolveAnneActio
 import {
   destinationKey,
   eligibleBoardTargets,
+  discardableHandIids,
   eligibleCardTargets,
   eligibleDestinations,
   eligibleZones,
@@ -706,11 +707,13 @@ function processTurnStartMechanics(state, playerIndex, ctx){
   }
 }
 
-function custardBlocksNegation(state,frame){
-  return String(frame.sourceCardId)==='128' || state.statuses.some(s=>s.type==='PAMPERED_KITTY' && Number(s.playerIndex)===Number(frame.controller) && Number(s.remainingOwnerTurns)>0);
+function sourceBlocksNegation(state,frame){
+  const source = findBoardCard(state,frame.sourceIid)?.card;
+  return String(frame.sourceCardId)==='128' || isEffectImmutable(source) || isImmuneToOpponentEffects(source,state)
+    || (!source && state.statuses.some(s=>s.type==='PAMPERED_KITTY' && Number(s.playerIndex)===Number(frame.controller) && Number(s.remainingOwnerTurns)>0));
 }
 function activationReactionOptions(state, frame){
-  if(custardBlocksNegation(state,frame))return [];
+  if(sourceBlocksNegation(state,frame))return [];
   const options = [];
   const opponent = frame.controller === 0 ? 1 : 0;
   for(const entry of boardEntries(state)){
@@ -742,7 +745,7 @@ function activationReactionOptions(state, frame){
 }
 
 function targetReactionOptions(state, frame, operation){
-  if(custardBlocksNegation(state,frame))return [];
+  if(sourceBlocksNegation(state,frame))return [];
   if(String(frame.sourceType || '') !== 'Supporter') return [];
   // These effects can also select a friendly card; their target does not trigger Havano.
   if(['05','120'].includes(String(frame.sourceCardId || ''))) return [];
@@ -763,8 +766,9 @@ function targetReactionOptions(state, frame, operation){
 function startPassiveTargetReaction(state, ctx, source, controller, commandId){
   const rule = cardRule(runtimeRuleId(source), state);
   if(!source || String(source.type || '') !== 'Supporter' || source.faceDown === true || rule?.havanoPassiveEntry !== true) return false;
-  if(isEffectSourceSuppressed(state, source)) return false;
+  if(isEffectSourceSuppressed(state, source) || isEffectImmutable(source) || isImmuneToOpponentEffects(source,state)) return false;
   const reactingPlayer = controller === 0 ? 1 : 0;
+  if(!havanoDestinations(state,reactingPlayer).length) return false;
   if(Number(state.supportersSetForCapThisTurn?.[reactingPlayer] || 0) >= MAX_SUPPORTERS_SET_PER_TURN) return false;
   const options = (state.fourPlayer ? seatsOnSide(reactingPlayer,state).flatMap(seat=>playerForSeat(state,seat).hand) : state.players[reactingPlayer].hand)
     .filter(card=>cardRule(card.id, state)?.reactionKind === 'HAVANO')
@@ -1149,6 +1153,12 @@ function insertBerkeleyDiscardCost(state, frame, instruction, operation){
       && controllerOf(target.card) !== Number(frame.controller);
   });
   if(!targetIid) return false;
+  // Alondra collects every adjacent Supporter before paying any costs. A
+  // previous Berkeley can use up the hand while the other targets stay legal.
+  if(operation.type==='DISCARD_AND_GAIN_FATE' && discardableHandIids(state,frame.controller).length<2){
+    operation.targetIids=operation.targetIids.filter(iid=>iid!==targetIid);
+    return insertBerkeleyDiscardCost(state,frame,instruction,operation);
+  }
   const local = `berkeleyDiscardCost${frame.instructionIndex}`;
   const replacementOperation = operation.type === 'DISCARD_CARD'
     ? {...operation, berkeleyCostPaid:true}
@@ -1287,7 +1297,8 @@ function runEffectStack(state, ctx){
       const targetIid=frame.locals[instruction.local];
       const target=targetIid && findBoardCard(state,targetIid)?.card;
       const counterKey=target?.faceDown!==true && cardRule(runtimeRuleId(target),state)?.counterResourceKey;
-      if(counterKey)applyOperation(ctx,{type:'SET_CARD_COUNTER',targetIid:target.iid,
+      if(counterKey && canTarget(state,findBoardCard(state,frame.sourceIid)?.card,target,
+        {type:'SET_CARD_COUNTER',sourceController:frame.controller}).ok)applyOperation(ctx,{type:'SET_CARD_COUNTER',targetIid:target.iid,
         counterKey,value:Math.max(0,Number(target.counters?.[counterKey])||0)+1,
         sourceIid:frame.sourceIid,sourceController:frame.controller,reason:'EMERALD_STORY_COUNTER'});
       frame.instructionIndex++;
@@ -1706,6 +1717,8 @@ function runEffectStack(state, ctx){
         copiedFromIid:selected.iid
       });
       frame.instructionIndex += 1;
+      // Copy the counter engine without immediately trying to pay its cost.
+      if(copiedRule.counterResourceKey) continue;
       if(String(source.id) === '37' && instruction.execute === false
         && startPassiveTargetReaction(state, ctx, source, frame.controller, frame.originalCommandId)) return;
       if((instruction.execute !== false || String(selected.id) === '44') && (copiedRule.program || copiedRule.havanoPassiveEntry)){
@@ -3311,10 +3324,14 @@ function performCommand(state, ctx, command, actorIndex, options){
       throw Object.assign(new Error('the actor does not control the moving card'), {code:'CARD_NOT_CONTROLLED'});
     }
     const movementGrant = movementGrantFor(state, entry.card.iid);
-    const customMove = cardRule(entry.card.id, state)?.customCommand;
+    const moveRuleId = activationRuleIdFor(state,entry.card);
+    const customMove = cardRule(moveRuleId, state)?.customCommand;
     const landscapeMove = !movementGrant
       && state.landscapeId === 'igb7'
       && String(entry.card.affiliation || '') === 'eventide';
+    if(!movementGrant && !landscapeMove && customMove && isEffectSourceSuppressed(state,entry)){
+      throw Object.assign(new Error('the movement effect is suppressed'), {code:'EFFECT_SUPPRESSED'});
+    }
     if(!['MOVE_AND_DRAW', 'EXPEDITIONARY_MOVE'].includes(customMove) && !movementGrant && !landscapeMove){
       throw Object.assign(new Error('this card has no player-facing v3 movement effect'), {code:'MOVE_NOT_AVAILABLE'});
     }
@@ -3329,7 +3346,7 @@ function performCommand(state, ctx, command, actorIndex, options){
         throw Object.assign(new Error('the granted movement can only be used once per turn'), {code:'USE_LIMIT_REACHED'});
       }
       const source = findBoardCard(state, movementGrant.sourceIid);
-      if(source?.card.statuses?.includes('EFFECTS_SUPPRESSED')){
+      if(source && isEffectSourceSuppressed(state,source)){
         throw Object.assign(new Error('the movement grant source is suppressed'), {code:'EFFECT_SUPPRESSED'});
       }
       const destination = payload.destination;
@@ -3339,7 +3356,7 @@ function performCommand(state, ctx, command, actorIndex, options){
         throw Object.assign(new Error('granted movement requires an adjacent zone on the player side'), {code:'INVALID_DESTINATION'});
       }
     }
-    if(String(entry.card.id) === 'bh01' && Number(entry.card.counters?.lastMoveTurn) === state.turn){
+    if(moveRuleId === 'bh01' && Number(entry.card.counters?.lastMoveTurn) === state.turn){
       throw Object.assign(new Error('Anička can only move once per turn'), {code:'USE_LIMIT_REACHED'});
     }
     if(state.gameSettings?.pressureCardReworks !== true && String(entry.card.id) === '73'){
@@ -3364,19 +3381,7 @@ function performCommand(state, ctx, command, actorIndex, options){
           ? 'LANDSCAPE_PANACEA_MOVE'
           : (customMove === 'MOVE_AND_DRAW' ? 'MOVE_AND_DRAW' : 'EXPEDITIONARY_MOVE'))
     });
-    if(String(entry.card.id) === 'bh01'){
-      entry.card.counters.lastMoveTurn = state.turn;
-      entry.card.counters.braveHorizonsCounters=Math.max(0,Number(entry.card.counters.braveHorizonsCounters||0))+1;
-      ctx.events.push({type:'CARD_COUNTER_SET',cardIid:entry.card.iid,counterKey:'braveHorizonsCounters',value:entry.card.counters.braveHorizonsCounters});
-      applyOperation(ctx, {
-        type:'MODIFY_FATE',
-        targetIid:entry.card.iid,
-        amount:1,
-        sourceIid:entry.card.iid,
-        sourceController:actorIndex,
-        reason:'BRAVE_HORIZONS_MOVE'
-      });
-    }
+    if(moveRuleId === 'bh01') entry.card.counters.lastMoveTurn = state.turn;
     if(state.gameSettings?.pressureCardReworks !== true && String(entry.card.id) === '73') entry.card.counters.lastMoveTurn = state.turn;
     if(movementGrant) movementGrant.lastMoveTurn = state.turn;
     if(landscapeMove) entry.card.counters.landscapeMoveTurn = state.turn;
@@ -3390,7 +3395,7 @@ function performCommand(state, ctx, command, actorIndex, options){
       throw Object.assign(new Error('the actor does not control the discarded card'), {code:'CARD_NOT_CONTROLLED'});
     }
     if(clearBerkeley && !isEffectSourceSuppressed(state, entry)){
-      if(state.players[actorIndex].hand.length < 2) throw Object.assign(new Error('two hand cards are required'), {code:'ADDITIONAL_DISCARD_REQUIRED'});
+      if(discardableHandIids(state,actorIndex).length < 2) throw Object.assign(new Error('two discardable hand cards are required'), {code:'ADDITIONAL_DISCARD_REQUIRED'});
       state.effectStack.push({frameId:nextId(state,'frame'), kind:'CARD_EFFECT',
         sourceIid:entry.card.iid, sourceCardId:'62', sourceType:entry.card.type,
         controller:actorIndex, timing:'MANUAL_DISCARD', instructionIndex:0, waitingFor:null, locals:{},
@@ -3426,7 +3431,7 @@ function performCommand(state, ctx, command, actorIndex, options){
         {code:'ZONE_ACTION_BLOCKED', statusId:activationBlock.statusId}
       );
     }
-    const activationRuleId=['37','bh05'].includes(String(entry.card.id)) && runtimeRuleId(entry.card)==='93'?'93':entry.card.id;
+    const activationRuleId=activationRuleIdFor(state,entry.card);
     const deferredIndex = (state.deferredPickerEffects || []).findIndex(item=>
       item.turn === state.turn && item.controller === actorIndex && item.frame.sourceIid === entry.card.iid);
     if(deferredIndex >= 0){
@@ -3444,8 +3449,9 @@ function performCommand(state, ctx, command, actorIndex, options){
     if(activationRuleId==='134' && (entry.card.faceDown || Number(entry.card.counters?.gatchaCounters||0)<2)){
       throw Object.assign(new Error('Gatcha! requires two counters'),{code:'INSUFFICIENT_COUNTERS'});
     }
-    if(activationRuleId==='bh01' && Number(entry.card.counters?.braveHorizonsCounters||0)<2){
-      throw Object.assign(new Error('Brave Horizons needs two counters'),{code:'INSUFFICIENT_COUNTERS'});
+    if((activationRuleId==='bh01' || activationRuleId==='86' || activationRuleId==='103')
+      && Number(entry.card.counters?.[rule.counterResourceKey]||0)<2){
+      throw Object.assign(new Error('this effect needs two counters'),{code:'INSUFFICIENT_COUNTERS'});
     }
     if((activationRuleId==='36' && Number(entry.card.counters?.deterranceCounters||0)<1)
       || (activationRuleId==='121' && Number(entry.card.counters?.infernoCounters||0)<1)){

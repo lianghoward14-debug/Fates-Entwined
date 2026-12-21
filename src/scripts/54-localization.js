@@ -188,7 +188,13 @@
       records.forEach(record => {
         if (record.type === 'childList') record.addedNodes.forEach(node => roots.add(node)); else roots.add(record.target);
       });
-      roots.forEach(root => { if (root.isConnected && !Array.from(roots).some(other => other !== root && other.contains?.(root))) visit(root); });
+      roots.forEach(root => {
+        if (!root.isConnected) return;
+        for (let parent = root.parentNode; parent; parent = parent.parentNode) {
+          if (roots.has(parent)) return;
+        }
+        visit(root);
+      });
       if (websiteJapanesePrivacyActive()) applyWebsiteJapanesePrivacy();
     } finally { observe(); }
   });

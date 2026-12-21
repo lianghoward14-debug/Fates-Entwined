@@ -196,12 +196,19 @@
   timer=setTimeout(()=>{timer=0;frame=requestAnimationFrame(draw);},66);
  }
  function sync(){
+  const game=document.getElementById('s-game');
+  if(game && !game.classList.contains('active')){
+   if(canvas){key='';wanted=false;remove();}
+   return;
+  }
   const current=typeof G==='undefined'?null:G;
   const g=current?._phase7CurrentMultiplayer && authority?.matchId===current._onlineRoomCode
    ? authority : window.FateAuthorityV3SinglePlayer?.currentScreen?.()?.view?.state || current;
-  const board=boardSurface();
-  const visible=board&&board.getBoundingClientRect().width>0&&board.getBoundingClientRect().height>0;
-  const next=visible?veilKey(g):'';
+  const veil=veilKey(g);
+  if(!veil&&!canvas&&!key)return;
+  const bounds=boardSurface()?.getBoundingClientRect();
+  const visible=bounds&&bounds.width>0&&bounds.height>0;
+  const next=visible?veil:'';
   if(next!==key){
    const was=!!key;key=next;wanted=!!next;
    if(wanted&&!canvas){

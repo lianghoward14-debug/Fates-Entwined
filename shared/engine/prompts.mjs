@@ -106,7 +106,7 @@ function copiedEffectAvailable(state, frame, rule){
     status?.statusId === `turn-use:${turnUseKey}:p${frame.controller}`
     && Number(status.turn) === Number(state.turn)
   )) return false;
-  if(!rule?.program?.length) return rule?.timings?.includes('PASSIVE') === true;
+  if(!rule?.program?.length || rule.counterResourceKey) return rule?.timings?.includes('PASSIVE') === true;
   return openingProgramChoiceAvailable(state, frame, rule.program);
 }
 
@@ -148,16 +148,12 @@ export function eligibleBoardTargets(state, frame, filter = {}){
           targetIid:entry.card.iid
         });
         if(!targetCheck.ok) return false;
+        if(targetOperation === 'DISCARD_CARD' && zoeFieldLeaveLock(state,entry)) return false;
         if(targetOperation === 'DISCARD_CARD'
           && String(entry.card.id || '') === '62'
           && !isEffectSourceSuppressed(state, entry)
           && controllerOf(entry.card) !== frame.controller){
-          const costs = eligibleCardTargets(state, frame, {
-            locations:['hand'],
-            playerIndex:'controller',
-            targetable:'DISCARD_CARD'
-          });
-          if(costs.length < 2) return false;
+          if(discardableHandIids(state,frame.controller).length < 2) return false;
         }
       }
       if(filter.requiresDestination){
@@ -178,6 +174,10 @@ export function eligibleBoardTargets(state, frame, filter = {}){
     })
     .map(entry=>entry.card.iid)
     .sort();
+}
+
+export function discardableHandIids(state,controller){
+  return eligibleCardTargets(state,{controller},{locations:['hand'],playerIndex:'controller',targetable:'DISCARD_CARD'});
 }
 
 export function eligibleCardTargets(state, frame, filter = {}){
@@ -330,7 +330,7 @@ export function eligibleDestinations(state, frame, filter = {}){
           if(!isBoardCoordinate(state, destination) || !accept(destination)) return;
           if(!card || (controllerOf(card) === frame.controller && !isEffectImmutable(card)
             && !card.cantBeMoved && !card.statuses?.includes('CANNOT_MOVE')
-            && !squareStatuses(state,destination,'FIELD_LEAVE_LOCKED').some(status=>Number(status.blockedPlayer)===controllerOf(card)))) destinations.push(destination);
+            && !zoeFieldLeaveLock(state,{...destination,card}))) destinations.push(destination);
         });
       });
     });

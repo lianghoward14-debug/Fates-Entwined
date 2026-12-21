@@ -662,13 +662,12 @@ function moveCard(ctx, operation){
     effectSourceIid:operation.effectSourceIid || null,
     reason:operation.reason || ''
   });
-  if(operation.allowSwap){
-    for(const card of [entry.card,destinationCard]){
-      if(card?.id!=='bh01'||isEffectSourceSuppressed(ctx.state,findBoardCard(ctx.state,card.iid)))continue;
-      card.counters??={};
-      applyOperation(ctx,{type:'SET_CARD_COUNTER',targetIid:card.iid,counterKey:'braveHorizonsCounters',value:(card.counters.braveHorizonsCounters||0)+1,sourceIid:card.iid});
-      applyOperation(ctx,{type:'MODIFY_FATE',targetIid:card.iid,amount:1,sourceIid:card.iid,sourceController:controllerOf(card),reason:'BRAVE_HORIZONS_MOVE'});
-    }
+  // Voyager triggers on displacement too, regardless of who initiated the move.
+  for(const card of [entry.card,destinationCard]){
+    if(runtimeRuleId(card)!=='bh01'||isEffectSourceSuppressed(ctx.state,findBoardCard(ctx.state,card.iid)))continue;
+    applyOperation(ctx,{type:'SET_CARD_COUNTER',targetIid:card.iid,counterKey:'braveHorizonsCounters',
+      value:(Number(card.counters?.braveHorizonsCounters)||0)+1,sourceIid:card.iid});
+    applyOperation(ctx,{type:'MODIFY_FATE',targetIid:card.iid,amount:1,sourceIid:card.iid,sourceController:controllerOf(card),reason:'BRAVE_HORIZONS_MOVE'});
   }
   return {cardIid:entry.card.iid, destination:{z, r, c}, swappedIid:destinationCard?.iid || null};
 }
@@ -1735,7 +1734,7 @@ function createCardMark(ctx, operation){
   const target = findBoardCard(ctx.state, operation.targetIid);
   if(!target) throw operationError('CARD_NOT_ON_BOARD', 'the marked card is not on the board');
   const check = inspectOperation(ctx.state, {
-    type:OPERATION_TYPES.CREATE_STATUS,
+    type:OPERATION_TYPES.CREATE_CARD_MARK,
     targetIid:target.card.iid,
     sourceIid:operation.sourceIid,
     sourceCard:cardSource(ctx, operation),
@@ -1765,7 +1764,10 @@ function massModifyMatchingCard(ctx, operation){
   }
   return changeFate(ctx, {
     type:OPERATION_TYPES.MODIFY_FATE,
-    targetIids,
+    targetIids:targetIids.filter(targetIid=>inspectOperation(ctx.state,{
+      type:OPERATION_TYPES.MODIFY_FATE,targetIid,sourceController:operation.sourceController,
+      sourceCard:cardSource(ctx,operation)
+    }).ok),
     amount:Number(operation.amount || 0),
     sourceIid:operation.sourceIid,
     sourceController:operation.sourceController,
@@ -2420,7 +2422,8 @@ function dispatchOperation(ctx, operation){
       const original = ctx.state.players[1-playerIndex].originalDeck;
       if(!Array.isArray(original)) throw new Error('Original deck unavailable; start a new match to use Sofia');
       for(const card of [...ctx.state.players[playerIndex].hand]){
-        applyOperation(ctx,{type:OPERATION_TYPES.DISCARD_CARD,targetIid:card.iid,sourceIid:operation.sourceIid,sourceController:playerIndex,reason:'SOFIA_HAND_RESET'});
+        const discard={type:OPERATION_TYPES.DISCARD_CARD,targetIid:card.iid,sourceIid:operation.sourceIid,sourceController:playerIndex,reason:'SOFIA_HAND_RESET'};
+        if(inspectOperation(ctx.state,discard).ok) applyOperation(ctx,discard);
       }
       ctx.state.players[playerIndex].deck = original.map(template=>{
         const card = cloneSerializable(template);

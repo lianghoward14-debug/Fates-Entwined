@@ -286,7 +286,7 @@
     anneAnarchist:{name:"Anne Stone (Anarchist)",portrait:"pfp/pfp127.png",file:"AnneAnarchist",ids:new Set(["102"]),clips:[["The Old World was plagued by centuries of inequality and oppression,", "and it took revolutions of entire nations over generations to change society for the better - we must not forget the lessons of the past,", "and we must strive to do all that we can do to bring down the Old Elite, by any means necessary!"], ["They say that actions speak louder than words.", "Perhaps that's why a strongly worded letter is thrown into the rubbish,", "while a burning dockyard gets your point across without a single word needed."], ["Wordplay is a delicate art, taking years of study to master its craft.", "But why spend years of your life for such ends, when pointing a flintlock at someone’s head is an even more convincing argument?"], ["Tolerance is a virtue, but I refuse to tolerate collaborators of the state,", "who perpetuate the cycle of oppression just because other people happen to be born to the wrong bloodline,", "in the wrong place."], ["When it comes to dealing with proponents of the Old Elite, my perspective on torture…liberalizes.", "As a matter of fact, now that I’m speaking to you, I’m not even sure I remember the conventions of regular conversation.", "Say, where you come from, is waterboarding a common way of greeting?"]]},
     jorgeRevolutionary:{name:"Jorge Alvarez (Revolutionary)",portrait:"pfp/card-105-portrait.png",file:"JorgeRev",ids:new Set(["105"]),clips:[["Many have asked me why I would come all the way to East Caribbea, leaving the comforts of Havano,", "just to meet a bunch of “peasants” in the countryside.", "But as I stand amongst you all today, I don't see such “peasants” they speak of.", "I see dreamers and artists, warriors and leaders.", "What the people of Havano fail to see is the unbridled will within the hearts of every one last person standing before me today."], ["For hundreds of years the Old Elite have lied to you, convincing you that you need the government in Havano more than they need you.", "But without the people of East Caribbea, who would feed the thousands in Havano? Who would mine their stone?", "Who would build their ships, fish in their seas, and chop their trees?", "The truth is, they need you more than you need them. And they are scared that you will know the truth."], ["My dream is to see all of Caribbea share in the same prosperity that Havano enjoys today.", "There would be no such distinction as the “peasants” of West Caribbea and “elites” of Havano.", "Society would no longer look down upon farmers, fishermen, and miners as they do today,", "but rather see them in the same light as a magistrate, a governor, or artisan."], ["Six months ago, I had almost nothing left.", "Battered and bruised, I washed onto the shore of Caribbea and found myself stranded in a land I hardly knew.", "Now here I stand, surrounded by thousands from all over East Caribbea,", "declaring a revolution to change the course of the world forever - without everyone’s kindness and strength,", "I would not be here today."], ["No, this journey was never just my own.", "Onwards, people of East Caribbea, let us walk together to the shores of the Caribbea Sea and demonstrate our will to the Elites of Havano!", "As long as we march, as long as our yellow banners are raised and our spirits are high, the sun will never set before us."]]},
     santiagoGeneral:{name:"Santiago Alvarez (General)",portrait:"pfp/pfp128.png",file:"SantiagoGen",ids:new Set(["103"]),clips:[["If you want progress made, then leave it to me.", "We will march to the shore and make sure that these revolutionaries understand that opposing the Old Elite means to pay with your life."], ["All victories come with sacrifice. The more you’re willing to lose, the more you could gain.", "My soldiers fully understand this fact, and trust me to make the right sacrifices."], ["The Revolutionaries hold onto this blind delusion, fed to them by Jorge Alvarez,", "that there is a path to overthrowing the Old Elite by peaceful means.", "How about we show them what it truly means to be at peace, by laying them to rest on the ground where they stand?"], ["I serve the Viejos. My cause is to the Old Elite. My duty is to serve Havano.", "I will not tolerate watching these revolutionaries tear down the culture, the city, and the people that I know and love."], ["When dealing with revolutionaries, it doesn’t matter how many of them you kill.", "Every dead revolutionary becomes a martyr, inspiring their friends and family to take arms in vengeance.", "What truly matters is extinguishing their beloved hope - at every opportunity,", "we must let them know the high price they pay for their opposition."]]},
-    riveraRevolutionary:{name:"Rivera (Revolutionary)",portrait:"pfp/card-104-portrait.png",file:"RiveraRev",ids:new Set(["104"]),clips:[["When this is all said and done, I hope to go back to my home and live out the rest of my life with my daughter, Sofia,", "in a new Caribbea free from the rule of the Old Elite"], ["The Elites in Havano sees East Caribbea as a brutish and uncivilized land, a place which exists only to supply Havano with basic resources.", "But the rolling hills and dense jungles of East Caribbea are my home, and we must make it clear that this homeland we share deserves more"], ["Countrymen,", "Countrymen, let us walk together to the shores of West Caribbea", "and demand to the Old Elite that we are treated with the same dignity as the people of Havano.", "Think about your families, your children and your spouses - we all deserve better."], ["Do you all remember the days in our youth when the Magistrates of Havano would knock on your doors,", "accompanied by a company of the regime’s riflemen?", "They claim to come in peace, to maintain the security of our lands,", "but even as young children we understood that their intentions were not so noble.", "They would take half of our entire harvest, leaving just enough for us to get by through the winter…"], ["Never forget the true intentions of the Elite in Havano.", "They built us roads, but only so that we could supply our crops to Havano.", "They built us schools, but only so that we would learn from their history.", "They built us clinics, but only so that we could go back to working the fields more quickly…"]]},
+    riveraRevolutionary:{name:"Rivera (Revolutionary)",portrait:"pfp/card-104-portrait.png",file:"RiveraRev",ids:new Set(["104"]),clips:[["When this is all said and done, I hope to go back to my home and live out the rest of my life with my daughter, Sofia,", "in a new Caribbea free from the rule of the Old Elite"], ["The Elites in Havano sees East Caribbea as a brutish and uncivilized land, a place which exists only to supply Havano with basic resources.", "But the rolling hills and dense jungles of East Caribbea are my home, and we must make it clear that this homeland we share deserves more"], ["Countrymen,", "Let us walk together to the shores of West Caribbea", "and demand to the Old Elite that we are treated with the same dignity as the people of Havano.", "Think about your families, your children and your spouses - we all deserve better."], ["Do you all remember the days in our youth when the Magistrates of Havano would knock on your doors,", "accompanied by a company of the regime’s riflemen?", "They claim to come in peace, to maintain the security of our lands,", "but even as young children we understood that their intentions were not so noble.", "They would take half of our entire harvest, leaving just enough for us to get by through the winter…"], ["Never forget the true intentions of the Elite in Havano.", "They built us roads, but only so that we could supply our crops to Havano.", "They built us schools, but only so that we would learn from their history.", "They built us clinics, but only so that we could go back to working the fields more quickly…"]]},
     anneRevolutionary:{name:"Anne Stone (Revolutionary)",portrait:"pfp/card-107-portrait.svg",file:"AnneRev",ids:new Set(["107"]),clips:[["Of course I come from privilege.", "I did not realize the true nature of Caribbea until I was exposed to Old World texts I read in university.", "But to take your privilege and to use it to fight on the behalf of others - it is the least that can be done."], ["For a long time, I thought that violent revolution was the only hope we had of toppling the system.", "But violence only begets more violence,", "and a man like General Santiago may have only come to be how he is today because of my own flawed actions.", "I must do all that I can to right my wrongs."], ["The villages of East Caribbea consists of a sparse collection of a few dozen homes, populated by about only a hundred people per village.", "When conflict arises, they must work through their differences with dialogue, lest they risk permanently fragmenting the community.", "Jorge is right - if any revolution is to succeed, we must not force East Caribbea to become something it isn’t."], ["Violence is something brutes and bullies resort to when they cannot solve their problems by other means,", "when they cannot think through compromise or dialogue to arrive at a solution.", "This is precisely the language of the Old Elite. But in the past, I was no better."], ["The greatest political question of our time is asking not only what we can learn from the past,", "but also what cannot be assumed just because it happened in the past - this was this greatest fault of my past beliefs."]]},
     joseGarcia:{name:"Jose Garcia",portrait:"pfp/card-106-portrait.png",file:"Jose",ids:new Set(["106"]),clips:[["The revolutionaries are conveniently ignoring the fact", "that it took countless generations of hard work from the people of the city", "to make Havano the splendid metropolis that it is today.", "They do not understand the magnitude of this undertaking."], ["The reality is that it is difficult for abstract political ideas to survive when you have to worry about next season’s harvest,", "your ailing children, and a crumbling abode."], ["The Garcia family prides themselves on the wealth and influence we hold over Havano and all of Caribbea - we are politicians,", "bankers, magistrates, lawyers, generals, and businessmen.", "Without us, the administration of the nation would fall apart."], ["I have lived a long life, and I have seen all manner of protests, movements, and attempts at revolution.", "The Elites of Havano are simply too resilient, too smart, and too resourceful for these simple peasants,", "and with enough time, we can weather any pathetic attempt at overthrowing us."], ["We control the army, we control the press, we control the administration,", "and we control the economy - from our high seats in Havano, we are untouchable.", "They can desire our fortunes all they want, but history has shown that they never gain the momentum needed to even threaten us."]]},
     sofia:{name:"Sofia",portrait:"pfp/pfp133.png",file:"Sofia",ids:new Set(["108"]),clips:[["One day, I would love to see Havano.", "I want to eat grilled fish, swim in the Caribbea sea, and go light a Night lantern!"], ["I miss mother. I haven’t seen her for so many years now, ever since you said she left for Havano.", "When do you think she will come back, papa?"], ["I want to see a fat person one day. They are so round, cute, and huggable, they are like a giant pufferfish!"], ["Papa…do you think one day, we will ever move to Havano?", "Where we live right now, there is no one else to talk to…I want someone to talk to! Isn’t it a bit lonely?"], ["The house is so old and raggedy, and it's slumped over just like an old man! But I still like our house.", "It's like a cranky grandpa to me."]]},
@@ -314,7 +314,7 @@
       ["I have no intentions to become a famous musician.", "Playing the ukulele, singing, it's just a passionate pastime of mine...", "Wait, what do you mean, 'Thank God'?" ]
     ]},
     wojciech:{name:'Wojciech',portrait:'pfp/pfp81.png',file:'Wojciech',ids:new Set(['81']),clips:[
-      ['When I was still young, I used to be a real city slicker, going around from bar to bar, drinking, singing, picking up women.','Now I am too old for all that.'],
+      ['The best baits are the ones squirming about, still kicking with the last breaths of their life.','Nothing like sacrificing a life to end another one. I would know that well, as a former deployed marine.'],
       ['How much would it take to convince you to wrestle a bear?','Apparently for me, it was a pack of gum and a bottle of soda.'],
       ['It is true that I was once a five star general.','But honestly, it was all just paperwork and politics.','Often, I had wished I was just a regular soldier again.'],
       ['Listen up! The key to a good pierogi is in the dough and the broth.','It is not always about the meat, contrary to what people might think.'],
@@ -387,7 +387,389 @@
     : character.file === 'Lina' && (index === 3 || index === 4) ? '?v=20261103-new-lina' + (index + 1)
     : character.file === 'YoungFelicyta' && index === 3 ? '?v=20261123-new-youth-line-4' : '');
   const clipLoudness = new Map();
-  const clipTiming = new Map();
+  // Measured on the decoded game recordings. Each row is in centiseconds:
+  // clip duration followed by the speech onset for each caption, including the first.
+  // Recheck the corresponding row whenever a recording or text split changes.
+  const chatterCues = Object.freeze({
+    'Dylan1.ogg':[1706,60,831,1461],
+    'Dylan2.ogg':[1748,97,934],
+    'Dylan3.ogg':[1768,62,556,1217],
+    'Dylan4.ogg':[2366,46,1258,1688],
+    'Dylan5.ogg':[1336,76,548],
+    'Jeremiah1.mp3':[1520,8,770],
+    'Jeremiah2.mp3':[1736,10,1172],
+    'Jeremiah3.mp3':[1512,11,721],
+    'Jeremiah4.mp3':[1552,9,849],
+    'Jeremiah5.mp3':[1720,11,930],
+    'Maria1.mp3':[1224,12,837],
+    'Maria2.mp3':[1016,11,703],
+    'Maria3.mp3':[1640,16,832],
+    'Maria4.mp3':[1584,15,823],
+    'Maria5.mp3':[1600,17,915],
+    'Heyward1.mp3':[1160,14,310],
+    'Heyward2.mp3':[1504,13,504],
+    'Heyward3.mp3':[1856,7,681,1518],
+    'Heyward4.mp3':[1384,4,808],
+    'Heyward5.mp3':[1440,11,536,1126],
+    'Rivera1.mp3':[1064,20,337,848],
+    'Rivera2.mp3':[944,13,584],
+    'Rivera3.mp3':[808,17,257],
+    'Rivera4.mp3':[1416,9,295,730],
+    'Rivera5.mp3':[1192,13,472,773],
+    'Bobby1.mp3':[1344,17,594],
+    'Bobby2.mp3':[1040,2,414],
+    'Bobby3.mp3':[1552,16,835],
+    'Bobby4.mp3':[1736,14,685,1026],
+    'Bobby5.mp3':[1136,11,556],
+    'Lydia1.mp3':[1312,11,233,816],
+    'Lydia2.mp3':[1688,15,602,1257],
+    'Lydia3.mp3':[1520,10,591,1226],
+    'Lydia4.mp3':[1240,28,439,821],
+    'Lydia5.mp3':[1720,9,883,1265],
+    'Chingachlook1.mp3':[1424,10,321,789,1224],
+    'Chingachlook2.mp3':[1152,11,581,865],
+    'Chingachlook3.mp3':[1640,10,297,718,1337],
+    'Chingachlook4.mp3':[1616,10,570,986],
+    'Chingachlook5.mp3':[1512,18,782,1310],
+    'Phil1.mp3':[1824,20,551,1236],
+    'Phil2.mp3':[1168,9,307,799],
+    'Phil3.mp3':[1488,13,366,1296],
+    'Phil4.mp3':[824,2,262,523],
+    'Phil5.mp3':[1784,3,256,985,1397],
+    'Mark1.mp3':[472,19],
+    'Mark2.mp3':[1408,19,506,899,1162],
+    'Mark3.mp3':[1288,7,387,1105],
+    'Mark4.mp3':[1448,8,375,990],
+    'Mark5.mp3':[832,10,305],
+    'Isaac1.mp3':[1100,9,628],
+    'Isaac2.mp3':[1307,37,578,998],
+    'Isaac3.mp3':[1370,23,341,801,1121],
+    'Isaac4.mp3':[999,17,515],
+    'Isaac5.mp3':[1133,20,277,809],
+    'Jake1.mp3':[1584,6,730,1058],
+    'Jake2.mp3':[1120,10,444,830],
+    'Jake3.mp3':[1120,7,852],
+    'Jake4.mp3':[1376,5,716,1037],
+    'Jake5.mp3':[1480,7,736,1118],
+    'Juan1.mp3':[824,11,431],
+    'Juan2.mp3':[792,11,336],
+    'Juan3.mp3':[1648,4,426,1083],
+    'Juan4.mp3':[1608,3,593,875],
+    'Juan5.mp3':[1248,7,554,860],
+    'Chris1.mp3':[992,15,519],
+    'Chris2.mp3':[880,14,374],
+    'Chris3.mp3':[1376,3,349,845,1019],
+    'Chris4.mp3':[1496,6,648,1174],
+    'Chris5.mp3':[1632,9,361,998,1301],
+    'Jimmy1.mp3':[664,12,433],
+    'Jimmy2.mp3':[1360,11,510,914],
+    'Jimmy3.mp3':[1504,10,487,828,1178],
+    'Jimmy4.mp3':[1320,12,705],
+    'Jimmy5.mp3':[1960,9,490,1090,1581],
+    'Santiago1.mp3':[1064,9,592,933],
+    'Santiago2.mp3':[720,8,314],
+    'Santiago3.mp3':[928,4,209,621],
+    'Santiago4.mp3':[1376,10,458],
+    'Santiago5.mp3':[648,7,241],
+    'Rozsi1.mp3':[1056,11],
+    'Rozsi2.mp3':[896,2],
+    'Rozsi3.mp3':[1008,8,423],
+    'Rozsi4.mp3':[1072,12,351,596],
+    'Rozsi5.mp3':[600,13],
+    'Alexander1.mp3':[1056,19],
+    'Alexander2.mp3':[1152,2,101,218,308,437,573,839],
+    'Alexander3.mp3':[1200,2,207,593],
+    'Alexander4.mp3':[1664,9,285,673,1247],
+    'Alexander5.mp3':[888,9,340],
+    'Marie1.mp3':[1328,3,487],
+    'Marie2.mp3':[1048,1,491],
+    'Marie3.mp3':[1600,12,148,758,1434],
+    'Marie4.mp3':[1680,2,920,1146,1475],
+    'Marie5.mp3':[1432,3,1076],
+    'Kvetka1.mp3':[1224,9,747],
+    'Kvetka2.mp3':[1280,21,565,888],
+    'Kvetka3.mp3':[1576,14,604,807,1341],
+    'Kvetka4.mp3':[920,10,366],
+    'Kvetka5.mp3':[904,7,618],
+    'Henry1.mp3':[1104,7,602,796],
+    'Henry2.mp3':[1632,6,409,1043],
+    'Henry3.mp3':[1664,2,550,918,1109],
+    'Henry4.mp3':[1240,11,369,778],
+    'Henry5.mp3':[2008,18,343,839,1133,1714],
+    'Kazumi1.mp3':[1104,11,382],
+    'Kazumi2.mp3':[1328,9,444,1156],
+    'Kazumi3.mp3':[1688,11,436,1176],
+    'Kazumi4.mp3':[1328,10,102,434,744,1148],
+    'Kazumi5.mp3':[1768,9,531,773,859,986,1171],
+    'Alondra1.mp3':[568,10,316],
+    'Alondra2.mp3':[616,24,412],
+    'Alondra3.mp3':[1280,13,201,560,956],
+    'Alondra4.mp3':[1344,12,357,702,1114],
+    'Alondra5.mp3':[1256,14,167,418,716,963],
+    'Zsofia1.mp3':[632,5,177],
+    'Zsofia2.mp3':[1032,6,326,701],
+    'Zsofia3.mp3':[1152,3,321,641,908],
+    'Zsofia4.mp3':[1264,2,315,730,1089],
+    'Zsofia5.mp3':[1464,16,297,704,1084,1312],
+    'Carolyn1.mp3':[1632,10,399,816,1211],
+    'Carolyn2.mp3':[1784,35,511,803,1212,1495],
+    'Carolyn3.mp3':[1280,24,477,762,1046],
+    'Carolyn4.mp3':[1048,32,282,684],
+    'Carolyn5.mp3':[1160,11,293,592,918],
+    'Howard1.mp3':[1263,80,644],
+    'Howard2.mp3':[845,59,286,463,676],
+    'Howard3.mp3':[1383,80,301,588,888,1249],
+    'Howard4.mp3':[872,9,431,660],
+    'Howard5.mp3':[934,19,390,733],
+    'Maja1.mp3':[544,23,279],
+    'Maja2.mp3':[912,2,433],
+    'Maja3.mp3':[912,13,471],
+    'Maja4.mp3':[1048,20,416],
+    'Maja5.mp3':[840,3,412],
+    'Lina1.mp3':[856,2,247,404,691],
+    'Lina2.mp3':[736,18,273,492],
+    'Lina3.mp3':[664,19,243,339],
+    'Lina4.mp3':[1192,11,288,647,817,1009],
+    'Lina5.mp3':[1280,6,265,556,786,1109],
+    'Anne1.mp3':[960,9,205,413,542,748],
+    'Anne2.mp3':[936,5,141,476,679],
+    'Anne3.mp3':[800,20,219,519],
+    'Anne4.mp3':[976,5,406,650],
+    'Anne5.mp3':[1488,14,302,535,793,1157],
+    'Makenna1.mp3':[808,5,215,445],
+    'Makenna2.mp3':[1088,10,220,534,670],
+    'Makenna3.mp3':[1016,9,242,592],
+    'Makenna4.mp3':[1000,10,234,671],
+    'Makenna5.mp3':[800,2,280,580],
+    'Johnathan1.mp3':[960,8,228,472,679],
+    'Johnathan2.mp3':[1016,9,205,521,808],
+    'Johnathan3.mp3':[1368,17,279,650,968],
+    'Johnathan4.mp3':[1560,3,344,703,891,1240],
+    'Johnathan5.mp3':[1088,15,255,506,757,927],
+    'Anicka1.mp3':[1216,10,396,1024],
+    'Anicka2.mp3':[648,16],
+    'Anicka3.mp3':[264,6],
+    'Anicka4.mp3':[1024,20,516,801],
+    'Anicka5.mp3':[1104,12,517,756],
+    'Ali1.mp3':[1776,10,964],
+    'Ali2.mp3':[1352,9],
+    'Ali3.mp3':[1408,13],
+    'Ali4.mp3':[992,12],
+    'Ali5.mp3':[1168,6],
+    'BhAnicka1.mp3':[992,18],
+    'BhAnicka2.mp3':[1464,7,848],
+    'BhAnicka3.mp3':[1728,13,856],
+    'BhAnicka4.mp3':[1128,7,785],
+    'BhAnicka5.mp3':[1768,9,742],
+    'SelvaAnicka1.mp3':[1584,10,673],
+    'SelvaAnicka2.mp3':[1369,11],
+    'SelvaAnicka3.mp3':[1792,15,783],
+    'SelvaAnicka4.mp3':[1448,14,729],
+    'SelvaAnicka5.mp3':[2376,21,1049],
+    'RozsiZsofia3.mp3':[2334,8,705,1258,2057],
+    'RozsiZsofia4.mp3':[1271,9,710],
+    'RozsiZsofia5.mp3':[3023,10,888,1538,2242],
+    'Taylor1.mp3':[1400,8,1056],
+    'Taylor2.mp3':[1040,9,732],
+    'Taylor3.mp3':[1200,21,863],
+    'Taylor4.mp3':[1648,20,1168],
+    'Taylor5.mp3':[1736,13,841,1362],
+    'Achille1.mp3':[1032,10,627],
+    'Achille2.mp3':[1552,18,474],
+    'Achille3.mp3':[1872,12,810,1677],
+    'Achille4.mp3':[1432,14,540],
+    'Achille5.mp3':[1480,12,848],
+    'AgentK1.mp3':[1312,9,708],
+    'AgentK2.mp3':[1760,9,695,1103],
+    'AgentK3.mp3':[1552,12,667,1191],
+    'AgentK4.mp3':[1512,13,739],
+    'AgentK5.mp3':[1488,6,883],
+    'MajaUniversity1.mp3':[1400,9,636],
+    'MajaUniversity2.mp3':[1664,8,709,1005,1300],
+    'MajaUniversity3.mp3':[1712,16,969],
+    'MajaUniversity4.mp3':[1576,3,901],
+    'MajaUniversity5.mp3':[2456,16,632,1225,1832],
+    'AlondraMerc1.mp3':[768,96],
+    'AlondraMerc2.mp3':[640,98],
+    'AlondraMerc3.mp3':[744,62],
+    'AlondraMerc4.mp3':[800,21],
+    'AlondraMerc5.mp3':[952,108],
+    'Francisek1.mp3':[1192,8,659],
+    'Francisek2.mp3':[1576,11,487,1129],
+    'Francisek3.mp3':[1304,9,493],
+    'Francisek4.mp3':[1240,6],
+    'Francisek5.mp3':[1352,14,567,933],
+    'FelicytaUni1.mp3':[1672,14,727],
+    'FelicytaUni2.mp3':[1224,9],
+    'FelicytaUni3.mp3':[1304,19,557],
+    'FelicytaUni4.mp3':[1480,7,661],
+    'FelicytaUni5.mp3':[1920,14,970],
+    'Louis1.mp3':[1704,8,832],
+    'Louis2.mp3':[1016,22,391],
+    'Louis3.mp3':[808,8,620],
+    'Louis4.mp3':[1048,4,688],
+    'Louis5.mp3':[1224,17,543],
+    'Hugh1.mp3':[1166,16,803],
+    'Hugh2.mp3':[1832,18,1096],
+    'Hugh3.mp3':[1304,13,587],
+    'Hugh4.mp3':[1867,19,946],
+    'Hugh5.mp3':[1923,15,1195],
+    'Chloe1.mp3':[1296,10,572],
+    'Chloe2.mp3':[1184,2,334],
+    'Chloe3.mp3':[1376,3,598],
+    'Chloe4.mp3':[1472,11,456,966],
+    'Chloe5.mp3':[1240,3,763],
+    'Hsieh1.mp3':[1680,12,283,555,836],
+    'Hsieh2.mp3':[840,20,342,546],
+    'Hsieh3.mp3':[2592,13,590,903,1468,1765,2063],
+    'Hsieh4.mp3':[2200,11,373,1347,1895],
+    'Hsieh5.mp3':[1760,5,413,1019,1341],
+    'LiHua1.mp3':[1816,19,519,1396],
+    'LiHua2.mp3':[1560,8,806],
+    'LiHua3.mp3':[1560,11,858],
+    'LiHua4.mp3':[824,9,251,470],
+    'LiHua5.mp3':[1224,7,407],
+    'Jakob1.mp3':[1712,14,427,709,992,1372],
+    'Jakob2.mp3':[944,12,634],
+    'Jakob3.mp3':[1688,3,231,885],
+    'Jakob4.mp3':[2192,6,729,1641],
+    'Jakob5.mp3':[1296,9,295,554,1126],
+    'Abed1.mp3':[640,7],
+    'Abed2.mp3':[1120,11,253,482,821],
+    'Abed3.mp3':[832,7,374],
+    'Abed4.mp3':[608,13],
+    'Abed5.mp3':[1480,11,715],
+    'MakennaBC1.mp3':[2056,13,452,1095,1379,1839],
+    'MakennaBC2.mp3':[2288,4,259,755,1169,1566,1854],
+    'MakennaBC3.mp3':[2976,27,320,704,1204,1704,2190],
+    'MakennaBC4.mp3':[3112,20,450,1095,1709,2077,2501],
+    'MakennaBC5.mp3':[2016,2,380,879,1130,1484],
+    'Jaime1.mp3':[1016,8,344,658],
+    'Jaime2.mp3':[1704,17,748],
+    'Jaime3.mp3':[648,13],
+    'Jaime4.mp3':[1576,10,356,726,1053],
+    'Jaime5.mp3':[2200,11,945,1414],
+    'Oktai1.mp3':[2648,5,321,740,1161,1978],
+    'Oktai2.mp3':[1776,12,898],
+    'Oktai3.mp3':[2552,7,666,1353,2048],
+    'Oktai4.mp3':[1912,11,1101],
+    'Oktai5.mp3':[1424,12,897],
+    'JimmyCyn1.mp3':[904,13,634],
+    'JimmyCyn2.mp3':[1400,14,715],
+    'JimmyCyn3.mp3':[1288,11,773],
+    'JimmyCyn4.mp3':[2160,13,608,1064,1632],
+    'JimmyCyn5.mp3':[1392,5,615,1053],
+    'JorgeElViaje1.mp3':[1728,3,187,1016],
+    'JorgeElViaje2.mp3':[1688,15,727,1086],
+    'JorgeElViaje3.mp3':[1752,13,621,1159,1383],
+    'JorgeElViaje4.mp3':[1912,12,568,919,1558],
+    'JorgeElViaje5.mp3':[2024,9,546,1053,1596],
+    'AnneAnarchist1.mp3':[1688,11,420,1173],
+    'AnneAnarchist2.mp3':[1184,26,368,751],
+    'AnneAnarchist3.mp3':[1216,11,569],
+    'AnneAnarchist4.mp3':[1104,3,481,979],
+    'AnneAnarchist5.mp3':[1720,9,675,1337],
+    'JorgeRev1.mp3':[2896,12,656,1062,1663,2062],
+    'JorgeRev2.mp3':[3000,5,1041,1756,2214],
+    'JorgeRev3.mp3':[2376,12,591,1212,1805],
+    'JorgeRev4.mp3':[2232,10,364,989,1466,2086],
+    'JorgeRev5.mp3':[2160,9,336,1216],
+    'SantiagoGen1.mp3':[1248,4,353],
+    'SantiagoGen2.mp3':[1360,8,741],
+    'SantiagoGen3.mp3':[1856,25,593,1076],
+    'SantiagoGen4.mp3':[1384,9,709],
+    'SantiagoGen5.mp3':[2304,15,538,1356,1934],
+    'RiveraRev1.mp3':[1080,12,763],
+    'RiveraRev2.mp3':[1928,4,985],
+    'RiveraRev3.mp3':[1792,5,135,493,1103],
+    'RiveraRev4.mp3':[2712,7,604,962,1456,2041],
+    'RiveraRev5.mp3':[1960,10,424,952,1376],
+    'AnneRev1.mp3':[1696,3,350,1150],
+    'AnneRev2.mp3':[1984,2,680,984,1661],
+    'AnneRev3.mp3':[2792,21,986,2001],
+    'AnneRev4.mp3':[2008,11,642,1273],
+    'AnneRev5.mp3':[1600,13,667],
+    'Jose1.mp3':[1992,15,451,1186,1665],
+    'Jose2.mp3':[1296,12,929],
+    'Jose3.mp3':[1800,7,853,1392],
+    'Jose4.mp3':[2480,19,811,1899],
+    'Jose5.mp3':[2400,17,600,1391],
+    'Sofia1.mp3':[984,2,391],
+    'Sofia2.mp3':[872,10,705],
+    'Sofia3.mp3':[1128,85],
+    'Sofia4.mp3':[1136,13,390],
+    'Sofia5.mp3':[1352,9,1088],
+    'DonJulio1.mp3':[2032,4,332,1209],
+    'DonJulio2.mp3':[2600,3,515,1284,1640,2335],
+    'DonJulio3.mp3':[2592,3,598,1118,1747],
+    'DonJulio4.mp3':[1712,6,537,1016],
+    'DonJulio5.mp3':[2320,12,953,1169,1298,1914],
+    'Sebastian1.mp3':[1904,3,318,980,1414],
+    'Sebastian2.mp3':[2584,4,703,969,1506,1990],
+    'Sebastian3.mp3':[1864,8,697,1624],
+    'Sebastian4.mp3':[1512,15,533,820],
+    'Sebastian5.mp3':[3320,8,884,1701,2327,2776,2970],
+    'MarkMenz1.m4a':[1159,28],
+    'MarkMenz2.m4a':[796,57],
+    'MarkMenz3.m4a':[1245,39,695,901],
+    'MarkMenz4.m4a':[971,72],
+    'MarkMenz5.m4a':[659,36],
+    'Boleslaw1.mp3':[1320,4,515],
+    'Boleslaw2.mp3':[936,6,480],
+    'Boleslaw3.mp3':[1424,13,554],
+    'Boleslaw4.mp3':[1944,9,375,757,1662],
+    'Boleslaw5.mp3':[2024,9,865],
+    'KvetkaUkulele1.mp3':[976,11],
+    'KvetkaUkulele2.mp3':[808,11,355],
+    'KvetkaUkulele3.mp3':[1144,9,488],
+    'KvetkaUkulele4.mp3':[1392,11,746],
+    'KvetkaUkulele5.mp3':[1096,12,310,751],
+    'Wojciech1.mp3':[1688,18,762],
+    'Wojciech2.mp3':[1032,11,499],
+    'Wojciech3.mp3':[1336,28,440,980],
+    'Wojciech4.mp3':[880,10,475],
+    'Wojciech5.mp3':[1560,10,886],
+    'RozsiYouth1.mp3':[984,11],
+    'RozsiYouth2.mp3':[1296,11,832],
+    'RozsiYouth3.mp3':[744,9],
+    'RozsiYouth4.mp3':[1856,10,738,1258],
+    'RozsiYouth5.mp3':[1448,12,843],
+    'YoungZsofia1.mp3':[952,7,720],
+    'YoungZsofia2.mp3':[976,9,685],
+    'YoungZsofia3.mp3':[1072,10,605],
+    'YoungZsofia4.mp3':[1536,11,578],
+    'YoungZsofia5.mp3':[1296,9,697],
+    'WojciechFisherman1.mp3':[1192,10,686],
+    'WojciechFisherman2.mp3':[1784,18,1098],
+    'WojciechFisherman3.mp3':[1048,20,696],
+    'WojciechFisherman4.mp3':[1840,18,966],
+    'WojciechFisherman5.mp3':[1584,8,683],
+    'Sebastyen1.mp3':[736,13],
+    'Sebastyen2.mp3':[784,9,404],
+    'Sebastyen3.mp3':[1416,7,428,1110],
+    'Sebastyen4.mp3':[1224,8,858],
+    'Sebastyen5.mp3':[1320,11,480],
+    'YoungKvetka1.mp3':[628,3],
+    'YoungKvetka2.mp3':[1390,18,697],
+    'YoungKvetka3.mp3':[714,14],
+    'YoungKvetka4.mp3':[1224,13,493],
+    'YoungKvetka5.mp3':[1648,4,543,1111],
+    'YoungFelicyta1.mp3':[633,12],
+    'YoungFelicyta2.mp3':[732,15],
+    'YoungFelicyta3.mp3':[889,16],
+    'YoungFelicyta4.mp3':[1100,12],
+    'YoungFelicyta5.mp3':[1030,21,433],
+    'FelicytaKvetka1.mp3':[2611,3,507,1052,2043],
+    'FelicytaKvetka2.mp3':[1342,8,466,935],
+    'FelicytaKvetka3.mp3':[2008,21,748,1546],
+    'FelicytaKvetka4.mp3':[1640,5,436,969],
+    'FelicytaKvetka5.mp3':[2510,5,758,1622],
+    'Felicyta1.mp3':[936,2,175,419,643],
+    'Felicyta2.mp3':[768,9,350],
+    'Felicyta3.mp3':[1416,9,602],
+    'Felicyta4.mp3':[1680,18,220,652],
+    'Felicyta5.mp3':[1200,12,279,676],
+  });
   function captionBoundaries(parts, duration, levels, levelSeconds){
     if(parts.length < 2 || !Number.isFinite(duration) || duration <= 0) return [];
     const weights = parts.map(part => {
@@ -428,15 +810,13 @@
       const decoded=await ctx.decodeAudioData(await response.arrayBuffer());
       const samples=decoded.getChannelData(0), step=32;
       const block=Math.max(1,Math.floor(decoded.sampleRate*.08/step));
-      const levels=[], voiced=[];
+      const voiced=[];
       for(let start=0;start<samples.length;start+=block*step){
         let sum=0,count=0;
         for(let j=start;j<Math.min(samples.length,start+block*step);j+=step){sum+=samples[j]*samples[j];count++;}
         const rms=Math.sqrt(sum/Math.max(1,count));
-        levels.push(rms);
         if(rms>.008) voiced.push(rms);
       }
-      clipTiming.set(url,{duration:decoded.duration,levels,levelSeconds:block*step/decoded.sampleRate});
       if(!voiced.length) return 0;
       voiced.sort((a,b)=>a-b);
       return voiced[Math.floor(voiced.length*.65)];
@@ -474,7 +854,7 @@
       const old = current;
       current = null;
       old.audio.pause();
-      if(old.captionTimer) clearInterval(old.captionTimer);
+      if(old.captionTimer) clearTimeout(old.captionTimer);
       old.cleanupAudio?.();
       old.audio.removeAttribute('src');
       old.audio.load();
@@ -577,8 +957,11 @@
       panel.querySelector('.chatter-name').textContent = character.speakerNames?.[speaker] || character.name;
       panel.querySelector('p').textContent = captionText(part);
     }
-    const audio = new Audio(clipUrl(character, choice.index));
-    const run = {audio, key:choice.key, multiplayer:snapshot().multiplayer, started:false, requestedAt:Date.now()};
+    const url = clipUrl(character, choice.index);
+    const audio = new Audio(url);
+    const parts = character.clips[choice.index];
+    const sheet = chatterCues[url.split('?')[0].split('/').pop()];
+    const run = {audio, key:choice.key, multiplayer:snapshot().multiplayer, started:false, requestedAt:Date.now(), captionIndex:-1};
     current = run; audio.volume = Math.min(1, volume);
     audio.muted = volume <= 0;
     try{
@@ -588,11 +971,9 @@
       limiter.attack.value=.004;limiter.release.value=.16;
       source.connect(gain);gain.connect(limiter);limiter.connect(ctx.destination);
       run.cleanupAudio=()=>{source.disconnect();gain.disconnect();limiter.disconnect();};
-      Promise.all([measureChatterLoudness(clipUrl(character,choice.index)),boleslawReferenceLoudness()])
+      Promise.all([measureChatterLoudness(url),boleslawReferenceLoudness()])
         .then(([level,reference])=>{
           if(current!==run) return;
-          const analysis=clipTiming.get(clipUrl(character,choice.index));
-          if(analysis) run.boundaries=captionBoundaries(character.clips[choice.index],analysis.duration,analysis.levels,analysis.levelSeconds);
           if(level && reference) gain.gain.setTargetAtTime(Math.max(.4,Math.min(2.8,reference/level)),ctx.currentTime,.08);
         }).catch(()=>{});
     }catch(e){window.applyCardVoiceGain?.(audio,[...character.ids][0]);}
@@ -604,34 +985,64 @@
     }
     audio.addEventListener('playing', function(){
       if(current !== run) return;
-      run.started = true; hideAt = 0;
-      panel.style.opacity = '0'; panel.hidden = false;
-      updateCaption(character.clips[choice.index][0]);
-      run.captionIndex = 0;
-      run.captionTimer = setInterval(updateCaptionAtPlaybackTime, 75);
-      positionPanel();
-      void panel.offsetWidth; // Commit the transparent frame before transitioning in.
-      panel.style.opacity = '1';
-    }, {once:true});
-    function updateCaptionAtPlaybackTime(){
-      if(current !== run || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
-      const parts = character.clips[choice.index];
-      let index = 0;
-      if(run.boundaries){
-        while(index < run.boundaries.length && audio.currentTime >= run.boundaries[index]) index++;
-      }else{
-        const total = parts.reduce((n, part) => n + captionText(part).length, 0);
-        const position = audio.currentTime / audio.duration * total;
-        let length = 0;
-        index = parts.findIndex(part => (length += captionText(part).length) > position);
-        if(index < 0) index = parts.length - 1;
+      run.waiting = false;
+      if(run.started) return updateCaptionAtPlaybackTime();
+      run.started = true;
+      hideAt = 0;
+      panel.hidden = true;
+      // Pick one timeline before showing any text. A delayed gain calculation
+      // must never replace it or roll the dialogue back to a previous speaker.
+      if(sheet?.length === parts.length+1 && (!Number.isFinite(audio.duration) || audio.duration <= 0 ||
+          Math.abs(audio.duration - sheet[0]/100) < .25)){
+        // Allow for the initial panel fade, then just a short reading lead.
+        run.onsets = sheet.slice(1).map((cs,i)=>Math.max(0,cs/100 - (i === 0 ? .12 : .06)));
       }
+      updateCaptionAtPlaybackTime();
+    });
+    function updateCaptionAtPlaybackTime(){
+      if(current !== run || !run.started) return;
+      if(run.captionTimer){
+        clearTimeout(run.captionTimer);
+        run.captionTimer = null;
+      }
+      // Uncatalogued or replaced clips still get captions on the media clock.
+      if(!run.onsets && Number.isFinite(audio.duration) && audio.duration > 0){
+        run.onsets = [0, ...captionBoundaries(parts, audio.duration, [], .08)];
+      }
+      const position = audio.currentTime;
+      let index = -1;
+      const onsets = run.onsets || [0];
+      while(index+1 < onsets.length && position >= onsets[index+1]) index++;
       if(index !== run.captionIndex){
         run.captionIndex = index;
-        updateCaption(parts[index]);
+        if(index < 0) panel.hidden = true;
+        else {
+          updateCaption(parts[index]);
+          if(panel.hidden){
+            panel.style.opacity = '0';
+            panel.hidden = false;
+            positionPanel();
+            panel.style.opacity = '1';
+          }
+        }
+      }
+      // Only wake at the next cue. Re-read currentTime on wake so buffering
+      // cannot advance captions, and catch up in one step after a slow frame.
+      const next = onsets[index+1];
+      if(next !== undefined && !run.waiting && !audio.paused && !audio.seeking && audio.playbackRate > 0){
+        const delay = (next - position) * 1000 / audio.playbackRate;
+        run.captionTimer = setTimeout(updateCaptionAtPlaybackTime, Math.max(16, delay));
       }
     }
+    audio.addEventListener('waiting', function(){
+      if(current !== run) return;
+      run.waiting = true;
+      if(run.captionTimer) clearTimeout(run.captionTimer);
+      run.captionTimer = null;
+    });
+    audio.addEventListener('ratechange', updateCaptionAtPlaybackTime);
     audio.addEventListener('timeupdate', updateCaptionAtPlaybackTime);
+    audio.addEventListener('seeked', updateCaptionAtPlaybackTime);
     audio.addEventListener('ended', function(){
       if(current !== run) return;
       used.add(choice.key);

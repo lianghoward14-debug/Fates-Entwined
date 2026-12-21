@@ -268,7 +268,7 @@
     const visibleAlly=handState?._fourPlayer
       ? window.getFourPlayerVisiblePlayer?.(handState._fourPlayerLocalSeat===3?1:0)
       : window.getLiveFourPlayerVisiblePlayer?.(Number(handState?._onlinePlayerIndex));
-    if(visibleAlly){const name=root.querySelector('[data-text="my-name"]');if(name)name.textContent=visibleAlly.name;}
+    if(visibleAlly){const name=root.querySelector('[data-text="my-name"]');if(name)setText(name,visibleAlly.name);}
     const headmaster=(invoke('getFateGameState')||window.FATE_GAME_STATE)?._fourPlayerOnline;
     if(headmaster?.seatId<3){const boss=headmaster.seats.find(s=>s.side===1),name=root.querySelector('[data-text="opp-name"]');if(boss&&name)name.textContent=boss.name;}
     const focusedOpponent=window.getHeadmasterOpponentProfile?.();if(focusedOpponent){const label=root.querySelector('[data-text="opp-name"]');if(label)label.textContent=focusedOpponent.name;}
@@ -308,7 +308,11 @@
       if(landscapeClass&&!landOut.classList.contains(landscapeClass))landOut.classList.add(landscapeClass);
       if(landOut.dataset.cache!==land.innerHTML){landOut.innerHTML=land.innerHTML;landOut.dataset.cache=land.innerHTML;scheduleLandscapeFit(landOut)}
     }
-     const stopConsolidation=root.querySelector('[data-stop-consolidate]');if(stopConsolidation)stopConsolidation.hidden=!Boolean(invoke('isLocalConsolidationActive'));
+     const stopConsolidation=root.querySelector('[data-stop-consolidate]');
+     if(stopConsolidation){
+       const hidden=!invoke('isLocalConsolidationActive');
+       if(stopConsolidation.hidden!==hidden)stopConsolidation.hidden=hidden;
+     }
      const endControl=root.querySelector('[data-end]');
      const authorityScreen=window.FateAuthorityV3SinglePlayer?.currentScreen?.();
       if(pilePlayer){
@@ -371,7 +375,12 @@
       if(!document.hidden && game.classList.contains('active') && root.isConnected) update();
     };
     const updateTimer = setInterval(updateVisible,250);
-    const screenObserver = new MutationObserver(updateVisible);
+    let lastGameClass=game.className;
+    const screenObserver = new MutationObserver(()=>{
+      if(game.className===lastGameClass)return;
+      lastGameClass=game.className;
+      updateVisible();
+    });
     screenObserver.observe(game,{attributes:true,attributeFilter:['class']});
     document.addEventListener('visibilitychange',updateVisible);
     root.__fateCodexCleanup = function(){

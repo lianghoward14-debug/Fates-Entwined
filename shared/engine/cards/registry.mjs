@@ -61,7 +61,7 @@ const REGISTRY = Object.freeze({
     {kind:'RESOLVE_HOPLITE_CALL',cardId:'$callCardId'}
   ]},
   '120':{timings:['ACTIVATE'],manualOnly:true,maxUses:2,operations:['SET_CARD_COUNTER'],prompts:['BOARD_TARGET'],program:[
-    {kind:'SELECT_BOARD',local:'counterTarget',optional:true,deferOnCancel:false,filter:{counterAbility:true,faceUp:true}},
+    {kind:'SELECT_BOARD',local:'counterTarget',optional:true,deferOnCancel:false,filter:{counterAbility:true,faceUp:true,targetable:'SET_CARD_COUNTER'}},
     {kind:'GIVE_EMERALD_COUNTER',local:'counterTarget'}
   ]},
   '117':{timings:['WHEN_SET'],operations:['CREATE_MATCH_STATUS'],prompts:[],program:[
@@ -436,7 +436,7 @@ const REGISTRY = Object.freeze({
         min:0,
         max:1,
         optional:true,
-        filter:{locations:['hand'], playerIndex:'opponent', character:true}
+        filter:{locations:['hand'], playerIndex:'opponent', character:true,targetable:'MODIFY_FATE'}
       },
       {
         kind:'OPERATION',

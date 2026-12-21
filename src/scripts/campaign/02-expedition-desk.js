@@ -30,7 +30,12 @@ function sound(kind='press'){
   }catch(e){}
 }
 const WINDOW_CSS='.screen{border:1px solid #aa9263;box-shadow:0 30px 100px #000b,inset 0 0 0 6px #131b2280;border-radius:5px}';
-function scale(){if(host)host.style.setProperty('--expedition-scale',Math.min((host.clientWidth-72)/1340,(host.clientHeight-64)/848,1.15));}
+function scale(records){
+ const size=records?.[0]?.contentRect;
+ const width=size?Math.round(size.width):window.innerWidth;
+ const height=size?Math.round(size.height):window.innerHeight;
+ if(host&&width&&height)host.style.setProperty('--expedition-scale',Math.min((width-72)/1340,(height-64)/848,1.15));
+}
 const fieldOffice=`
 .window:is(.host,.load,.join){padding:40px 40px 40px 354px;width:1000px;min-height:470px;background:linear-gradient(115deg,#503137,#39242c);color:#f3dfbd;border:1px solid #bb9865;outline:1px solid #ab8c5d99;outline-offset:5px;box-shadow:0 26px 90px #000b}
 .window.load{width:1190px;padding-left:334px}
@@ -137,10 +142,35 @@ main .planning{position:relative;grid-row:1/3;grid-column:2;overflow:hidden;bord
 .planning figure img{display:block;width:212px;height:136px;object-fit:cover;margin-bottom:8px}
 .planning figure:before{content:'';position:absolute;top:-10px;left:66px;width:95px;height:24px;background:#cbb78bbb}
 `;
+// Parse the static map off the live page when the menu has idle time.
+// A direct open uses the same markup synchronously if the idle task hasn't run.
+let planningChart,routePhoto;
+function prepareChart(){
+ if(planningChart||host)return;
+ // Load the desk photo while the static map is being prepared, using the
+ // same asset as the landscape viewer so it can share the decoded image.
+ routePhoto=new Image();
+ routePhoto.alt='';
+ routePhoto.decoding='async';
+ routePhoto.onerror=()=>{routePhoto.onerror=null;routePhoto.src='ingamebackgrouds/igb15.png';};
+ routePhoto.src=window.getGameLandscapeBackgroundPath?.(15)||'ingamebackgrouds/igb15.png';
+ const chart=document.createElement('div');
+ chart.className='chart';
+ chart.setAttribute('inert','');
+ chart.setAttribute('aria-hidden','true');
+ chart.innerHTML=window.ExpeditionAtlas.render(0).match(/<svg[\s\S]+?<\/svg>/)[0];
+ planningChart=chart;
+}
+window.requestIdleCallback?.(deadline=>{
+ if(deadline.timeRemaining()>12&&!document.hidden&&!document.getElementById('s-game')?.classList.contains('active')&&window.ExpeditionAtlas)prepareChart();
+});
 function mount(){
+ if(!host)prepareChart();
  if(host)return;host=document.createElement('div');host.id='s-expedition';host.className='screen';host.style.cssText='position:fixed;inset:0;width:100%;height:100%;padding:0;overflow:hidden;background:#090e16aa;backdrop-filter:blur(6px)';document.body.append(host);root=host.attachShadow({mode:'open'});root.innerHTML='<style>'+CSS+"\nmain header svg{transform:translateY(-5px)}\nmain .menu button:is(:hover,:focus-visible){outline:0;border-color:#ffdb88;filter:brightness(1.12) drop-shadow(0 0 4px #dbb76155)}\nmain .menu button:is(:hover,:focus-visible):before{border-color:#ffdb88;border-bottom:0}\n.window.load{width:860px}.save .roster{display:block;font:18px Crimson;line-height:1.4;margin:6px 0;overflow-wrap:anywhere}.save b{white-space:nowrap;text-align:right}.save strong{overflow-wrap:anywhere}.save{gap:18px}\n" +fieldOffice+planningStyle+'</style><div class="screen">'+HTML+'<div class="overlay" hidden></div></div>';const hero=root.querySelector('.hero'),board=document.createElement('div');
  board.className='planning';hero.replaceWith(board);
- board.innerHTML='<div class="chart" inert aria-hidden="true">'+window.ExpeditionAtlas.render(0).match(/<svg[\s\S]+?<\/svg>/)[0]+'</div><figure><img src="ingamebackgrouds/igb15.png" alt="">Northern route</figure>';
+ board.innerHTML='<figure>Northern route</figure>';
+ board.querySelector('figure').prepend(routePhoto);
+ board.prepend(planningChart);planningChart=null;
  board.append(hero);new ResizeObserver(scale).observe(host);
  root.querySelector('[data-records]').onclick=()=>{sound('press');window.ExpeditionRecords.open()};root.querySelector('[data-exit]').onclick=()=>{sound('close');callbacks.exit?.();};root.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>{sound(b.dataset.panel);openPanel(b.dataset.panel);});
  root.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(panel)closePanel();else callbacks.exit?.();}if(e.key==='Tab'&&panel){const nodes=[...root.querySelectorAll('.overlay button:not(:disabled),.overlay input')],first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&root.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&root.activeElement===last){e.preventDefault();first.focus();}}});
@@ -182,5 +212,12 @@ function renderSaves(){const el=root.querySelector('.save-list');if(!el)return;e
 });el.querySelectorAll('[data-id]').forEach(b=>b.onclick=async()=>{sound('confirm');const generation=request;b.disabled=true;try{const next=await callbacks.load(b.dataset.id);if(generation===request){closePanel();callbacks.resume(next);}}catch(e){if(generation===request){let error=el.querySelector('[role="alert"]');if(!error){error=document.createElement('p');error.setAttribute('role','alert');el.append(error);}error.textContent=e.message;}}finally{b.disabled=false;}});}
 async function refresh(){data=null;failure='';renderRanks();renderSaves();try{data=await callbacks.list();}catch(e){failure=e.message||'Campaign records unavailable.';}renderRanks();if(panel==='load')renderSaves();}
 function renderRanks(){const el=root.querySelector('#expedition-ranking');el.innerHTML=failure?'<p>Records unavailable.</p><button class="secondary" data-retry>Retry</button>':!data?'<p>Loading records…</p>':!data.leaderboard?'<p>Leaderboard unavailable on this server.</p>':!data.leaderboard.length?'<p>No scores recorded yet.</p>':data.leaderboard.slice(0,5).map((p,i)=>'<div class="rank"><em>'+String(i+1).padStart(2,'0')+'</em><img style="width:36px;height:36px;border-radius:50%;border:1px solid #dbb875;object-fit:cover" src="'+esc(p.photoURL||'blank.png')+'" alt=""><span>'+esc(p.name)+'</span><b>'+Number(p.score).toLocaleString()+'</b></div>').join('');el.querySelector('[data-retry]')?.addEventListener('click',()=>{sound('press');refresh();});}
-window.ExpeditionDesk={open(api){callbacks=api;mount();showScreen('s-expedition');host.style.backgroundSize='cover';host.style.backgroundPosition='center';host.style.backgroundImage='linear-gradient(#10141b99,#10141b99),url("titlscreenbackgrounds/bg1.png")';scale();sound('host');refresh();},sound,closePanel,hide(){if(panel)closePanel();}};
+window.ExpeditionDesk={open(api){
+ callbacks=api;mount();
+ const titleImage=document.querySelector('#s-title .screen-bg img');
+ const backdrop=titleImage?.naturalWidth ? titleImage.currentSrc : 'titlscreenbackgrounds/bg1.png';
+ host.style.backgroundSize='cover';host.style.backgroundPosition='center';
+ host.style.backgroundImage='linear-gradient(#10141b99,#10141b99),url("'+backdrop+'")';
+ showScreen('s-expedition');scale();sound('host');refresh();
+},sound,closePanel,hide(){if(panel)closePanel();}};
 })();

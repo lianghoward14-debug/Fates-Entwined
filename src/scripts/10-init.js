@@ -268,7 +268,9 @@ function initCtrlWheelZoom(){
   }, true);
 
   window.addEventListener('fate-screen-changed', function(){
-    reapplyStoredZoom();
+    // Desktop zoom belongs to the window, so a normal menu switch needs no
+    // native round trip. Keep the mobile layout refresh and focus recovery.
+    if(touchZoom || readStoredZoom() !== zoom) reapplyStoredZoom();
   });
   window.addEventListener('focus', function(){
     reapplyStoredZoom();

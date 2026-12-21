@@ -2489,7 +2489,6 @@ function getChRendererForTab(tab) {
 function getChTabStateSig(tab) {
   const p = typeof USER_PROFILE !== 'undefined' ? USER_PROFILE : {};
   const presets = p.challengerPresets || {};
-  const owned = (window.FateChallengerAccess?.collection() || p.ownedCards || {});
   const cdbDeck = typeof _cdbDeck !== 'undefined' && Array.isArray(_cdbDeck) ? _cdbDeck.join(',') : '';
   const cdbSaved = typeof _cdbCurrentDeckId !== 'undefined' ? (_cdbCurrentDeckId || '') : '';
   const base = [
@@ -2505,6 +2504,7 @@ function getChTabStateSig(tab) {
     }).join('|')
   ];
   if(tab === 'store' || tab === 'collection') {
+    const owned = (window.FateChallengerAccess?.collection() || p.ownedCards || {});
     base.push(Object.keys(owned).sort().map(k=>k+':' + owned[k]).join(','));
   }
   if(tab === 'deckbuilder') base.push(cdbSaved, cdbDeck);
@@ -4110,6 +4110,7 @@ let _collFilter = 'all';
 function renderChCollectionTab(content) {
   content = resolveChRenderTarget(content, 'collection');
   if(!content) return;
+  content.querySelector('#coll-grid')?.__fateCanvasGridCleanup?.();
   const owned = (window.FateChallengerAccess?.collection() || USER_PROFILE.ownedCards || {});
   const collectionPool = getChallengerCardPool();
   const collectionIds = new Set(collectionPool.map(c=>c.id));
@@ -4155,7 +4156,8 @@ function renderChCollectionTab(content) {
     });
     if(renderCanvasDeckCollection(grid, entries, {
       align:'center',
-      virtualize:false,
+      virtualize:true,
+      scrollHost:content,
       lowScroll:true,
       starSheen:true,
       maxDpr:1,
@@ -4230,6 +4232,7 @@ window.showChallengerStarterDeckWarning = showChallengerStarterDeckWarning;
 function renderChDeckBuilderTab(content) {
   content = resolveChRenderTarget(content, 'deckbuilder');
   if(!content) return;
+  content.querySelector('#cdb-collection')?.__fateCanvasGridCleanup?.();
   const owned = (window.FateChallengerAccess?.collection() || USER_PROFILE.ownedCards || {});
   const presets = USER_PROFILE.challengerPresets || {};
   const presetKeys = Object.keys(presets);
@@ -4639,6 +4642,7 @@ function cdbEditAppearance(pid=null){
 function renderCdbCollection() {
   const col = document.getElementById('cdb-collection');
   if(!col) return;
+  col.__fateCanvasGridCleanup?.();
   col.innerHTML = '';
   const searchEl = document.getElementById('cdb-search');
   if(searchEl && searchEl.value !== _cdbSearch) searchEl.value = _cdbSearch;
@@ -4660,7 +4664,7 @@ function renderCdbCollection() {
   }
   if(typeof renderCanvasDeckCollection === 'function') {
     const entries = cards.map(c=>{
-      const owned_n = (window.FateChallengerAccess?.collection() || USER_PROFILE.ownedCards || {})[c.id] || 0;
+      const owned_n = owned[c.id] || 0;
       const inDeck = _cdbCurrentDeckIds.filter(id=>id===c.id).length;
       const avail = owned_n - inDeck;
       return {
@@ -4683,7 +4687,7 @@ function renderCdbCollection() {
     })) return;
   }
   cards.forEach(c=>{
-    const owned_n = (window.FateChallengerAccess?.collection() || USER_PROFILE.ownedCards || {})[c.id] || 0;
+    const owned_n = owned[c.id] || 0;
     const inDeck = _cdbCurrentDeckIds.filter(id=>id===c.id).length;
     const avail = owned_n - inDeck;
     const el = document.createElement('div');

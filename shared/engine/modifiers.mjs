@@ -39,6 +39,16 @@ export function runtimeRuleId(card){
   );
 }
 
+// Taylor's one-shot copies do not grant a repeatable button. A copied counter
+// passive, however, earns a resource first and has a separate paid activation.
+export function activationRuleIdFor(state,card){
+  const id=String(card?.id || '');
+  if(id!=='37' && id!=='bh05') return id;
+  const copied=runtimeRuleId(card);
+  if(copied==='93' || (id==='bh05' && cardRule(copied,state)?.counterResourceKey)) return copied;
+  return id;
+}
+
 export function effectiveCardType(_state, card){
   const globalOverride = (_state?.statuses || []).find(status=>
     status?.type === 'SUPPORTERS_AS_CHARACTERS'
@@ -572,6 +582,6 @@ export function opponentAlondraBlocksSupporterSet(state, playerIndex, destinatio
 export function zoeFieldLeaveLock(state, entry){
   if(!entry||entry.zone&&entry.zone!=='board'||!entry.card)return null;
   const immune=isEffectImmutable(entry.card)||(entry.card.statuses||[]).some(status=>['IMMUNE_TO_OPPONENT_EFFECTS','EFFECT_IMMUNE','FULL_EFFECT_IMMUNITY'].includes(String(status&&typeof status==='object'?status.type:status)));
-  if(immune)return null;
+  if(immune || isImmuneToOpponentEffects(entry.card,state))return null;
   return squareStatuses(state,entry,'FIELD_LEAVE_LOCKED').find(status=>Number(status.blockedPlayer)===controllerOf(entry.card))||null;
 }

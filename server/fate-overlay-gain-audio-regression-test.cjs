@@ -19,6 +19,34 @@ const runtime = {
 };
 vm.createContext(runtime);
 vm.runInContext(core.slice(core.indexOf('function flashCardEffect('),core.indexOf('window.flashCardEffect =')),runtime);
+{
+ const frames=[],renders=[];
+ const queue={
+   DIRTY_BOARD_CARDS:4,pendingDirtyMask:0,pendingDirtySources:[],redrawRaf:0,
+   pendingPostFrameVfx:false,isVfxOnlyDirty:()=>false,isActionAnimationActive:()=>false,
+   isPersistentOverlayAnimationFrame:()=>false,wasActionAnimatingRecently:()=>false,
+   requestAnimationFrame:fn=>frames.push(fn),recordRafGap(){},ownsBoard:()=>true,
+   isActiveMatchScreen:()=>true,renderFromGameState:opts=>renders.push(opts)
+ };
+ vm.createContext(queue);
+ vm.runInContext(adapter.slice(adapter.indexOf('  function dirtyMaskForSource('),adapter.indexOf('  function isVfxOnlyDirty('))+
+   adapter.slice(adapter.indexOf('  function enqueueRender('),adapter.indexOf('  function clearDedicatedVfxFrameRequest(')),queue);
+ const renderer=runtime.window.FateMatchRendererAdapter;
+ renderer.scheduleRender=queue.scheduleRender;
+ renderer.renderFromGameState=()=>assert.fail('synchronous per-card render');
+ for(let i=0;i<12;i++){
+   const marker={seq:1,before:1,after:2,at:Date.now()};
+   assert.ok(runtime.flashCardEffect({iid:String(i),_pendingFateOverlaySync:marker,_effectFateVisualDelta:marker},'alpine_engineer_proc'));
+ }
+ assert.equal(frames.length,1);
+ assert.equal(new Set(pulses.map(p=>p.iid)).size,12);
+ frames.shift()();
+ assert.equal(renders.length,1);
+ assert.equal(renders[0].dirtyMask,queue.DIRTY_BOARD_CARDS);
+ delete renderer.scheduleRender;
+ renderer.renderFromGameState=()=>{};
+ pulses.length=0;
+}
 for(const [before,after,expected] of [[2,5,0],[5,2,1]]){
  sounds.length=0;
  const card={iid:'paired',_pendingFateOverlaySync:{seq:1,before,after,at:Date.now()},_effectFateVisualDelta:{seq:1,before,after}};

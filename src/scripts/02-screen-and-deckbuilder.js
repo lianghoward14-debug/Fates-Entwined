@@ -89,9 +89,12 @@ function showScreen(id) {
   const prev = document.querySelector('.screen.active');
   const prevId = prev ? prev.id : null;
   if(window.expeditionMatchActive && (prevId==='s-game'||prevId==='s-win') && ['s-title','s-challenger','s-matchmaking'].includes(id)) id='s-expedition';
-  document.querySelectorAll('.screen').forEach(s=>{s.classList.remove('active');s.classList.remove('screen-fade-in');});
+  document.querySelectorAll('.screen.active, .screen.screen-fade-in').forEach(s=>{
+    if(s.id!==id && s.classList.contains('active'))s.classList.remove('active');
+    if(s.classList.contains('screen-fade-in'))s.classList.remove('screen-fade-in');
+  });
   const el = document.getElementById(id);
-  el.classList.add('active');
+  if(!el.classList.contains('active'))el.classList.add('active');
   // Track game state on body for CSS targeting
   if(id==='s-game') document.body.classList.add('in-game');
   else document.body.classList.remove('in-game');
@@ -297,8 +300,8 @@ function getActiveCardIdsForDeck(ids, targetCount = 40) {
 function syncDeckBuilderHeader() {
   const whoBtn = document.getElementById('db-who-btn');
   const deckLabel = document.getElementById('db-deck-label');
-  if(whoBtn) whoBtn.textContent = 'Player 1';
-  if(deckLabel) deckLabel.textContent = 'Deck List';
+  if(whoBtn && whoBtn.textContent !== 'Player 1') whoBtn.textContent = 'Player 1';
+  if(deckLabel && deckLabel.textContent !== 'Deck List') deckLabel.textContent = 'Deck List';
 }
 
 function titleDeckBuilderDeckSig() {
@@ -345,7 +348,7 @@ function showDeckBuilder() {
   if(whoBtn) whoBtn.style.display = 'none';
   ensureTitleDeckBuilderViews();
   const renderAll = ()=>{
-    syncDeckBuilderHeader();
+    if(!document.getElementById('s-deck')?.classList.contains('active')) return;
     if(window.FateMenuViews) {
       window.FateMenuViews.render('titleDeckCollection', {force:!!previousSearch});
       window.FateMenuViews.render('titleDeckList');

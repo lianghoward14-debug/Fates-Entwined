@@ -52,12 +52,24 @@ body{background:var(--bg);color:var(--text);font-family:var(--font-body);min-hei
 .title-btn-exit{grid-column:1 / -1;justify-self:center;width:min(240px,72vw);}
 .logo{font-family:'Cinzel',serif;font-size:3rem;font-weight:700;color:var(--gold);
   text-shadow:0 0 60px rgba(201,168,76,.5),0 0 120px rgba(201,168,76,.2);
-  letter-spacing:.12em;text-align:center;position:relative;
-  animation:logo-breathe 4s ease-in-out infinite;}
-@keyframes logo-breathe{
-  0%,100%{text-shadow:0 0 60px rgba(201,168,76,.4),0 0 120px rgba(201,168,76,.15);}
-  50%{text-shadow:0 0 80px rgba(201,168,76,.6),0 0 160px rgba(201,168,76,.25);}
+  letter-spacing:.12em;text-align:center;position:relative;}
+/* Crossfade two cached shadows instead of rasterizing a large blur every frame. */
+@media (prefers-reduced-motion:no-preference){
+  html:not(.fate-performance-mode,.fate-performance-plus-mode,.fate-super-performance-mode,.fate-animations-off) .logo[data-glow]{
+    isolation:isolate;text-shadow:none!important;
+  }
+  html:not(.fate-performance-mode,.fate-performance-plus-mode,.fate-super-performance-mode,.fate-animations-off) .logo[data-glow]::before,
+  html:not(.fate-performance-mode,.fate-performance-plus-mode,.fate-super-performance-mode,.fate-animations-off) .logo[data-glow]::after{
+    content:attr(data-glow) / "";position:absolute;inset:0;z-index:-1;pointer-events:none;color:transparent;
+    text-shadow:0 0 60px rgba(201,168,76,.4),0 0 120px rgba(201,168,76,.15);
+    animation:logo-breathe 4s ease-in-out -2s infinite;
+  }
+  html:not(.fate-performance-mode,.fate-performance-plus-mode,.fate-super-performance-mode,.fate-animations-off) .logo[data-glow]::after{
+    text-shadow:0 0 80px rgba(201,168,76,.6),0 0 160px rgba(201,168,76,.25);
+    animation-delay:0s;
+  }
 }
+@keyframes logo-breathe{0%,100%{opacity:0;}50%{opacity:1;}}
 .logo-sub{font-size:.82rem;color:var(--text);letter-spacing:.15em;font-style:italic;margin:.3rem 0 1rem;
   animation:fadeIn 1.5s ease .5s both;opacity:.85;}
 

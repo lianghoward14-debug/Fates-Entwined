@@ -29311,6 +29311,15 @@ html body #s-challenger #cdb-collection .db-mc.star-card-db::after{
   html body #s-challenger :is(#cdb-collection,#coll-grid) .canvas-card-grid-sheen-sweep{display:none!important}
 }
 
+/* Live grid frames already force filter:none. Keep their pulse on opacity
+   alone so the browser can composite it without evaluating a shadow. */
+@keyframes fateGridFramePulse{
+  0%,100%{opacity:.82}
+  48%{opacity:1}
+}
+html body :is(#s-deck,#s-challenger) :is(#db-collection,#cdb-collection,#coll-grid) .canvas-card-grid-sheen.canvas-card-grid-live-only{
+  animation-name:fateGridFramePulse!important;
+}
 /* Jeweled treatment wins over the superseded clean-edge experiment above. */
 html body #s-deck #db-collection .canvas-card-grid-sheen,
 html body #s-challenger :is(#cdb-collection,#coll-grid) .canvas-card-grid-sheen{

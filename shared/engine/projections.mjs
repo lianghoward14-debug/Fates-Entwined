@@ -244,21 +244,23 @@ function applySaboteurView(state,projection,viewer){
   if(!veil || state.turn>veil.untilTurn || state.outcome || viewer===veil.owner)return projection;
   const frozen=viewer==null ? veil.spectator : veil.opponent;
   const livePlayer=viewer==null ? null : cloneSerializable(projection.players[viewer]);
-  const liveBoard=viewer==null ? null : cloneSerializable(projection.board);
+  const liveBoard=projection.board;
   // Conceal individual board changes and action metadata, while keeping the
   // aggregate scores, Morale, statuses and public field rules current.
   // The veil conceals card actions, not the public consequences of those actions.
   for(const key of Object.keys(frozen))if(!['revision','phase','turn','activePlayer','pendingPrompt','pendingHandLimit','outcome','completedHands','zoneScores','moralePressure','statuses','geometry','landscapeId','landscapeState','aiTakeoverSeats','warfrontForfeit'].includes(key))projection[key]=cloneSerializable(frozen[key]);
   // The opponent must still see their own draws and placements during the
   // intervening turn of this three-turn effect.
-  if(livePlayer){
-    projection.players[viewer]=livePlayer;
-    for(let z=0;z<liveBoard.length;z++)for(let r=0;r<liveBoard[z].length;r++)for(let c=0;c<liveBoard[z][r].length;c++){
-      const live=liveBoard[z][r][c],old=projection.board[z][r][c];
-      if(live && Number(live.controller ?? live.owner)===viewer)projection.board[z][r][c]=live;
-      else if(old && Number(old.controller ?? old.owner)===viewer)projection.board[z][r][c]=null;
-    }
-  }
+  if(livePlayer) projection.players[viewer]=livePlayer;
+  // Mark can add a row while the veil is active. Use live public geometry,
+  // keeping newly created squares empty unless the viewer controls the card.
+  const frozenBoard=projection.board;
+  projection.board=liveBoard.map((zone,z)=>zone.map((row,r)=>row.map((live,c)=>{
+    const old=frozenBoard[z]?.[r]?.[c] ?? null;
+    if(!livePlayer) return old;
+    if(live && Number(live.controller ?? live.owner)===viewer) return live;
+    return old && Number(old.controller ?? old.owner)===viewer ? null : old;
+  })));
   projection.saboteurConcealment={active:true,owner:veil.owner,untilTurn:veil.untilTurn};
   if(projection.pendingPrompt && state.activePlayer===veil.owner && !projection.pendingPrompt.waitingForOpponent){
     delete projection.pendingPrompt.sourceIid;

@@ -22,10 +22,12 @@ for(const copy of [{id:'bh05',_bh05CopiedCardId:'bh02'}, {id:'token',_whisperCop
   assert.match(runtime.buildCardDetailTrackerHTML(copy,0,false),/>8</);
   assert.equal(runtime.buildCardDetailTrackerHTML(copy,0,true),'');
 }
-const live={id:'bh05',owner:0,_bh05CopiedCardId:'36'};
-runtime.getBoardCardPosition=card=>{assert.equal(card,live);return {z:1};};
-runtime.G.fateModifiers={deterrance_z1:-8};
+const live={id:'bh05',owner:0,_bh05CopiedCardId:'36',counters:{deterranceCounters:2}};
+// Unspent counters are tracked on the live copy, independently of past spending.
+runtime.G.fateModifiers={deterrance_z1:-4};
 assert.match(runtime.buildCardDetailTrackerHTML(live,0,false),/>2</);
+live.counters.deterranceCounters=0;
+assert.match(runtime.buildCardDetailTrackerHTML(live,0,false),/>0</);
 vm.runInContext(section(adapter,'  let lowMoralePulseTimer =','  function isHighTAnimationFrame('),runtime);
 runtime.scheduleLowMoraleSupporterPulse();
 for(let i=0;i<5;i++) timers.shift()();

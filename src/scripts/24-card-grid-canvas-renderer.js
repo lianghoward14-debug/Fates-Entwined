@@ -218,8 +218,6 @@
       document.head.appendChild(liveStyle);
     }
     entries = Array.isArray(entries) ? entries : [];
-    if(!entries.length) return false;
-
     if(typeof container.__fateCanvasGridCleanup === 'function') {
       try { container.__fateCanvasGridCleanup(); } catch(e) {}
       container.__fateCanvasGridCleanup = null;
@@ -228,7 +226,9 @@
       try { container.__fateCanvasGridResizeObserver.disconnect(); } catch(e) {}
       container.__fateCanvasGridResizeObserver = null;
     }
+    if(!entries.length) return false;
     const virtualize = !!opts.virtualize;
+    const scrollHost = opts.scrollHost || container;
     const lowScroll = virtualize || !!opts.lowScroll;
     const maxDpr = Math.max(1, Number(opts.maxDpr) || (lowScroll ? 1 : 2.5));
     const hoverRedraw = opts.hoverRedraw !== false && !lowScroll;
@@ -259,6 +259,14 @@
     let disposed = false;
     let lastVirtualKey = '';
     let deferredPaint = false;
+    const glints = [];
+    function clearGlints(){
+      for(const animation of glints) animation.cancel();
+      glints.length = 0;
+    }
+    function gridHidden(){
+      return !!container.closest('[hidden], .screen:not(.active), .ch-tab-pane:not(.active)');
+    }
     // Collection/deck-builder callers opt in explicitly. Keep the rarity treatment
     // independent from the global enhanced-FX and scrolling-performance switches.
     const useStarSheen = opts.starSheen === true && entries.some(function(entry){
@@ -285,8 +293,16 @@
         return { top:0, height:layout.height, startIndex:0, endIndex:entries.length, key:'full' };
       }
       const rowStep = layout.cardH + layout.gap;
-      const viewportH = Math.max(1, container.clientHeight || Math.min(layout.height, 760));
-      const scrollTop = Math.max(0, container.scrollTop || 0);
+      // The full Collection scrolls with the stats and filter bar in its pane.
+      // Deck builders instead have a scrollable grid of their own.
+      const viewportH = Math.max(1, scrollHost.clientHeight || Math.min(layout.height, 760));
+      let scrollTop = container.scrollTop || 0;
+      if(scrollHost !== container){
+        const host = scrollHost.getBoundingClientRect();
+        const scale = host.height / scrollHost.offsetHeight || 1;
+        scrollTop += (host.top - container.getBoundingClientRect().top) / scale;
+      }
+      scrollTop = Math.max(0, Math.min(scrollTop, layout.height - viewportH));
       const overscanRows = Math.max(1, Number(opts.overscanRows) || 2);
       const startRow = Math.max(0, Math.floor(scrollTop / rowStep) - overscanRows);
       const endRow = Math.min(layout.rows, Math.ceil((scrollTop + viewportH) / rowStep) + overscanRows);
@@ -302,7 +318,9 @@
       };
     }
 
-    function syncHitboxes(layout) {
+    function syncHitboxes(layout, paintHeight) {
+      const focused = hitLayer.contains(document.activeElement) ? document.activeElement.dataset.cardId : null;
+      clearGlints();
       hitLayer.innerHTML = '';
       sheenLayer.innerHTML = '';
       rects.forEach(function(rect){
@@ -333,7 +351,7 @@
           if(!reducedMotion && typeof glint.animate === 'function') {
             // Web Animations keeps this rarity cue moving even when the game's
             // optional ambient CSS animations are disabled.
-            glint.animate([
+            glints.push(glint.animate([
               { opacity:0, transform:'translate3d(-58%,0,0)', offset:0 },
               { opacity:0, transform:'translate3d(-58%,0,0)', offset:.44 },
               { opacity:.2, transform:'translate3d(-48%,0,0)', offset:.5 },
@@ -341,7 +359,7 @@
               { opacity:.22, transform:'translate3d(40%,0,0)', offset:.82 },
               { opacity:0, transform:'translate3d(52%,0,0)', offset:.88 },
               { opacity:0, transform:'translate3d(52%,0,0)', offset:1 }
-            ], { duration:3200, iterations:Infinity, easing:'ease-in-out' });
+            ], { duration:3200, iterations:Infinity, easing:'ease-in-out' }));
           }
         }
         const btn = document.createElement('button');
@@ -386,11 +404,12 @@
           btn.onmouseleave = function(){ if(state.hoveredIndex === i){ state.hoveredIndex = -1; draw(false); } };
         }
         hitLayer.appendChild(btn);
+        if(focused && btn.dataset.cardId === focused) btn.focus({preventScroll:true});
       });
       hitLayer.style.width = layout.width + 'px';
-      hitLayer.style.height = (virtualize ? Math.max(1, canvas.clientHeight || 1) : layout.height) + 'px';
+      hitLayer.style.height = paintHeight + 'px';
       sheenLayer.style.width = layout.width + 'px';
-      sheenLayer.style.height = (virtualize ? Math.max(1, canvas.clientHeight || 1) : layout.height) + 'px';
+      sheenLayer.style.height = paintHeight + 'px';
     }
 
     let sheenFirstPaintDone = false;
@@ -409,22 +428,26 @@
       }
     }
 
-    function draw(syncHits, scrollOnly) {
+    let lastHitGeometry = '';
+    function draw(syncHits, scrollOnly, layoutOnly) {
       if(!ctx || disposed) return;
       // Cached menus remain mounted. Image completions and resize callbacks must
       // not paint a hidden grid or rebuild all of its hit targets.
-      if(!wrap.isConnected || container.closest('[hidden], .screen:not(.active), .ch-tab-pane:not(.active)')) {
+      if(!wrap.isConnected || gridHidden()) {
         deferredPaint = true;
         return;
       }
+      const needsResume = deferredPaint;
       deferredPaint = false;
       if(syncHits === undefined) syncHits = true;
       state.time = (window.performance && performance.now) ? performance.now() : Date.now();
       const layout = computeLayout();
       const paintWindow = computePaintWindow(layout);
       const dpr = Math.max(1, Math.min(maxDpr, window.devicePixelRatio || 1));
-      const virtualKey = virtualize ? (paintWindow.key + '|' + dpr) : '';
-      if(scrollOnly && virtualize && virtualKey === lastVirtualKey) return;
+      const virtualKey = [layout.width,layout.height,layout.cardW,layout.cardH,layout.gap,
+        layout.cols,paintWindow.key,paintWindow.height,dpr].join('|');
+      if(!needsResume && (layoutOnly || (scrollOnly && virtualize))
+        && virtualKey === lastVirtualKey && virtualKey === lastHitGeometry) return;
       const pxW = Math.max(1, Math.round(layout.width * dpr));
       const pxH = Math.max(1, Math.round(paintWindow.height * dpr));
       if(canvas.width !== pxW || canvas.height !== pxH) {
@@ -467,13 +490,16 @@
       rects.forEach(function(rect){ drawCard(ctx, entries[rect.entryIndex], rect, state); });
       lastVirtualKey = virtualKey;
       if(syncHits) {
-        syncHitboxes(layout);
+        syncHitboxes(layout, paintWindow.height);
+        lastHitGeometry = virtualKey;
         forceSheenFirstPaint();
       }
     }
     state.redraw = function(){ draw(false); };
     draw();
-    const repaintAfterImageWarmup = function(){ draw(true); forceSheenFirstPaint(); };
+    // Image load/error callbacks repaint pixels. Only geometry changes need
+    // to recreate the transparent buttons and animated sheen elements.
+    const repaintAfterImageWarmup = function(){ draw(true, false, true); };
     if(typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(repaintAfterImageWarmup);
     }
@@ -490,6 +516,7 @@
       });
     }
     if(virtualize) container.addEventListener('scroll', onScroll, { passive:true });
+    if(virtualize && scrollHost !== container) scrollHost.addEventListener('scroll', onScroll, { passive:true });
 
     if(typeof ResizeObserver !== 'undefined') {
       let observedWidth = -1, observedHeight = -1;
@@ -502,17 +529,27 @@
         // A hidden tab reports zero size. Wait for its visible size before
         // painting; this also picks up images that loaded while it was hidden.
         if(size.width <= 0 || size.height <= 0) return;
-        resizeTimer = setTimeout(draw, 40);
+        resizeTimer = setTimeout(repaintAfterImageWarmup, 40);
       });
       ro.observe(container);
+      if(scrollHost !== container) ro.observe(scrollHost);
       container.__fateCanvasGridResizeObserver = ro;
     }
     function resumeVisibleGrid(){
-      if(deferredPaint) draw(true);
+      if(disposed) return;
+      if(!wrap.isConnected) return cleanupGrid();
+      const hidden = gridHidden();
+      for(const animation of glints){
+        if(hidden && animation.playState === 'running') animation.pause();
+        if(!hidden && animation.playState === 'paused') animation.play();
+      }
+      if(!hidden) requestAnimationFrame(repaintAfterImageWarmup);
     }
     window.addEventListener('fate-challenger-tab-changed', resumeVisibleGrid);
     window.addEventListener('fate-screen-changed', resumeVisibleGrid);
-    container.__fateCanvasGridCleanup = function(){
+    function cleanupGrid(){
+      if(disposed) return;
+      clearGlints();
       window.removeEventListener('fate-challenger-tab-changed', resumeVisibleGrid);
       window.removeEventListener('fate-screen-changed', resumeVisibleGrid);
       disposed = true;
@@ -521,11 +558,15 @@
       if(scrollRaf) cancelAnimationFrame(scrollRaf);
       scrollRaf = 0;
       if(virtualize) container.removeEventListener('scroll', onScroll);
+      if(virtualize && scrollHost !== container) scrollHost.removeEventListener('scroll', onScroll);
       if(container.__fateCanvasGridResizeObserver) {
         try { container.__fateCanvasGridResizeObserver.disconnect(); } catch(e) {}
         container.__fateCanvasGridResizeObserver = null;
       }
-    };
+      container.__fateCanvasGridCleanup = null;
+      container.__fateCanvasGridState = null;
+    }
+    container.__fateCanvasGridCleanup = cleanupGrid;
     container.__fateCanvasGridState = { entries, draw };
     return true;
   }
@@ -966,22 +1007,14 @@
   window.refreshCanvasDeckCollectionCounts = function(container, updater) {
     const state = container && container.__fateCanvasGridState;
     if(!state || !Array.isArray(state.entries)) return false;
+    let changed = false;
     state.entries.forEach(function(entry){
+      const {count, ownedText, title} = entry;
       if(typeof updater === 'function') updater(entry);
+      if(count !== entry.count || ownedText !== entry.ownedText || title !== entry.title) changed = true;
     });
-    state.draw();
+    if(changed) state.draw();
     return true;
   };
 
-  window.addEventListener('fate-screen-changed', function(ev){
-    if(!ev || !ev.detail || ev.detail.to !== 's-deck') return;
-    const redraw = function(){
-      try {
-        const state = document.getElementById('db-collection')?.__fateCanvasGridState;
-        if(state && typeof state.draw === 'function') state.draw(true);
-      } catch(e) {}
-    };
-    if(typeof requestAnimationFrame === 'function') requestAnimationFrame(function(){ requestAnimationFrame(redraw); });
-    [80, 260, 620].forEach(function(ms){ setTimeout(redraw, ms); });
-  });
 })();

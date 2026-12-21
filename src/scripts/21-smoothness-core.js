@@ -1470,7 +1470,7 @@
   }
 
   function prepareChallengerWarmupScreen(){
-    if(typeof window.showScreen === 'function') window.showScreen('s-challenger');
+    if(getActiveScreenId() !== 's-challenger' && typeof window.showScreen === 'function') window.showScreen('s-challenger');
     if(typeof window.seedBuiltInPresets === 'function') window.seedBuiltInPresets();
     if(typeof window.syncStarterPresetMetadata === 'function') window.syncStarterPresetMetadata();
     if(typeof window.fateWarmChallengerMenuAssets === 'function') window.fateWarmChallengerMenuAssets();
@@ -1658,7 +1658,13 @@
     window.__fateStartupWarmupCancelled = false;
     try{ if(window.__fateStartupLoadingFallback) clearTimeout(window.__fateStartupLoadingFallback); }catch(e){}
     const assetTotal = collectInitialAssets().length;
-    const menuStepTotal = 19;
+    // Keep the glow layers aligned with the visible text after language changes.
+    document.querySelectorAll('.logo').forEach(logo=>{
+      const syncGlow = ()=>{ logo.dataset.glow = logo.textContent; };
+      syncGlow();
+      new MutationObserver(syncGlow).observe(logo, {childList:true, characterData:true, subtree:true});
+    });
+    const menuStepTotal = 4 + 5 + 2; // title menus, Challenger tabs, profile and finalization
     const state = {done:0, total:assetTotal + menuStepTotal, cancelled:false, errors:[]};
     const originalScreen = getActiveScreenId() || 's-title';
     showInitialLoadingScreen(state.total, {
@@ -1705,34 +1711,34 @@
         isElectronShell() ? 8000 : 1200
       );
     }
-    async function runTitleMenuWarmupPass(passLabel){
-      await runNonVisualPrep('Preparing Free Play ' + passLabel, 'Caching Free Play templates and images.', function(){
+    async function runTitleMenuWarmupPass(){
+      await runNonVisualPrep('Preparing Free Play', 'Caching Free Play templates and images.', function(){
         return warmFreePlayMenu();
       });
-      await runNonVisualPrep('Preparing Choose Deck ' + passLabel, 'Caching deck picker templates and thumbnails.', function(){
+      await runNonVisualPrep('Preparing Choose Deck', 'Caching deck picker templates and thumbnails.', function(){
         return warmChooseDeckMenu();
       });
-      await runNonVisualPrep('Preparing AI Picker ' + passLabel, 'Caching opponent templates and portraits.', function(){
+      await runNonVisualPrep('Preparing AI Picker', 'Caching opponent templates and portraits.', function(){
         return warmAiPickerMenu();
       });
-      await runNonVisualPrep('Preparing Deck Builder ' + passLabel, 'Prebuilding title deck builder layout.', function(){
+      await runNonVisualPrep('Preparing Deck Builder', 'Prebuilding title deck builder layout.', function(){
         return warmDeckBuilderMenu();
       });
     }
-    async function runChallengerWarmupPass(passLabel){
-      await runNonVisualPrep('Preparing Challenger Play ' + passLabel, 'Prebuilding Challenger play tab.', function(){
+    async function runChallengerWarmupPass(){
+      await runNonVisualPrep('Preparing Challenger Play', 'Prebuilding Challenger play tab.', function(){
         return warmChallengerTab('play');
       });
-      await runNonVisualPrep('Preparing Challenger Store ' + passLabel, 'Prebuilding Challenger store tab.', function(){
+      await runNonVisualPrep('Preparing Challenger Store', 'Prebuilding Challenger store tab.', function(){
         return warmChallengerTab('store');
       });
-      await runNonVisualPrep('Preparing Challenger Collection ' + passLabel, 'Prebuilding Challenger collection tab.', function(){
+      await runNonVisualPrep('Preparing Challenger Collection', 'Prebuilding Challenger collection tab.', function(){
         return warmChallengerTab('collection');
       });
-      await runNonVisualPrep('Preparing Challenger Lore ' + passLabel, 'Prebuilding Challenger lore tab.', function(){
+      await runNonVisualPrep('Preparing Challenger Lore', 'Prebuilding Challenger lore tab.', function(){
         return warmChallengerTab('lore');
       });
-      await runNonVisualPrep('Preparing Challenger Deck Builder ' + passLabel, 'Prebuilding Challenger deck builder tab.', function(){
+      await runNonVisualPrep('Preparing Challenger Deck Builder', 'Prebuilding Challenger deck builder tab.', function(){
         return warmChallengerTab('deckbuilder');
       });
     }
@@ -1749,13 +1755,16 @@
         }
       });
       state.done = Math.max(state.done, assetTotal);
-      await runTitleMenuWarmupPass('Pass 1');
-      await runTitleMenuWarmupPass('Pass 2');
+      // Creating the audio context and reverb on the first click can block
+      // navigation. Prime the desktop audio path silently while still loading.
+      if(!state.cancelled && isElectronShell() && typeof window.fateWarmSyntheticSfx === 'function'){
+        window.fateWarmSyntheticSfx(['screenTransition']);
+      }
+      await runTitleMenuWarmupPass();
       await runNonVisualPrep('Syncing Profile', 'Waiting for real collection and deck data before warming Challenger.', function(){
         return waitForProfileDataForMenuWarmup();
       }, isElectronShell() ? 34000 : 14000);
-      await runChallengerWarmupPass('Pass 1');
-      await runChallengerWarmupPass('Pass 2');
+      await runChallengerWarmupPass();
       await runNonVisualPrep('Finalizing Menus', 'Scheduling remaining menu asset work.', function(){
         if(typeof window.showMissionControl === 'function') {
           try { window.showMissionControl(); } catch(e) {}

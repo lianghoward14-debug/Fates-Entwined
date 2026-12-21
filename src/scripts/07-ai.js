@@ -5239,13 +5239,14 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       break;
     }
     case '14': { // Alondra Hopkins: discard adjacent/diagonal opposing supporters, gain Fate
-      const targets = getAdjacentAndDiagonalCards(z,r,c).filter(a=>a.card.owner===opp && (typeof isCardSupporterForRules === 'function' ? isCardSupporterForRules(a.card, opp) : a.card.type==='Supporter') && a.card.id!=='76' && !a.card.immuneFlag);
+      const targets = getAdjacentAndDiagonalCards(z,r,c).filter(a=>canDiscardOpponentSupporter(a.card,cp,a.z,a.r,a.c));
       let gained = 0;
-      targets.forEach(t=>{
+      for(const t of targets){
+        if(!await payBerkeleyEffectCost(t.card,cp,t.z,t.r,t.c))continue;
         G.board[t.z][t.r][t.c] = null;
         fatePushDiscard(opp, t.card, {sourceLocation:{zone:'board',z:t.z,r:t.r,c:t.c}});
         gained++;
-      });
+      }
       if(gained) {
         const before = Math.max(0, Number(inst.currentFate ?? inst.fate) || 0);
         inst.currentFate = before + gained * 3 * getSuperiorMarksMultiplier(z, inst.owner);
@@ -5360,12 +5361,13 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     case '16': { // MINAE: discard opp supporter in zone
       const opps=[];
       G.board[z].forEach((row,rr)=>row.forEach((cell,cc)=>{
-        if(cell&&cell.owner===opp&&(typeof isCardSupporterForRules === 'function' ? isCardSupporterForRules(cell, opp) : cell.type==='Supporter')&&!(typeof isTargetImmuneToEffectOwner === 'function' && isTargetImmuneToEffectOwner(cell, cp))) opps.push({card:cell,r:rr,c:cc});
+        if(canDiscardOpponentSupporter(cell,cp,z,rr,cc)) opps.push({card:cell,r:rr,c:cc});
       }));
       if(opps.length){
         opps.sort((a,b)=>aiOpponentCardDecisionFate(b.card,z)-aiOpponentCardDecisionFate(a.card,z));
         const t = opps[0];
-        discardBoardCard(t.card, z, t.r, t.c);
+        if(!await payBerkeleyEffectCost(t.card,cp,z,t.r,t.c))break;
+        discardBoardCard(t.card, z, t.r, t.c,{berkeleyCostPaid:true});
         if(G.board[z][t.r][t.c] !== t.card) log('p2', `AI: MINAE discarded ${t.card.name}`);
       } break;
     }
@@ -5479,7 +5481,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
     case '54': { // Wolf Creek: reposition the formation without opening a human picker
       const candidates = [];
       (G.board[z] || []).forEach((row, rr)=>row && row.forEach((fieldCard, cc)=>{
-        if(!fieldCard || window.isFourPlayerAIProtected?.(fieldCard) || fieldCard.owner !== cp || fieldCard.iid === inst.iid || !isWolfCreekMoveCandidateCard(fieldCard,cp)) return;
+        if(!fieldCard || window.isFourPlayerAIProtected?.(fieldCard) || fieldCard.owner !== cp || fieldCard.iid === inst.iid || !isWolfCreekMoveCandidateCard(fieldCard,cp) || isZoeFieldLeaveLockedAt(fieldCard,z,rr,cc)) return;
         candidates.push({card:fieldCard, z, r:rr, c:cc});
       }));
       if(!candidates.length) break;
@@ -6074,29 +6076,29 @@ async function aiRunEffect(card, z, r, c, options = {}) {
     case '30': { // Santiago: discard opponent card in this zone's contested row
       const opps=[];
       const contested = G.board[z]?.[1] || [];
-      contested.forEach((cell, cc)=>{ if(cell&&cell.owner===opp&&!isTargetImmuneToEffectOwner(cell,cp)&&!isZoeFieldLeaveLockedAt(cell,z,1,cc)) opps.push({card:cell,c:cc}); });
+      contested.forEach((cell, cc)=>{ if(canDiscardOpponentCard(cell,cp,z,1,cc)) opps.push({card:cell,c:cc}); });
       if(opps.length){
         opps.sort((a,b)=>aiOpponentCardDecisionFate(b.card,z)-aiOpponentCardDecisionFate(a.card,z));
         const target = opps[0];
-        discardBoardCard(target.card, z, 1, target.c, {revealDiscard:true});
+        if(!await payBerkeleyEffectCost(target.card,cp,z,1,target.c))break;
+        discardBoardCard(target.card, z, 1, target.c, {revealDiscard:true,berkeleyCostPaid:true});
         log('p2',`AI: El Matador discarded ${target.card.name}`);
       }
       break;
     }
     case '39': { // Juan Carlos: move strongest enemy card into this zone
       const openCells = [];
-      const forbiddenRow = cp===0 ? 2 : 0;
       const totalRows = G.board[z] ? G.board[z].length : 3;
       for(let rr=0; rr<totalRows; rr++){
         const rowCap = getBoardRowCapacity(z, rr);
         for(let cc=0; cc<rowCap; cc++){
-          if(rr!==forbiddenRow && G.board[z][rr] && !G.board[z][rr][cc] && !isBlocked(z, rr, cc)) openCells.push({r:rr,c:cc});
+          if(G.board[z][rr] && !G.board[z][rr][cc] && !isBlocked(z, rr, cc)) openCells.push({r:rr,c:cc});
         }
       }
       if(!openCells.length) break;
       const targets = [];
       G.board.forEach((zone,zz)=>zone.forEach((row,rr)=>row.forEach((cell,cc)=>{
-        if(cell && cell.owner===opp && !cell.cantBeMoved) targets.push({card:cell,z:zz,r:rr,c:cc});
+        if(canDisplaceOpponentCard(cell,cp,zz,rr,cc)) targets.push({card:cell,z:zz,r:rr,c:cc});
       })));
       if(targets.length){
         targets.sort((a,b)=>aiOpponentCardDecisionFate(b.card,b.z)-aiOpponentCardDecisionFate(a.card,a.z));
@@ -6106,9 +6108,11 @@ async function aiRunEffect(card, z, r, c, options = {}) {
         try{await window.FateJuanCarlosTargetFx?.play(card,target.card,{z,r:dest.r,c:dest.c});}
         catch(err){console.warn('Juan Carlos animation failed',err);}
         if(G!==state||G.turn!==turn)break;
-        if(G.board[target.z][target.r][target.c]!==target.card||G.board[z][dest.r][dest.c])break;
+        if(G.board[target.z][target.r][target.c]!==target.card||G.board[z][dest.r][dest.c]
+          || !canDisplaceOpponentCard(target.card,cp,target.z,target.r,target.c))break;
         G.board[target.z][target.r][target.c] = null;
         G.board[z][dest.r][dest.c] = target.card;
+        wolfCreekVoyagerReward(target.card);
         if(typeof markMovementEffectFlash === 'function') markMovementEffectFlash(target.card, 'movement:juan-ai:' + String(target.card.iid || target.card.id) + ':' + String(G.turn || 0));
         if(typeof triggerRozsiPassive === 'function') triggerRozsiPassive(target.card, z);
         log('p2',`AI: Juan Carlos moved ${target.card.name} into Zone ${z+1}`);

@@ -139,10 +139,11 @@ Object.assign(runtime, {
   document:{createElement(){throw Error('gain popup created');}}
 });
 vm.runInContext(adapter.slice(adapter.indexOf('  function presentFateDelta('), adapter.indexOf('  function ensureCanvas(')), runtime);
-assert.equal(runtime.presentFateDelta({iid:'card',fromValue:18,toValue:25,delta:7}),true);
-assert.equal(runtime.presentFateDelta({iid:'card',fromValue:18,toValue:25,delta:7}),true);
+// Exercise settled events here. The initial coalescing window precedes deduplication.
+assert.equal(runtime.presentFateDelta({_fateNumberSettled:true,iid:'card',fromValue:18,toValue:25,delta:7}),true);
+assert.equal(runtime.presentFateDelta({_fateNumberSettled:true,iid:'card',fromValue:18,toValue:25,delta:7}),true);
 assert.equal(runtime.renderCounters.fateNumberDuplicatesSuppressed,1,'duplicate gain is consumed without a popup');
-assert.equal(runtime.presentFateDelta({iid:'card',fromValue:25,toValue:18,delta:-7}),true,'loss has no popup either');
+assert.equal(runtime.presentFateDelta({_fateNumberSettled:true,iid:'card',fromValue:25,toValue:18,delta:-7}),true,'loss has no popup either');
 
 vm.runInContext(adapter.slice(adapter.indexOf('  function numericFateValue('),adapter.indexOf('  function coordinatorFatePresentationVisual(')),runtime);
 assert.equal(runtime.fateBadgeState({fate:10},{fate:10,currentFate:12}),'up','settled loss above base is green');

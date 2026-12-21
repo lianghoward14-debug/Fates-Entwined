@@ -1,4 +1,4 @@
-import {opponentAlondraBlocksSupporterSet} from './modifiers.mjs';
+import {activationRuleIdFor,opponentAlondraBlocksSupporterSet,zoeFieldLeaveLock} from './modifiers.mjs';
 import {supporterFaceDownAllowed} from './cards/yachimata.mjs';
 import {supporterAllowance} from './four-player-seats.mjs';
 import {emeraldChildrenEligible,emeraldChildrenFreeSet} from './emerald-children.mjs';
@@ -23,6 +23,7 @@ import {landscapeSupporterEffectLimitReached} from './landscapes/runtime.mjs';
 import {isProtectedHandLimitCard} from './hand-limits.mjs';
 import {
   eligibleBoardTargets,
+  discardableHandIids,
   eligibleCardTargets,
   eligibleDestinations,
   eligibleZones,
@@ -39,12 +40,7 @@ function ownSetDestination(state, playerIndex, destination){
 
 
 function ruleForCard(card, state){
-  if(['37','bh05'].includes(String(card?.id)) && runtimeRuleId(card)==='93')return cardRule('93',state);
-  // copiedEffectId is retained as public presentation/oracle evidence for a
-  // one-shot Taylor/Ledger copy. It must not replace the physical card's
-  // player-facing timing: single-player executes the copied program once and
-  // restores the copier, so it never gains a permanent ACTIVATE button.
-  return cardRule(card?.id, state);
+  return cardRule(activationRuleIdFor(state,card),state);
 }
 
 function supporterActivationAvailable(state, card, playerIndex, resuming = false){
@@ -77,18 +73,18 @@ function availableMovementGrant(state, entry, playerIndex){
   if(Number(grant.lastMoveTurn) === Number(state.turn)) return null;
   if(Number(entry.card.counters?.lastMoveTurn) === Number(state.turn)) return null;
   const source = findBoardCard(state, grant.sourceIid);
-  if(source?.card.statuses?.includes('EFFECTS_SUPPRESSED')) return null;
+  if(source && isEffectSourceSuppressed(state,source)) return null;
   return grant;
 }
 
-function openingChoiceAvailable(state, card, playerIndex, timing){
+function openingChoiceAvailable(state, card, playerIndex, timing, manual = false){
   const rule = ruleForCard(card, state);
   if(!rule?.timings?.includes(String(timing)) || !Array.isArray(rule.program)) return true;
   // A card is still legal to set when its WHEN_SET effect currently has no
   // eligible target.  The shipping single-player rules let that effect fizzle;
   // target availability must never turn an otherwise legal placement into an
   // "illegal square" error.
-  if(String(timing) === 'WHEN_SET') return true;
+  if(timing === 'WHEN_SET' && !manual) return true;
   const frame = {
     sourceIid:card.iid,
     controller:Number(playerIndex),
@@ -416,13 +412,10 @@ export function legalCommandTemplates(state, playerIndex){
         if(squareStatuses(state, destination, 'CONSOLIDATION_BLOCKED').some(status=>
           Number(status.blockedPlayer) === player
         )) continue;
-        if(squareStatuses(state,destination,'FIELD_LEAVE_LOCKED').some(status=>Number(status.blockedPlayer)===player)
-          && !isEffectImmutable(destination.card)&&!isImmuneToOpponentEffects(destination.card,state))continue;
         if(tributes.some(tribute=>squareStatuses(state, tribute, 'CONSOLIDATION_BLOCKED').some(status=>
           Number(status.blockedPlayer) === player
         ))) continue;
-        if(tributes.some(tribute=>squareStatuses(state,tribute,'FIELD_LEAVE_LOCKED').some(status=>Number(status.blockedPlayer)===player)
-          && !isEffectImmutable(tribute.card)&&!isImmuneToOpponentEffects(tribute.card,state)))continue;
+        if(tributes.some(tribute=>zoeFieldLeaveLock(state,tribute)))continue;
         const colomboRestricted = boardEntries(state).some(entry=>
           entry.z === destination.z
           && runtimeRuleId(entry.card) === '53'
@@ -468,7 +461,8 @@ export function legalCommandTemplates(state, playerIndex){
   )){
     if(controllerOf(entry.card) !== player){
       if(String(entry.card.id) === '62' && rowOwner(state, entry.z, entry.r) === player
-        && (isEffectSourceSuppressed(state, entry) || state.players[player].hand.length >= 2)){
+        && !zoeFieldLeaveLock(state,entry)
+        && (isEffectSourceSuppressed(state, entry) || discardableHandIids(state,player).length >= 2)){
         commands.push({type:'DISCARD_CARD', payload:{targetIid:entry.card.iid, reason:'CLEAR_BERKELEY'}});
       }
       continue;
@@ -476,7 +470,7 @@ export function legalCommandTemplates(state, playerIndex){
     // Single-player parity: during the active main phase a player may manually
     // discard any controlled board card except immutable ALPINE Infantry.
     if(String(entry.card.id || '') !== '76' &&
-      !squareStatuses(state,entry,'FIELD_LEAVE_LOCKED').some(status=>Number(status.blockedPlayer)===player)){
+      !zoeFieldLeaveLock(state,entry)){
       commands.push({
         type:'DISCARD_CARD',
         payload:{targetIid:entry.card.iid, sourceIid:entry.card.iid, reason:'MANUAL_DISCARD'}
@@ -514,7 +508,7 @@ export function legalCommandTemplates(state, playerIndex){
         if(rule.oncePerTurn && Number(entry.card.counters?.lastEffectTurn) === state.turn) continue;
         if(rule.blockedWhileStatus && entry.card.statuses?.includes(rule.blockedWhileStatus)) continue;
         if(!supporterActivationAvailable(state, entry.card, player)) continue;
-        if(!openingChoiceAvailable(state, entry.card, player, hiddenWhenSet ? 'WHEN_SET' : 'ACTIVATE')) continue;
+        if(!openingChoiceAvailable(state, entry.card, player, hiddenWhenSet ? 'WHEN_SET' : 'ACTIVATE', true)) continue;
         commands.push({
           type:'ACTIVATE_EFFECT',
           cardId:runtimeRuleId(entry.card),
@@ -523,6 +517,7 @@ export function legalCommandTemplates(state, playerIndex){
         });
       }
     }
+    if(zoeFieldLeaveLock(state,entry) || entry.card.cantBeMoved || entry.card.statuses?.includes('CANNOT_MOVE')) continue;
     const movementGrant = movementGrantFor(state, entry.card.iid);
     if(movementGrant){
       if(availableMovementGrant(state, entry, player)){
@@ -536,12 +531,14 @@ export function legalCommandTemplates(state, playerIndex){
       }
     }else{
       if(rule?.customCommand === 'MOVE_AND_DRAW'
+        && !isEffectSourceSuppressed(state,entry)
         && Number(entry.card.counters?.lastMoveTurn) !== state.turn){
         for(const destination of openBoardDestinations(state)){
           commands.push({type:'MOVE_CARD', payload:{cardIid:entry.card.iid, destination}});
         }
       }
       if(rule?.customCommand === 'EXPEDITIONARY_MOVE'
+        && !isEffectSourceSuppressed(state,entry)
         && Number(entry.card.counters?.lastMoveTurn) !== state.turn){
         for(const destination of openBoardDestinations(state, candidate=>{
           const owner = rowOwner(state, candidate.z, candidate.r);
@@ -561,7 +558,7 @@ export function legalCommandTemplates(state, playerIndex){
     }
   }
   if(state.landscapeId === 'igb16'){
-    const handIids = state.players[player].hand.filter(card=>!isEffectImmutable(card)).map(card=>card.iid);
+    const handIids = discardableHandIids(state,player);
     const targets = boardEntries(state).filter(entry=>
       controllerOf(entry.card) === player && !isEffectImmutable(entry.card)
     );

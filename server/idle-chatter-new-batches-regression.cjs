@@ -29,10 +29,10 @@ function harness(){
 }
 
 for(const [id,file] of [["29","Dylan"],["57","Jeremiah"],["61","Maria"],["77","Heyward"],["30","Santiago"],["34","Rozsi"],["35","Alexander"],["36","Marie"],["22","Isaac"],["38","Jake"],["39","Juan"],["40","Chris"],["41","Jimmy"],["bh18","Jimmy"],["43","Mark"],["45","Chingachlook"],["46","Phil"],["51","Rivera"],["104","Rivera"],["55","Bobby"],["56","Lydia"]]){
- const h=harness();h.g.board=[[[{id,owner:0}]]];h.advance(15000);
+ const h=harness();h.g.board=[[[{id,owner:0}]]];h.advance(30000);
  for(let i=0;i<5;i++){
-  const a=h.audios.at(-1);assert(a.src.includes(file));assert(h.panel.querySelector('p').textContent.length>0);assert(fs.statSync(path.join(__dirname,'../',a.src)).size>0);
-  a.currentTime=10;a.emit('timeupdate');assert(h.panel.querySelector('p').textContent.length>0);a.emit('ended');h.advance(15000);
+  const a=h.audios.at(-1);assert(a.src.includes(file));assert(h.panel.querySelector('p').textContent.length>0);assert(fs.statSync(path.join(__dirname,'../',a.src.split('?')[0])).size>0);
+  a.currentTime=10;a.emit('timeupdate');assert(h.panel.querySelector('p').textContent.length>0);a.emit('ended');h.advance(30000);
  }
  assert.equal(h.audios.length,5);assert.equal(new Set(h.audios.map(a=>a.src)).size,5);assert.equal(h.window.FateIdleChatter.report().remaining,0);
  assert.equal(h.window.FateIdleChatter.clipsForCard(id).length,5);

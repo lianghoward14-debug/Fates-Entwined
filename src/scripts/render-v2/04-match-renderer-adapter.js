@@ -341,6 +341,7 @@
   function dirtyMaskForSource(source){
     const s = String(source || '').toLowerCase();
     if(!s) return DIRTY_ALL;
+    if(s === 'paired-effect-overlay-fate-start' || s === 'card-effect-flash-started') return DIRTY_BOARD_CARDS;
     if(s === 'low-morale-supporter-pulse' || s === 'high-t-beat') return DIRTY_BOARD_CARDS;
     if(s === 'square-feedback' || s === 'saboteur-card-reveal') return DIRTY_BOARD_CARDS;
     if(s.indexOf('vfx') >= 0) return DIRTY_EFFECTS | DIRTY_PARTICLES;
@@ -524,6 +525,12 @@
   }
 
   function teardownScene(reason){
+    if(fateOdometerRaf) cancelAnimationFrame(fateOdometerRaf);
+    if(fateOdometerWatchdog) clearTimeout(fateOdometerWatchdog);
+    fateOdometerRaf = fateOdometerWatchdog = 0;
+    pendingDirtyMask = 0;
+    pendingDirtySources = [];
+    pendingPostFrameVfx = false;
     if(lowMoralePulseTimer) clearTimeout(lowMoralePulseTimer);
     if(highTBeatTimer) clearTimeout(highTBeatTimer);
     lowMoralePulseTimer = 0;
@@ -568,13 +575,17 @@
     lastHitMap = {cards:[], cells:[], handCards:[], handEffectIcons:[], opponentHandCards:[], piles:[], uiCommands:[]};
     lastLayout = null;
     lastSnapshot = null;
+    lastCanvasMetrics = null;
     lastHoverMetrics = null;
     lastLayoutStructureKey = '';
     layerIds.forEach(function(id){
       const canvas = document.getElementById(id);
       if(canvas) {
-        clearCanvas(canvas);
         canvas.style.display = 'none';
+        // Clearing pixels retains the full backing store. Match entry sizes
+        // these layers again, so leave only the small prewarm surfaces.
+        if(canvas.width !== 1) canvas.width = 1;
+        if(canvas.height !== 1) canvas.height = 1;
       }
     });
     const ghost = document.getElementById('fate-v2-drag-ghost');
@@ -623,7 +634,7 @@
       if(label) canvas.setAttribute('aria-label', label);
       else canvas.setAttribute('aria-hidden', 'true');
     }
-    canvas.classList.add('fate-match-v2-layer-canvas');
+    if(!canvas.classList.contains('fate-match-v2-layer-canvas')) canvas.classList.add('fate-match-v2-layer-canvas');
     canvas.style.position = (id === uiCanvasId || id === hoverCanvasId || id === topEffectCanvasId) ? 'fixed' : 'absolute';
     canvas.style.left = '0';
     canvas.style.top = '0';
@@ -828,14 +839,17 @@
   function ensureCanvas(board){
     if(!board) return null;
     if(!isActiveMatchScreen()) return null;
-    board.classList.add('fate-match-v2-owned-board');
+    if(!board.classList.contains('fate-match-v2-owned-board')) board.classList.add('fate-match-v2-owned-board');
     const gameScreen = document.getElementById('s-game');
-    if(gameScreen) gameScreen.classList.add('fate-renderer-v2');
-    document.documentElement.classList.add('fate-match-renderer-v2-mode');
-    document.documentElement.classList.remove('fate-canvas-board-mode');
-    document.documentElement.classList.remove('fate-canvas-board-ready');
-    document.documentElement.classList.remove('fate-render-v2-card-layer-mode');
-    if(document.body) document.body.classList.remove('fate-canvas-board-ready');
+    // The HUD observes the game class. Even re-adding an existing class
+    // generates an attribute mutation and can trigger a complete HUD sync.
+    if(gameScreen && !gameScreen.classList.contains('fate-renderer-v2')) gameScreen.classList.add('fate-renderer-v2');
+    const modes=document.documentElement.classList;
+    if(!modes.contains('fate-match-renderer-v2-mode')) modes.add('fate-match-renderer-v2-mode');
+    for(const name of ['fate-canvas-board-mode','fate-canvas-board-ready','fate-render-v2-card-layer-mode']){
+      if(modes.contains(name)) modes.remove(name);
+    }
+    if(document.body?.classList.contains('fate-canvas-board-ready')) document.body.classList.remove('fate-canvas-board-ready');
     window.FATE_USE_CANVAS_BOARD = false;
 
     const legacyCanvas = document.getElementById('fate-board-canvas');
@@ -3204,6 +3218,23 @@
     return String(source || '').toLowerCase().split('+').every(function(part){
       return part === 'low-morale-supporter-pulse' || part === 'high-t-beat' || part === 'fate-odometer';
     });
+  }
+  function rollingBadgeRegions(cards, dpr){
+    if(getTimeline()?.hasActiveAnimations?.('card-move')) return null;
+    const regions=[];
+    for(const hit of cards || []){
+      const roll=fateOdometersByIid.get(getCardIid(hit.card));
+      // Include the settling frame. drawFateOdometer resets duration after
+      // the last roll, including when the badge changes back to gold.
+      if(!roll?.duration) continue;
+      if(isMusicAnimatedCard(hit)) return null;
+      const r=hit.motionRect || hit.rect;
+      const pad=Math.max(32,Math.ceil(r.h*.12));
+      const x=Math.floor((r.x+r.w-45-pad)*dpr)/dpr;
+      const y=Math.floor((r.y-pad)*dpr)/dpr;
+      regions.push({x,y,w:Math.ceil((r.x+r.w+pad)*dpr)/dpr-x,h:Math.ceil((r.y+36+pad)*dpr)/dpr-y});
+    }
+    return regions.length ? regions : null;
   }
   function scheduleLowMoraleSupporterPulse(){
     if(lowMoralePulseTimer || typeof setTimeout !== 'function') return;
@@ -5876,7 +5907,9 @@
 
   function syncHoverCanvas(canvas, cssW, cssH, dpr, scaleMetrics){
     const layers = canvas && canvas.__fateLayers ? canvas.__fateLayers : {};
-    const boardLayers = [layers.background, layers.effects, layers.particles, layers.hover].filter(Boolean);
+    // Hover is viewport-sized below. Resizing it to the board first discards
+    // its backing store twice every time the scene is synchronized.
+    const boardLayers = [layers.background, layers.effects, layers.particles].filter(Boolean);
     boardLayers.forEach(function(layer){
       const pxW = Math.max(1, Math.round(cssW * dpr));
       const pxH = Math.max(1, Math.round(cssH * dpr));
@@ -6317,7 +6350,10 @@
 
     const sourceText = sourceLower;
     const overlayPulseOnly = isCardOverlayPulseSource(sourceText);
-    const cardLayerOnly = (overlayPulseOnly || sourceText === 'saboteur-card-reveal' || sourceText.indexOf('zone-scroll') >= 0 || sourceText.indexOf('texture-ready') >= 0 || sourceText.indexOf('square-feedback') >= 0)
+    // A texture arrival in the same frame must not hide newly marked cards
+    // behind the cached snapshot.
+    const cardLayerOnly = !sourceText.includes('paired-effect-overlay-fate-start') && !sourceText.includes('card-effect-flash-started')
+      && (overlayPulseOnly || sourceText === 'saboteur-card-reveal' || sourceText.indexOf('zone-scroll') >= 0 || sourceText.indexOf('texture-ready') >= 0 || sourceText.indexOf('square-feedback') >= 0)
       && !!(lastReport && lastReport.available && lastLayout && lastSnapshot && lastCanvasMetrics)
       && !!(dirtyMask & DIRTY_BOARD_CARDS)
       && !(dirtyMask & (DIRTY_LAYOUT | DIRTY_BACKGROUND | DIRTY_HAND | DIRTY_OPP_HAND | DIRTY_PILES | DIRTY_MOTION));
@@ -6329,7 +6365,9 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       // A High T beat changes one card, not the entire board. Restore its
       // surrounding scene under a clip so overlapping neighbours remain correct.
-      const repaintRegions = sourceText === 'high-t-beat' ? (lastHitMap.cards || []).filter(isMusicAnimatedCard).map(hit=>{
+      const repaintRegions = sourceText === 'fate-odometer' && !actionAnimating
+        ? rollingBadgeRegions(lastHitMap.cards, dpr)
+        : sourceText === 'high-t-beat' ? (lastHitMap.cards || []).filter(isMusicAnimatedCard).map(hit=>{
         const r = hit.motionRect || hit.rect;
         const margin = Math.max(48, r.w * .25, r.h * .25);
         const x=Math.floor((r.x-margin)*dpr)/dpr, y=Math.floor((r.y-margin)*dpr)/dpr;
@@ -6469,8 +6507,8 @@
     const pxH = Math.max(1, Math.round(cssH * dpr));
     let canvasResized = false;
     if(canvas.width !== pxW || canvas.height !== pxH){
-      canvas.width = pxW;
-      canvas.height = pxH;
+      if(canvas.width !== pxW) canvas.width = pxW;
+      if(canvas.height !== pxH) canvas.height = pxH;
       canvasResized = true;
     }
     canvas.__fateCssW = cssW;

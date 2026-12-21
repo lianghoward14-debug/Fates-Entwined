@@ -36,6 +36,7 @@ const section=(source,start,end)=>source.slice(source.indexOf(start),source.inde
   const game={_onlineRoomCode:'old',_onlineRole:'host'};
   const screen={credential:{queueMode:'warfront'},screenGeneration:0,takeoverNoticeTimer:null,takeoverNoticeKey:'',activeScreen:null,
     document:{getElementById:()=>null},clearTimeout(){},networkAdapter:{},
+    waitForInitialView:()=>undefined,
     waitForCurrentUiBridge:()=>new Promise(resolve=>{resolveBridge=resolve;}),
     disconnect:opts=>{forgot=opts.forget;},getFateGameState:()=>game,showScreen:value=>{exitScreen=value;},switchChTab:value=>{exitTab=value;},
     FATE_PENDING_WAR_MATCH:{},FATE_WAR_REPLAY_CAPTURE:{unsubscribe(){unsubscribed=true;}}
@@ -43,10 +44,14 @@ const section=(source,start,end)=>source.slice(source.indexOf(start),source.inde
   const bridge={mount:options=>{mounts++;exit=options.onExit;return {unmount(){}};}};
   vm.createContext(screen);
   vm.runInContext(section(client,'function unmountGameScreen(){','async function waitForCurrentUiBridge(')+section(client,'async function mountGameScreen(options = {}){','function stopSpectating('),screen);
+  const loading=screen.mountGameScreen();
+  screen.unmountGameScreen();await loading;
+  assert.equal(resolveBridge,undefined,'exit during initial view loading skips the UI bridge');
   const pending=screen.mountGameScreen();
+  await Promise.resolve(); // enter the bridge wait after the initial view
   screen.unmountGameScreen();resolveBridge(bridge);await pending;
   assert.equal(mounts,0,'late UI bridge cannot remount after exit');
-  const active=screen.mountGameScreen();resolveBridge(bridge);await active;exit();
+  const active=screen.mountGameScreen();await Promise.resolve();resolveBridge(bridge);await active;exit();
   assert.equal(forgot,true,'leaving clears saved match credentials');
   assert.equal(unsubscribed,true);assert.equal(screen.FATE_PENDING_WAR_MATCH,null);
   assert.equal(game._onlineRoomCode,null);
