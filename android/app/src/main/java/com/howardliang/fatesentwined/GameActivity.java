@@ -34,7 +34,7 @@ public final class GameActivity extends Activity {
     }
 
     private WebResourceResponse asset(Uri uri) {
-        String key = uri.getPath().substring(1).toLowerCase(Locale.ROOT);
+        String key = uri.getPath().replaceFirst("^/", "").toLowerCase(Locale.ROOT);
         String file = paths.get(key);
         try {
             if (file != null) {
@@ -94,6 +94,7 @@ public final class GameActivity extends Activity {
                 return local(u) ? asset(u) : null;
             }
         });
+        game.postDelayed(() -> StandaloneUpdates.check(this), 3500);
         game.loadUrl("https://"+HOST+"/index.html?soloNoSw=1");
     }
 

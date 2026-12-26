@@ -27,6 +27,7 @@ import {
 import {
   effectiveCardType,
   inspectOperation,
+  activeAuraSource,
   effectiveFate,
   isTriggeredFateCoordinator,
   coordinatorAuraPotencyBoost,
@@ -1387,9 +1388,11 @@ function runEffectStack(state, ctx){
       const target=findCard(state,frame.locals.targetIid);
       const source=findCard(state,frame.sourceIid);
       if(target?.zone==='board' && source?.zone==='board' && controllerOf(target.card)!==frame.controller && controllerOf(source.card)===frame.controller){
-        const before=Math.max(0,Number(target.card.currentFate)||0);
-        applyOperation(ctx,{type:'SET_FATE',targetIid:target.card.iid,value:0,sourceIid:frame.sourceIid,sourceController:frame.controller,reason:'YOKAI_JUDGEMENT'});
-        const after=Math.max(0,Number(findCard(state,target.card.iid)?.card?.currentFate)||0);
+        const drainDiva = runtimeRuleId(target.card)==='89' && activeAuraSource(state,target) &&
+          !target.card.counters?.divaBonusDrained && Number(state.supporterEffectsActivated[controllerOf(target.card)] || 0)<10;
+        const before=drainDiva ? effectiveFate(state,target) : Math.max(0,Number(target.card.currentFate)||0);
+        applyOperation(ctx,{type:'SET_FATE',targetIid:target.card.iid,value:0,drainDiva,sourceIid:frame.sourceIid,sourceController:frame.controller,reason:'YOKAI_JUDGEMENT'});
+        const after=drainDiva ? effectiveFate(state,target) : Math.max(0,Number(findCard(state,target.card.iid)?.card?.currentFate)||0);
         const reduced=Math.max(0,before-after);
         if(reduced)applyOperation(ctx,{type:'MODIFY_FATE',targetIid:frame.sourceIid,amount:reduced,sourceIid:frame.sourceIid,sourceController:frame.controller,reason:'YOKAI_JUDGEMENT'});
       }

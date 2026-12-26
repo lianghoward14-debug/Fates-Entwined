@@ -404,6 +404,7 @@ const TITLE_BG_PATH = n => FATE_BACKGROUND_URL(`optimized/backgrounds/titlscreen
 const INGAME_BG_PATH = n => FATE_BACKGROUND_URL(Number(n) === 1 ? 'ingamebackgrouds/igb1.png?v=bg20260705' : ([15,18,21,22,23,24].includes(Number(n)) ? `ingamebackgrouds/igb${n}.png` : `optimized/backgrounds/ingamebackgrouds_igb${n}.jpg`));
 const PFP_PATH = (n, shape='circle') => {
   const id = Math.max(1, parseInt(n, 10) || 1);
+  if(id === 161) return 'pfp/pfp161.png?v=sasabiki2';
   if(id === 167) return 'pfp/pfp-shizuku.png';
   if(id >= 154 && id <= 166) return `pfp/pfp${id}.png?v=20261211`;
   if(id >= 146 && id <= 153) return `pfp/pfp${id}.png?v=${id===151?'20261122-art-refresh':'20261122-new-cards'}`;
@@ -1853,7 +1854,7 @@ function deleteLoadedPresetFromBuilder() {
   }
   const name = PRESET_DECKS[pid].name;
   showModal('Delete Preset?',
-    `Delete "<strong>${escapeHtml(name)}</strong>"? This removes the saved preset but keeps the current deck on screen.`,
+    FateDeckGallery.deleteSummary(PRESET_DECKS[pid], 'The current deck will stay open. You can’t undo this deletion.'),
     [{label:'Cancel',action:closeModal},
      {label:'Delete',danger:true,action:()=>{
        delete PRESET_DECKS[pid];
@@ -1942,6 +1943,12 @@ function renderPresetOrderEditor() {
 }
 
 // Visual preset browser — called from deck builder
+function previewBuilderPreset(pid) {
+  if (!PRESET_DECKS[pid]) return;
+  window.playSfx?.('cardPreview');
+  viewPresetContents(pid);
+}
+
 function browsePresets(page=0) {
   if(typeof resetModalChrome === 'function') resetModalChrome();
   const keys = builderPresetKeys();
@@ -1964,7 +1971,7 @@ function browsePresets(page=0) {
         if(typeof editPreset === 'function') editPreset(pid);
       },
       onOrder:()=>editPresetOrder(),
-      onRowClick:(pid)=>viewPresetContents(pid)
+      onRowClick:previewBuilderPreset
     });
     return;
   }
@@ -2040,7 +2047,7 @@ function browsePresets(page=0) {
     const [loadBtn, editArtBtn] = tile.querySelectorAll('.preset-action-row .btn');
     if(loadBtn) loadBtn.onclick = (e)=>{ e.stopPropagation(); if(ok){ loadPreset(pid); closeModal(); } };
     if(editArtBtn) editArtBtn.onclick = (e)=>{ e.stopPropagation(); if(typeof editPreset === 'function') editPreset(pid); };
-    tile.onclick = ()=>viewPresetContents(pid);
+    tile.onclick = ()=>previewBuilderPreset(pid);
     grid.appendChild(tile);
     if(useCanvasPreview) window.scheduleCanvasDeckPreviewTile(tile, {hero, minis: displayCards});
   });

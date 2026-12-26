@@ -406,7 +406,7 @@
     ["Your","自分の","己方"],
     ["Ready","準備完了","就绪"],
     ["Finish your match before starting practice.","対戦を終えてから練習を開始してください。","请先结束对局再开始练习。"],
-    ["Practice could not load. Opening the video lessons.","練習を読み込めないため、動画を開きます。","练习加载失败，正在打开视频教程。"],
+    ["Practice could not load. Please try again.","練習を読み込めませんでした。もう一度お試しください。","练习加载失败，请重试。"],
     ["Fates Entwined guided practice","Fates Entwined 練習ガイド","Fates Entwined 引导练习"],
     ["Jeremiah’s Expedition","ジェレマイアの遠征","杰里迈亚的远征"],
     ["Host campaign ↗","遠征を主催 ↗","创建战役 ↗"],

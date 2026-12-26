@@ -35,6 +35,18 @@ export function quickDecision(commands,state,player,style='balanced'){
       (best.payload.cardIid||best.payload.sourceIid)!==(p.cardIid||p.sourceIid) || key<=tie))continue;
     best=command;high=score;tie=key;
   }
+  // A listed target can still fail the next instruction (e.g. copied Lina
+  // needs an open destination). Validate on the same sampled world as search.
+  if(best?.type==='ANSWER_PROMPT' && (best.payload?.selectedIid || best.payload?.selectedIids?.length || best.payload?.targetIid)){
+    const resolves=command=>reduceCommand(world,{type:command.type,payload:command.payload||{},
+      matchId:world.matchId,expectedRevision:world.revision,commandId:'quick-prompt-'+world.revision},
+      {playerId:world.players[player].id}).ok;
+    if(!resolves(best)){
+      const alternatives=allowed.filter(c=>c!==best && c.type==='ANSWER_PROMPT');
+      alternatives.sort((a,b)=>rank(b)-rank(a));
+      return alternatives.find(resolves) || best;
+    }
+  }
   return best;
 }
 

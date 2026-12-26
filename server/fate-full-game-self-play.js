@@ -436,7 +436,7 @@ function finishTurn(state,player){
 function createMatch(options={}){
   const rng = Learning.seededRng(options.seed || 'full-game-self-play');
   const cardsById = getCardCatalog().byId;
-  const decks = getDeckCatalog().decks;
+  const decks = getDeckCatalog().opponentDecks;
   if(decks.length < 2) throw new Error('full-game self-play requires at least two valid 40-card decks');
   const selectedDecks = [0,1].map(player=>{
     const explicit = options.decks && options.decks[player];

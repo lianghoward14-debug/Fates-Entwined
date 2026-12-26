@@ -168,6 +168,10 @@
     'bh20':'makenna_three_birds_in_flight.wav',
     'bh22':'jaime_moonlit_healing_shore.wav'
   };
+  // Same short-window level target as the signature WAVs. Keep the
+  // fallback synthesizer and unrelated UI sounds on their own mix.
+  const mediaTrim={'29':.245,'122':.81,'07':.45,'43':.61,'46':.48,'77':.73,
+    '86':.46,'90':.60,bh04:.64,bh13:.62,bh20:.59,bh22:.45};
   const approvedMedia={};
   if(typeof Audio==='function')for(const [id,file] of Object.entries(approvedMediaFiles)){
     const audio=new Audio('soundeffects/codex-redesign/'+file+'?v=20261018-theme-diversity');
@@ -623,7 +627,7 @@ if(String(id)==='bh17'){const gain=ac.createGain();gain.gain.value=Math.min(1,vo
       const media=approvedMedia[dylan && window.FateCutTiming?.ms===2000 ? '29-short' : String(id)];
       if(media && (dylan || media.readyState>=2)){
         const audio=media.cloneNode();
-        audio.volume=Math.min(1,master*sfx*.92);
+        audio.volume=Math.min(1,master*sfx*(mediaTrim[id]??.92));
         audio.currentTime=0;
         let stopped=false;
         let watchdog;

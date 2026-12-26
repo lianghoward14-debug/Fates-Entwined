@@ -683,6 +683,7 @@ function moveCard(ctx, operation){
 
 function clearFieldLinks(state,card){
   if(card.counters){
+    delete card.counters.divaBonusDrained;
     delete card.counters.umbrellaReady;
     delete card.counters.umbrellaPrivate;
     delete card.counters.parasiteTarget;
@@ -946,6 +947,10 @@ function changeFate(ctx, operation, absolute){
       Array(2).fill(String(sourceEntry.card.iid || ''))
     );
     const gain = transformed + chineseMacArthurBonus - beforeStored;
+    if(absolute && operation.drainDiva){
+      entry.card.counters ||= {};
+      entry.card.counters.divaBonusDrained = true;
+    }
     commitPermanentFate(entry.card, transformed + chineseMacArthurBonus);
     if(operation.reason === 'ANNE_NEW_PATH'){
       entry.card.counters ||= {};

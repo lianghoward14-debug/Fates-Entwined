@@ -1428,6 +1428,7 @@
   async function warmFreePlayMenu(){
     if(typeof window.openFreePlayMenu !== 'function') return;
     if(typeof window.fateWarmFreePlayMenuAssets === 'function') await window.fateWarmFreePlayMenuAssets();
+    if(window.__fateStartupWarmupCancelled || isStartupGameFlowActive()) return;
     window.openFreePlayMenu({force:true, warmup:true});
     const perf = window.__fatePerf = window.__fatePerf || {};
     perf.freePlayWarmupOpens = (Number(perf.freePlayWarmupOpens) || 0) + 1;
@@ -1442,6 +1443,7 @@
   async function warmAiPickerMenu(){
     if(typeof window.showAIDifficultyPicker !== 'function') return;
     if(typeof window.fateWarmAIPickerAssets === 'function') await window.fateWarmAIPickerAssets();
+    if(window.__fateStartupWarmupCancelled || isStartupGameFlowActive()) return;
     window.showAIDifficultyPicker();
     await waitStartupFrame(2);
     const overlay = document.getElementById('s-difficulty-overlay');

@@ -6,7 +6,7 @@ const {getCardCatalog}=require('../fate-card-catalog.js');
 const STATS_VERSION=4;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 function deckProfile(player={}){
-  const decks=getDeckCatalog().decks;
+  const decks=getDeckCatalog().opponentDecks;
   const identity=String(player.aiId||player.id||player.name||'default');
   const hash=[...identity].reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,0);
   const deck=namedWarfrontDeck(player)||decks[hash%decks.length];

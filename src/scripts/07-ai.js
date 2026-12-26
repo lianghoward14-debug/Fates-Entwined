@@ -1632,7 +1632,7 @@ function aiEvaluateMove(move,mixedPlan=null) {
 function aiReinforcementPlan(deckId){
   if(!deckId || typeof AI_ONLY_RANDOM_DECKS==='undefined')return null;
   const deck=AI_ONLY_RANDOM_DECKS.find(d=>d.id===deckId);
-  return deck?.pilot==='reinforcement' ? deck : null;
+  return ['reinforcement','formation','league'].includes(deck?.pilot) ? deck : null;
 }
 
 function aiDeckSearchPriority(deckId, kind) {
@@ -1640,6 +1640,16 @@ function aiDeckSearchPriority(deckId, kind) {
   if(deck && !G._expedition){
     const held=new Set(G.players[G.aiPlayer].hand.map(c=>c.id));
     const order=[deck.faceCardId,...deck.displayCardIds,'09','74','60','28'];
+    if(deck.pilot==='formation' || deck.pilot==='league'){
+      if(kind==='supporter'&&!held.has('09')&&G.players[G.aiPlayer].hand.some(c=>c.cost>=3))order.unshift('09');
+      if(kind==='lina'&&(deck.id==='ai_second_wind'||deck.tactic==='second_wind'))order.unshift('124');
+    }
+    if(deck.pilot==='league' && kind==='supporter'){
+      const hand=G.players[G.aiPlayer].hand;
+      if(held.has(deck.faceCardId))order.unshift('73');
+      if(hand.some(c=>c.type!=='Supporter' && c.cost>=2) && !aiOwnBoardCardsById('09').length)order.unshift('09');
+      if(hand.length>=3)order.unshift('74');
+    }
     if(deck.id==='ai_copper_foundry' && kind==='lina' &&
       (!aiOwnBoardCardsById('124').length || aiOwnBoardCardsById('38').length))order.unshift('124');
     return [...new Set(order)].sort((a,b)=>Number(held.has(a))-Number(held.has(b)));
@@ -2091,6 +2101,126 @@ function aiDeckStrategyBonus(move, deckId) {
   if(deck && move.card && Number.isInteger(move.z) && ['place','consolidate'].includes(move.type)){
     const id=move.card.id,lead=deck.faceCardId;
     const here=key=>aiCountOwnCardsInZone(move.z,c=>c.id===key&&!c.faceDown);
+    if(deck.pilot==='formation' || deck.pilot==='league'){
+      const held=key=>G.players[cp].hand.some(c=>c.id===key);
+      const live=key=>aiOwnBoardCardsById(key).some(e=>!e.card.faceDown);
+      const enemy=aiCountOpponentCardsInZone(move.z,c=>!c.faceDown);
+      const turns=G.maxTurns-G.turn;
+      if(id==='11')bonus+=75*aiCountOwnCardsInZone(move.z,c=>c.type==='Supporter');
+      if(id==='10')bonus+=75*enemy;
+      if(move.card.type==='Supporter'&&here('11'))bonus+=90;
+      if(id==='27'&&G.players[cp].hand.length<=4)bonus+=120;
+      if(id==='06'&&!held(lead)&&!live(lead))bonus+=110;
+      if(id==='09'&&G.players[cp].hand.some(c=>c.cost>=3))bonus+=85;
+      if(id==='64'&&(live('35')||live('121')))bonus+=140;
+      if(move.type==='consolidate'&&(move.tributes||[]).some(t=>t.card?.id==='73')&&id===lead)bonus+=120;
+
+      if(deck.pilot==='league'){
+        const enemySupports=aiCountOpponentCardsInZone(move.z,c=>!c.faceDown&&c.type==='Supporter');
+        const early=turns>=3;
+        const allies=aiCountOwnCardsInZone(move.z,c=>!c.faceDown);
+        if(id==='114')bonus+=early?(live(id)?-65:135):-115;
+        if(id==='61'&&!G.players[1-cp].hand.length)bonus-=220;
+        if(id==='22')bonus+=allies?70*Math.min(2,allies):-135;
+        if(id==='73'&&G.players[cp].hand.some(c=>c.type!=='Supporter'&&c.cost>0))bonus+=90;
+        if(id==='09'&&!live('09')&&G.players[cp].hand.some(c=>c.type!=='Supporter'&&c.cost>=2))bonus+=90;
+        for(const t of move.tributes||[]){
+          if(t.card?.id==='73'&&id!==lead)bonus+=110;
+          if(t.card?.id==='114'&&early&&!t.card.faceDown)bonus-=110;
+        }
+        if(turns<=10){
+          const margins=[0,1,2].map(z=>aiCachedZoneScore(z,cp)-aiCachedZoneScore(z,1-cp));
+          const after=margins.slice();
+          for(const t of move.tributes||[]){
+            after[t.z]-=Number(t.card?.currentFate??t.card?.fate??0);
+            if(t.card?.id==='73')after[move.z]+=4;
+          }
+          after[move.z]+=Number(move.card.currentFate??move.card.fate??0);
+          if(id==='10')after[move.z]+=3*enemy;
+          if(id==='31' && enemy)after[move.z]+=4;
+          if(id==='22')after[move.z]+=4*Math.min(2,allies);
+          const change=after.reduce((sum,m,z)=>sum+Math.sign(m)-Math.sign(margins[z]),0);
+          bonus+=change*(turns<=3?150:65);
+        }
+        if(id==='16')bonus+=enemySupports?100:-155;
+        if(id==='31')bonus+=enemy?85:-105;
+        if(id==='59')bonus+=55*aiCountOwnCardsInZone(move.z,c=>c.type==='Supporter');
+        if(id==='32'&&G.players[cp].hand.length<4)bonus+=70;
+        if(id==='137')bonus+=turns>=2&&G.players[1-cp].hand.length<4?125:-40;
+        if(id==='47'&&turns<=2)bonus+=110;
+        if(id==='35'&&turns>=3)bonus+=110;
+        if(['05','22'].includes(id)&&here('35'))bonus+=150;
+      }
+      switch(deck.pilot==='league'?'ai_'+deck.tactic:deckId){
+        case 'ai_marble_siege':
+          if(id==='16'&&aiCountOpponentCardsInZone(move.z,c=>c.type==='Supporter'))bonus+=150;
+          break;
+        case 'ai_quiet_occupation':
+          if(id==='39'&&here('10')&&enemy)bonus+=150;
+          break;
+        case 'ai_sun_dial':
+          if(['27','32','42'].includes(id))bonus+=live('bh02')?150:held('bh02')?-110:0;
+          break;
+        case 'ai_double_exposure':
+          if(id==='bh19')bonus+=held('22')||held('05')?190:-125;
+          break;
+        case 'ai_ballast':
+          if(id==='110')bonus+=live(id)||turns<4?-115:150;
+          break;
+        case 'ai_silent_majority':
+          if(['18','67'].includes(id))bonus+=live('bh08')?140:held('bh08')?-90:0;
+          break;
+        case 'ai_glass_cannonade':
+          if(id==='47'&&held('121')&&!live('121')&&turns>2)bonus-=145;
+          break;
+        case 'ai_high_water_mark':
+          if(id==='bh15'&&(held('22')||held('05')))bonus+=150;
+          break;
+        case 'ai_long_division':
+          if(id==='bh07'||move.card.type==='Dauntless'){
+            const adjacent=getAdjacentCards(move.z,move.r,move.c);
+            bonus+=190*adjacent.filter(e=>e.card?.owner===cp&&(id==='bh07'?e.card.type==='Dauntless':e.card.id==='bh07')).length;
+          }
+          break;
+        case 'ai_three_lanterns':
+          if(id==='bh12'&&(here('15')||here('19')))bonus+=140;
+          break;
+        case 'ai_night_ferry':
+          if(id==='110'&&!live(id)&&turns>=4)bonus+=130;
+          break;
+        case 'ai_cut_supply':
+          if(id==='61'&&held('126'))bonus+=155;
+          if(id==='126'&&G.players[1-cp].hand.length<2)bonus-=145;
+          break;
+        case 'ai_ember_guard':
+          if(['12','22'].includes(id)&&here('35'))bonus+=180;
+          break;
+        case 'ai_overtime':
+          if(id==='46')bonus+=turns>=6?145:-170;
+          if(id==='bh20')bonus+=live('46')&&turns<=6?145:-110;
+          break;
+        case 'ai_second_wind':
+          if(id==='122'&&G.players[cp].discard?.some(c=>c.id==='124'))bonus+=245;
+          break;
+        case 'ai_signal_flags':
+          if(id==='120')bonus+=live('134')?160:-130;
+          break;
+        case 'ai_open_season':
+          if(id==='30')bonus+=G.board[move.z][1].some(c=>c&&c.owner!==cp)?260:-320;
+          break;
+        case 'ai_sanctuary':
+          if(id==='124'&&move.r===getSafeRowForPlayer(cp))bonus+=130;
+          if(id==='bh22'&&live('124'))bonus+=170;
+          break;
+        case 'ai_afterimage':
+          if(id==='11'&&here('10'))bonus+=145;
+          break;
+        case 'ai_first_battalion':
+          if(id==='bh17'&&live('124'))bonus+=150;
+          break;
+      }
+    }
+
     if(id===lead && !['30','127','122'].includes(id) && G.turn<=14)bonus+=95;
     if(deck.displayCardIds.slice(2).includes(id))bonus+=45;
     if(['121','38','01','124','109'].includes(lead)){
@@ -4033,7 +4163,12 @@ function closePresetOverlay() {
 let _presetOverlayPage = 0;
 window._presetOverlayVsAI = false;
 
+function presetPickerBlockedByLoading() {
+  return !!document.querySelector('#fate-loading-screen:not(.is-hiding), #cloud-loading-overlay:not(.is-hiding)');
+}
+
 function showPresetOverlay(vsAI, page=_presetOverlayPage) {
+  if(presetPickerBlockedByLoading()) return;
   const overlay = document.getElementById('s-preset-overlay');
   const isChallenger = CURRENT_MODE === 'challenger';
   overlay?.classList.add('no-edge-corners-modal');

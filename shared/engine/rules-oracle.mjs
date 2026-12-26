@@ -433,7 +433,7 @@ function oracleContinuousConditionPositive(state, source, entries){
   if(id === '77') return entries.some(entry=>inZone(entry) && controlled(entry) && String(source.card.counters?.declaredAffiliation || '') === String(entry.card.affiliation || ''));
   if(id === '85') return Number(state?.supportersSetTotal?.[controller === 0 ? 1 : 0] || 0) > 0;
   if(id === '88') return entries.some(entry=>controlled(entry) && !oracleEffectImmutable(entry.card) && oracleEffectiveType(state, entry.card) !== 'Supporter');
-  if(id === '89') return Number(state?.supporterEffectsActivated?.[controller] || 0) < 10;
+  if(id === '89') return !source.card.counters?.divaBonusDrained && Number(state?.supporterEffectsActivated?.[controller] || 0) < 10;
   if(id === '100'){
     const related = new Set(['01','19','82','84','85','87','100','bh11']);
     return entries.some(entry=>controlled(entry) && String(entry.card.iid) !== String(source.card.iid) && related.has(String(entry.card.id || '')));
@@ -535,7 +535,7 @@ export function expectedEffectiveFateFromOracle(state, cardIid){
       && oracleEffectiveType(state, peer.card) !== 'Supporter'
     ).length * 2;
   if(oracleSourceActive(state, target) && selfId === '85') modifier += 2 * Number(state?.supportersSetTotal?.[controller === 0 ? 1 : 0] || 0);
-    if(oracleSourceActive(state, target) && selfId === '89' && Number(state?.supporterEffectsActivated?.[controller] || 0) < 10) modifier += 8;
+    if(oracleSourceActive(state, target) && selfId === '89' && !target.card.counters?.divaBonusDrained && Number(state?.supporterEffectsActivated?.[controller] || 0) < 10) modifier += 8;
     for(const flowerKing of entries){
       if(oracleRuntimeId(flowerKing.card) !== 'bh12' || !oracleSourceActive(state, flowerKing)) continue;
       const flowerController = controllerOfProjected(flowerKing.card);

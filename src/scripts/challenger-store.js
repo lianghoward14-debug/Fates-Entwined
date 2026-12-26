@@ -68,7 +68,7 @@ window.FateChallengerStore = (() => {
 
   const owned = pack => Number(USER_PROFILE[pack.stock]) || 0;
   const total = packs => packs.reduce((sum, pack) => sum + owned(pack), 0);
-  const amount = price => `<span class="amount">${STARLIGHT_ICON}${price}</span>`;
+  const amount = price => `<span class="amount">${document.querySelector('.regent-wallet span:first-child svg')?.outerHTML || STARLIGHT_ICON}${price}</span>`;
   const art = pack => `<span class="wrapper"><img draggable="false" src="${pack.image}" alt=""></span>`;
   const contents = pack => pack.cards
     ? local(`${pack.size} cards`,`カード${pack.size}枚`,`${pack.size} 张卡牌`)
@@ -155,8 +155,7 @@ window.FateChallengerStore = (() => {
     if (view === 'cards') {
       const contents = pack.cards();
       const hasCircles = contents.some(c=>c.rarity==='circle');
-      const note = hasCircles ? '<p>'+local('Each Circle has a 10% chance to be replaced by a token.','サークル1枚ごとに10%の確率でトークンに置き換わります。','每张圆形卡有10%的概率被替换为衍生卡。')+'</p>' : '';
-      body = note + '<div class="ws-cards">' + (hasCircles ? contents.concat(TOKEN_GALLERY) : contents).map(c => `
+      body = '<div class="ws-cards">' + (hasCircles ? contents.concat(TOKEN_GALLERY) : contents).map(c => `
         <button data-card="${escapeHtml(String(c.id))}" title="${escapeHtml(c.name)}">
           <img src="${escapeHtml(c.img)}" draggable="false" loading="lazy" alt="${escapeHtml(c.name)}">
         </button>`).join('') + '</div>';
@@ -197,6 +196,7 @@ window.FateChallengerStore = (() => {
     fitStore(pane, pane.clientWidth, pane.clientHeight);
     storeSize.observe(pane);
     const keepMarket = !!pane.querySelector('.ws-shade[data-view="market"]');
+    const keepInventory = !!pane.querySelector('.ws-shade[data-view="owned"]');
     const packs = catalog();
     const active = packs.find(p => p.id === selected);
     pane.innerHTML = `
@@ -207,7 +207,7 @@ window.FateChallengerStore = (() => {
           <h1>${icon('packs')}${local('Booster Packs','ブースターパック','补充包')}</h1>
           <div class="options">${packs.map(p => `
             <button data-pick="${p.id}" class="option" aria-label="${p.name}, ${contents(p)}, ${p.price} Starlight">${art(p)}
-              <span class="name"><strong>${p.name}</strong><small>${contents(p)}</small></span>${amount(p.price)}
+              <span class="name"><strong>${p.id==='sun'?p.name.replace(/ Pone$/,'<br>Pone'):p.name}</strong><small>${contents(p)}</small></span>${amount(p.price)}
             </button>`).join('')}
           </div>
           <div class="rail-actions">
@@ -223,6 +223,7 @@ window.FateChallengerStore = (() => {
     const root = pane.querySelector('.winter-store');
     feature(root,active);
     if (keepMarket) openPanel(root,'market',packs);
+    else if (keepInventory) openPanel(root,'owned',packs);
     root.addEventListener('click', event => {
       const target = event.target.closest('button');
       if (event.target.matches('.ws-shade')) return closePanel(root);
@@ -237,8 +238,7 @@ window.FateChallengerStore = (() => {
         openPanel(root,data.panel,packs);
       } else if (data.open) {
         const pack = packs.find(p => p.id === data.open);
-        closePanel(root,false);
-        selected = pack.id;
+        // Keep the inventory or featured booster underneath the reveal.
         if (owned(pack)) {
           if (pack.id === 'profile') playSfx('packOpen');
           pack.open();
@@ -277,10 +277,7 @@ window.FateChallengerStore = (() => {
     closePanel(shade.closest('.winter-store'));
   }, true);
   window.addEventListener('fate-challenger-tab-changed', event => {
-    const root = mounted();
-    if (event.detail.tab !== 'store') return closePanel(root,false);
-    selected = 'base';
-    if (root && root.dataset.pack !== selected) feature(root,catalog().find(p => p.id === selected));
+    if (event.detail.tab !== 'store') closePanel(mounted(),false);
   });
   window.addEventListener('fate-language-change', () => {
     const root = mounted();

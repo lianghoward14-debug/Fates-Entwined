@@ -8,6 +8,7 @@ function copy(src,dest) {
   fs.copyFileSync(src,dest);
 }
 function stage(src) {
+  if (src==='setvoicelines/5.webm') return;
   if (fs.lstatSync(src).isSymbolicLink()) throw Error('Unexpected link '+src);
   if (fs.statSync(src).isDirectory()) {
     for (const f of fs.readdirSync(src)) if (!f.startsWith('.') && src+'/'+f!=='setvoicelines/tutorialvideos') stage(src+'/'+f);
@@ -34,10 +35,14 @@ for(const root of [base,media]) {
 }
 for (const spec of require('../package.json').build.files) {
   if (spec.startsWith("!") || /^(electron|server|tutorialvideos)\//.test(spec)) continue;
+  if (spec==='artifacts/*.svg') {
+    for (const file of ['bh17-overlay-09','bh18-overlay-a02','bh19-overlay-vo3','sebastyen-visegrad-flag']) stage('artifacts/'+file+'.svg');
+    continue;
+  }
   if (spec.endsWith('/**/*')) stage(spec.slice(0,-5));
   else if(spec.includes('*')){
     const dir = path.dirname(spec);
-    for (const f of fs.readdirSync(dir)) if(f.toLowerCase().endsWith(path.extname(spec)) && !/^(_mapref|ledger-keepers-ui-check|supporter-variations)/i.test(f)) stage(dir==='.'?f:dir+'/'+f);
+    for (const f of fs.readdirSync(dir)) if(f.toLowerCase().endsWith(path.extname(spec)) && !/^(collection-\d+\.png|jake-|5fa8d01d-|_mapref|ledger-keepers-ui-check|supporter-variations)/i.test(f)) stage(dir==='.'?f:dir+'/'+f);
   } else stage(spec);
 }
 for(const f of ['campaigns','campaign-boss-decks']) stage('server/authoritative-v3/'+f+'.mjs');

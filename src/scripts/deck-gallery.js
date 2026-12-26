@@ -4,7 +4,7 @@ window.FateDeckGallery = (() => {
   const types = ['Supporter','Initiator','Coordinator','Dauntless','Improvisor'];
   const rs = ['star','square','triangle','circle'];
   const sets = {third_great_war:'Third Great War', eventide:'Eventide', expanded_worlds:'Expanded Worlds', reality:'Reality'};
-  const stylesheet = new URL('../styles/deck-gallery.css?v=touch1', document.currentScript.src).href;
+  const stylesheet = new URL('../styles/deck-gallery.css?v=touch1-preset7', document.currentScript.src).href;
   const text = value => window.FateI18n?.t(value) ?? String(value);
   const esc = value => escapeHtml(String(value ?? ''));
   const image = c => `<img src="${esc(c.img)}" alt="${esc(text(c.name))}" draggable="false">`;
@@ -13,6 +13,7 @@ window.FateDeckGallery = (() => {
     back:'M21 12H3m8-8-8 8 8 8',right:'m9 5 7 7-7 7',left:'m15 5-7 7 7 7',down:'m5 9 7 7 7-7',
     plus:'M5 12h14M12 5v14',minus:'M5 12h14',
     search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+    trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
     save:'M4 3h12l5 5v13H3V3zm3 0v6h9V3M7 21v-8h10v8',
     book:'M12 6Q7 2 2 4v15q5-2 10 1 5-3 10-1V4q-5-2-10 2v14',
     all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -166,6 +167,7 @@ window.FateDeckGallery = (() => {
         <div class="list"></div>
         <div class="actions">
           ${button('browse','book',challenger?'My Decks':'My Presets')}
+          ${button('delete','trash','Delete Preset')}
           ${button('save','save','Save as Preset','btn primary')}
         </div>
       </aside>
@@ -308,7 +310,10 @@ window.FateDeckGallery = (() => {
       $('.stats span:first-child b').textContent = support;
       $('.stats span:last-child b').textContent = ids.length - support;
       const saveButton = $('[data-action=save]');
-      const label = canOverwrite() ? 'Overwrite Preset' : 'Save as Preset';
+      const editable = canOverwrite();
+      $('[data-action=delete]').hidden = !editable;
+      saveButton.parentElement.classList.toggle('has-preset', editable);
+      const label = editable ? 'Overwrite Preset' : 'Save as Preset';
       if (saveButton.lastChild.textContent !== label) saveButton.lastChild.textContent = label;
       // Reuse rows so repeated +/- clicks retain focus and list position.
       const rows = new Map([...list.querySelectorAll('.row')].map(row => [row.dataset.id,row]));
@@ -465,6 +470,9 @@ window.FateDeckGallery = (() => {
         case 'prev': move(-1); break;
         case 'next': move(1); break;
         case 'browse': browse(); break;
+        case 'delete':
+          if (canOverwrite()) challenger ? cdbDeleteDeck() : deleteLoadedPresetFromBuilder();
+          break;
         case 'save': save(); break;
         case 'options': options(); break;
         case 'clear':
@@ -501,6 +509,18 @@ window.FateDeckGallery = (() => {
     return host.gallery;
   }
 
-  return {mount};
+  function deleteSummary(preset, message) {
+    const ids = preset.ids || [];
+    const face = CARDS.find(c => c.id === preset.faceCardId) || CARDS.find(c => c.id === ids[0]);
+    return `<div class="deck-delete-summary">
+      <div class="deck-delete-entry">
+        ${face?.img ? image(face) : ico('book',42)}
+        <div><strong>${esc(preset.name)}</strong><span>${ids.length} cards</span></div>
+      </div>
+      <p>${esc(message)}</p>
+    </div>`;
+  }
+
+  return {mount, deleteSummary};
 })();
 

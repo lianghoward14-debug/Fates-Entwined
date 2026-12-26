@@ -3327,7 +3327,7 @@ function playExpeditionCue(kind,step=0){
 function expeditionMenu(screen){
   return ['s-win','s-title','s-challenger','s-matchmaking'].includes(screen) && ((typeof G!=='undefined' && G?._expedition)||window.expeditionMatchActive);
 }
-// Re-select the background track only when entering or leaving First Match.
+// Re-select the background track when entering or leaving First Match or Game Companion.
 window.refreshPracticeMusic = function(){
   stopAllMusic();
   startMusic();
@@ -3340,7 +3340,7 @@ function playBgMusic() {
   if(_gameMusic){ _gameMusic.pause(); _gameMusic.currentTime=0; _gameMusic=null; }
   try {
     const runId = ++_musicRunId;
-    const src = document.getElementById('first-match-course')?.open
+    const src = document.getElementById('first-match-course')?.open || document.getElementById('game-companion')?.open
       ? 'Voice%20Folder/Hearts%20of%20Iron%20III%20United%20Nations.mp3'
       : (_currentScreen==='s-expedition'||expeditionMenu(_currentScreen)) ? 'Voice%20Folder/expedition.mp3' : SET_VOICELINE_PATH('bgsong1');
     if(isBadMusicSource(src)) return;

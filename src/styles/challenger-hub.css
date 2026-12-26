@@ -313,9 +313,12 @@
   cursor:pointer;
 }
 .regent-head button:hover {color:#f7d891}
-.regent-wallet {justify-self:end;gap:1.7vw;font:600 clamp(15px,1.35vw,34px) Georgia,serif}
-.regent-wallet span+span {padding-left:1.55vw;border-left:1px solid #ffffff40}
-.regent-wallet b {font:inherit}
+.regent-wallet {justify-self:end;gap:1.15vw;font:600 clamp(15px,1.35vw,34px) Georgia,serif}
+.regent-wallet span+span {padding-left:1.15vw;border-left:1px solid #ffffff40}
+.regent-wallet span{gap:.32em}
+.regent-wallet b {font:inherit;line-height:1;font-variant-numeric:lining-nums tabular-nums}
+html body #s-challenger .regent-wallet span b:is(#ch-elo-val,#ch-starlight-val){left:auto!important;font-size:1em!important;line-height:1!important;font-variant-numeric:lining-nums tabular-nums}
+#s-challenger .regent-head .regent-wallet svg{width:1.22em;height:1.22em;flex:none}
 #s-challenger :is(.regent-head,.regent-tabs) svg {
   display:block;
   width:clamp(16px,1.35vw,34px);

@@ -300,7 +300,7 @@ export function effectiveFate(state, entryOrCard, ignoredDylanIid = null){
     modifier += 2 * (Number(state.supportersSetTotal[targetController === 0 ? 1 : 0]) || 0);
   }
   if(activeAuraSource(state, entry)
-    && selfId === '89'
+    && selfId === '89' && !card.counters?.divaBonusDrained
     && (Number(state.supporterEffectsActivated[targetController]) || 0) < 10){
     modifier += 8;
   }

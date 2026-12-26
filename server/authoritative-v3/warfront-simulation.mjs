@@ -10,7 +10,7 @@ const {getDeckCatalog} = require('../fate-deck-catalog.js');
 
 export function warfrontAiDeck(player={}){
   const eligible = new Set(multiplayerEligibleCardIds());
-  const decks = getDeckCatalog().decks.filter(deck=>deck.ids.length===40 && deck.ids.every(id=>eligible.has(String(id))));
+  const decks = getDeckCatalog().opponentDecks.filter(deck=>deck.ids.length===40 && deck.ids.every(id=>eligible.has(String(id))));
   const named=namedWarfrontDeck(player);
   if(named&&decks.some(deck=>deck.id===named.id))return [...named.ids];
   if(!decks.length)throw new Error('Warfront requires an enabled deck from the shared AI deck catalog');

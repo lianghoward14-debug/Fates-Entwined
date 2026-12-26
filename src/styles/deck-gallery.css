@@ -156,7 +156,7 @@ main {padding:0 4px}
 .choose.rarity {width:159px}
 .choose.sort {width:181px}
 nav {margin-top:7px}
-.tab {padding:0 5px;font-size:16px;gap:6px;height:52px}
+.tab {padding:0 6px;gap:6px;font-size:15px;gap:6px;height:52px}
 .tab svg {width:18px;height:18px}
 /* Leave room for the Tokens filter between the two standard builder panels. */
 .scene:not(.challenger) nav .tab {font-size:14px;gap:4px;padding-inline:3px}
@@ -265,3 +265,17 @@ aside .actions .btn {font-size:17px;gap:7px}
 .scene:not(.challenger) .corners {opacity:.84}
 
 .tile, .row { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+
+/* Keep the primary action on the right when a saved deck is loaded. */
+aside .actions:not(.has-preset) .btn:is([data-action="browse"],[data-action="save"]) svg {transform:translateX(-2px)}
+aside .actions.has-preset {gap:8px}
+aside .actions.has-preset .btn {
+  display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:12px;
+  flex:1 1 0;min-width:0;padding:0 12px;font-size:13px;line-height:1.15;
+  white-space:normal;text-align:center;text-wrap:balance;letter-spacing:0
+}
+aside .actions.has-preset .btn svg {width:24px;height:24px;transform:translateX(1px)}
+aside .actions.has-preset .btn[data-action="delete"] svg {transform:translateX(4px)}
+aside .actions.has-preset .btn.primary {flex-grow:1.12}
+
+

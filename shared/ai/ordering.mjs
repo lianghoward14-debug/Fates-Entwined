@@ -1,3 +1,4 @@
+import {createFormationPrior} from './formation-plans.mjs';
 import {MAX_SUPPORTERS_SET_PER_TURN} from '../engine/constants.mjs';
 import {createExpeditionPrior,expeditionPlan} from './expedition-strategy.mjs';
 import {counterImprovisorPrior,canChargeSantiago} from './counter-improvisors.mjs';
@@ -47,6 +48,7 @@ export function createCommandOrderer(state,player,personality='balanced'){
   const publicComboPrior=createPublicComboPrior(state,player,entries,cards);
   const comboPlanPrior=createComboPlanPrior(state,player);
   const deckPreservationPrior=createDeckPreservationPrior(state,player,entries,cards);
+  const formationPrior=createFormationPrior(state,player,entries,cards,promptSource,margins,afterTributes);
   const reinforcementPrior=createReinforcementPrior(state,player,own,cards,promptSource);
   const archiveExpansionPrior=createArchiveExpansionPrior(state,player,entries,cards);
   const revolutionPrior=createRevolutionPrior(state,player);
@@ -67,17 +69,20 @@ export function createCommandOrderer(state,player,personality='balanced'){
   let supportCompanyPrior;
   const values=new Map();
   const dependencyValues=new Map();
-  function departureValue(iids){
+  function departureImpact(iids){
     const key=[...iids].sort().join('|');
-    if(dependencyValues.has(key))return dependencyValues.get(key).loss;
+    if(dependencyValues.has(key))return dependencyValues.get(key);
     const removed=new Set(iids);
     const board=state.board.map(zone=>zone.map(row=>row.map(card=>removed.has(card?.iid)?null:card)));
     const hypothetical={...state,board};
     const after=[0,1,2].map(z=>zoneScore(hypothetical,z,player)-zoneScore(hypothetical,z,1-player));
     const loss=margins.reduce((sum,margin,z)=>sum+margin-after[z],0);
-    dependencyValues.set(key,{loss,after});
-    return loss;
+    const impact={loss,after};
+    dependencyValues.set(key,impact);
+    return impact;
   }
+  function departureValue(ids){return departureImpact(ids).loss}
+  function afterTributes(ids){return departureImpact(ids).after}
   function value(card){
     if(!card)return 0;
     if(values.has(card.iid))return values.get(card.iid);
@@ -165,7 +170,7 @@ export function createCommandOrderer(state,player,personality='balanced'){
       // merely because the discarded card has powerful operation tags.
       return (chargeSantiago && card?.type==='Supporter'?2:-8)-departureValue([p.targetIid || p.sourceIid])+deckPreservationPrior(command)+contestedCommandDelta(state,player,command,cards);
     }
-    let score=reinforcementPrior(command,card)+improvisorPrior(command,card)+placementPrior(command,card)+havanoViajePrior(command)+revolutionPrior(command)+lakesMomentumPrior(command)+newPublicDeckPrior(command)+value(card)+incelPrior(command)+assaultPrior(command)+freeWorldPrior(command)+majaPrior(command)+timePrior(command)+patiencePrior(command)+wintertidePrior(command)+endlessSeaPrior(command)+publicComboPrior(command)+archiveExpansionPrior(command)+comboPlanPrior(command)+deckPreservationPrior(command);
+    let score=formationPrior(command,card)+reinforcementPrior(command,card)+improvisorPrior(command,card)+placementPrior(command,card)+havanoViajePrior(command)+revolutionPrior(command)+lakesMomentumPrior(command)+newPublicDeckPrior(command)+value(card)+incelPrior(command)+assaultPrior(command)+freeWorldPrior(command)+majaPrior(command)+timePrior(command)+patiencePrior(command)+wintertidePrior(command)+endlessSeaPrior(command)+publicComboPrior(command)+archiveExpansionPrior(command)+comboPlanPrior(command)+deckPreservationPrior(command);
     if(card && ['SET_CARD','SET_CARD_FROM_DECK','CONSOLIDATE_CARD'].includes(command.type)){
       const id=String(card.id||''),enemy=entries.filter(e=>controllerOf(e.card)===1-player&&!e.card.faceDown);
       if(id==='121')score+=4;
@@ -285,9 +290,9 @@ export function createCommandOrderer(state,player,personality='balanced'){
       score-=Math.max(0,margin)*.08;
     }
     if(p.tributeIids?.length){
-      score-=departureValue(p.tributeIids)*.6;
+      const {loss,after}=departureImpact(p.tributeIids);
+      score-=loss*.6;
       // Losing a second zone can outweigh flipping the destination.
-      const {after}=dependencyValues.get([...p.tributeIids].sort().join('|'));
       for(let z=0;z<margins.length;z++){
         if(z!==p.destination?.z)score+=3*(Math.sign(after[z])-Math.sign(margins[z]));
       }

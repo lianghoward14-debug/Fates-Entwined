@@ -8,9 +8,18 @@ import {warfrontAiDeck} from './warfront-simulation.mjs';
 const require=createRequire(import.meta.url);
 const catalog=require('../fate-card-catalog.js').getCardCatalog();
 const decks=require('../fate-deck-catalog.js').getDeckCatalog().decks;
-assert.equal(decks.length,16);
-const originalRandom=Math.random;
-try{decks.forEach((deck,i)=>{assert.equal(deck.ids.length,40);Math.random=()=>(i+.5)/decks.length;assert.deepEqual(warfrontAiDeck(),Array.from(deck.ids));});}finally{Math.random=originalRandom;}
+assert.equal(decks.length,66);
+// Warfront uses a stable identity hash, not Math.random. Exercise all
+// reachable slots without depending on a particular catalog ordering.
+const seen=new Set();
+for(let i=0;i<decks.length*30 && seen.size<decks.length;i++){
+  const player={aiId:'archive-sample-'+i};
+  const ids=warfrontAiDeck(player);
+  assert.equal(ids.length,40);
+  assert.deepEqual(warfrontAiDeck(player),ids);
+  seen.add(ids.join(','));
+}
+for(const deck of decks)assert(seen.has(deck.ids.join(',')),deck.id+' missing from Warfront');
 for(const [id,kind] of [['ai_real_estate','estate'],['ai_no_cards_sleeve','sleeve'],['ai_snowball_fight','snowball'],['ai_adjacency_agency','adjacency'],['ai_classic_coordinators','classic']]){
   const d=decks.find(d=>d.id===id);assert(d);assert.equal(archiveArchetype(d.ids.map(id=>catalog.byId.get(id))),kind);
 }

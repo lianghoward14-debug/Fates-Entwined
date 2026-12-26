@@ -1,0 +1,361 @@
+stage,challenger,opponent,seed,swapped,landscape,score,turn,reason,fate0,fate1
+G1 vs original benchmarks,ai_iron_orchard,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,28,100
+G1 vs original benchmarks,ai_grey_tide,ai_marble_siege,trial1-0,false,igb1,0,24,ZONES,42,64
+G1 vs original benchmarks,ai_blind_crossing,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,24,36
+G1 vs original benchmarks,ai_northbound,ai_marble_siege,trial1-0,false,igb1,0,24,ZONES,50,68
+G1 vs original benchmarks,ai_blind_crossing,ai_marble_siege,trial1-0,false,igb1,0,24,ZONES,22,46
+G1 vs original benchmarks,ai_grey_tide,ai_marble_siege,trial1-0,true,igb1,1,24,MORALE_DEPLETED,28,77
+G1 vs original benchmarks,ai_northbound,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,33,53
+G1 vs original benchmarks,ai_iron_orchard,ai_marble_siege,trial1-0,false,igb1,1,24,ZONES,94,49
+G1 vs original benchmarks,ai_walled_garden,ai_marble_siege,trial1-0,false,igb1,0,24,ZONES,75,65
+G1 vs original benchmarks,ai_banked_fire,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,32,72
+G1 vs original benchmarks,ai_night_watch,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,17,61
+G1 vs original benchmarks,ai_white_pines,ai_marble_siege,trial1-0,false,igb1,1,24,ZONES,57,44
+G1 vs original benchmarks,ai_white_pines,ai_marble_siege,trial1-0,true,igb1,0,24,ZONES,60,48
+G1 vs original benchmarks,ai_walled_garden,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,32,79
+G1 vs original benchmarks,ai_night_watch,ai_marble_siege,trial1-0,false,igb1,1,24,ZONES,31,23
+G1 vs original benchmarks,ai_banked_fire,ai_marble_siege,trial1-0,false,igb1,0,24,TOTAL_FATE,54,64
+G1 vs original benchmarks,ai_harbour_lights,ai_marble_siege,trial1-0,false,igb1,0,24,ZONES,44,75
+G1 vs original benchmarks,ai_harbour_lights,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,32,54
+G1 vs original benchmarks,ai_last_tram,ai_marble_siege,trial1-0,false,igb1,0,24,ZONES,69,76
+G1 vs original benchmarks,ai_last_tram,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,33,63
+G1 vs original benchmarks,ai_low_cloud,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,29,51
+G1 vs original benchmarks,ai_low_cloud,ai_marble_siege,trial1-0,false,igb1,1,24,ZONES,70,29
+G1 vs original benchmarks,ai_redoubt,ai_marble_siege,trial1-0,false,igb1,0,24,ZONES,33,50
+G1 vs original benchmarks,ai_redoubt,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,15,31
+G1 vs original benchmarks,ai_salt_wind,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,34,72
+G1 vs original benchmarks,ai_winter_wheat,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,35,80
+G1 vs original benchmarks,ai_winter_wheat,ai_marble_siege,trial1-0,false,igb1,1,24,ZONES,82,74
+G1 vs original benchmarks,ai_salt_wind,ai_marble_siege,trial1-0,false,igb1,1,24,ZONES,83,75
+G1 vs original benchmarks,ai_beacon_hill,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,30,88
+G1 vs original benchmarks,ai_beacon_hill,ai_marble_siege,trial1-0,false,igb1,1,24,ZONES,88,23
+G1 vs original benchmarks,ai_glass_river,ai_marble_siege,trial1-0,false,igb1,1,24,ZONES,85,26
+G1 vs original benchmarks,ai_glass_river,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,30,67
+G1 vs original benchmarks,ai_day_patrol,ai_marble_siege,trial1-0,false,igb1,0,24,ZONES,53,74
+G1 vs original benchmarks,ai_high_meadow,ai_marble_siege,trial1-0,true,igb1,1,24,ZONES,33,56
+G1 vs original benchmarks,ai_day_patrol,ai_marble_siege,trial1-0,true,igb1,1,24,MORALE_DEPLETED,37,92
+G1 vs original benchmarks,ai_high_meadow,ai_marble_siege,trial1-0,false,igb1,1,24,ZONES,71,74
+G1 vs original benchmarks,ai_night_shift,ai_marble_siege,trial1-0,false,igb1,0,24,ZONES,25,53
+G1 vs original benchmarks,ai_night_shift,ai_marble_siege,trial1-0,true,igb1,0,24,ZONES,50,28
+G1 vs original benchmarks,ai_iron_orchard,ai_cut_supply,trial1-1,false,igb4,1,20,MORALE_DEPLETED,81,61
+G1 vs original benchmarks,ai_turning_point,ai_marble_siege,trial1-0,true,igb1,0,24,ZONES,34,31
+G1 vs original benchmarks,ai_iron_orchard,ai_cut_supply,trial1-1,true,igb4,1,20,MORALE_DEPLETED,58,66
+G1 vs original benchmarks,ai_turning_point,ai_marble_siege,trial1-0,false,igb1,0,24,ZONES,35,71
+G1 vs original benchmarks,ai_grey_tide,ai_cut_supply,trial1-1,false,igb4,1,12,MORALE_DEPLETED,64,52
+G1 vs original benchmarks,ai_blind_crossing,ai_cut_supply,trial1-1,false,igb4,0,24,ZONES,33,50
+G1 vs original benchmarks,ai_northbound,ai_cut_supply,trial1-1,false,igb4,0,22,MORALE_DEPLETED,52,52
+G1 vs original benchmarks,ai_grey_tide,ai_cut_supply,trial1-1,true,igb4,1,18,MORALE_DEPLETED,56,54
+G1 vs original benchmarks,ai_blind_crossing,ai_cut_supply,trial1-1,true,igb4,1,24,ZONES,36,58
+G1 vs original benchmarks,ai_walled_garden,ai_cut_supply,trial1-1,false,igb4,1,18,MORALE_DEPLETED,93,59
+G1 vs original benchmarks,ai_northbound,ai_cut_supply,trial1-1,true,igb4,1,18,MORALE_DEPLETED,62,73
+G1 vs original benchmarks,ai_walled_garden,ai_cut_supply,trial1-1,true,igb4,1,24,MORALE_DEPLETED,62,90
+G1 vs original benchmarks,ai_banked_fire,ai_cut_supply,trial1-1,false,igb4,1,16,MORALE_DEPLETED,65,64
+G1 vs original benchmarks,ai_banked_fire,ai_cut_supply,trial1-1,true,igb4,1,18,MORALE_DEPLETED,61,63
+G1 vs original benchmarks,ai_night_watch,ai_cut_supply,trial1-1,false,igb4,0,24,MORALE_DEPLETED,42,36
+G1 vs original benchmarks,ai_night_watch,ai_cut_supply,trial1-1,true,igb4,1,24,ZONES,19,45
+G1 vs original benchmarks,ai_white_pines,ai_cut_supply,trial1-1,false,igb4,0,20,MORALE_DEPLETED,33,64
+G1 vs original benchmarks,ai_harbour_lights,ai_cut_supply,trial1-1,true,igb4,1,20,MORALE_DEPLETED,62,41
+G1 vs original benchmarks,ai_white_pines,ai_cut_supply,trial1-1,true,igb4,1,24,ZONES,48,46
+G1 vs original benchmarks,ai_last_tram,ai_cut_supply,trial1-1,true,igb4,1,24,MORALE_DEPLETED,58,81
+G1 vs original benchmarks,ai_last_tram,ai_cut_supply,trial1-1,false,igb4,1,16,MORALE_DEPLETED,124,65
+G1 vs original benchmarks,ai_harbour_lights,ai_cut_supply,trial1-1,false,igb4,0,16,MORALE_DEPLETED,42,64
+G1 vs original benchmarks,ai_low_cloud,ai_cut_supply,trial1-1,false,igb4,0,24,ZONES,41,54
+G1 vs original benchmarks,ai_redoubt,ai_cut_supply,trial1-1,false,igb4,1,16,MORALE_DEPLETED,54,18
+G1 vs original benchmarks,ai_low_cloud,ai_cut_supply,trial1-1,true,igb4,1,24,MORALE_DEPLETED,36,80
+G1 vs original benchmarks,ai_salt_wind,ai_cut_supply,trial1-1,true,igb4,1,20,MORALE_DEPLETED,61,71
+G1 vs original benchmarks,ai_winter_wheat,ai_cut_supply,trial1-1,false,igb4,1,22,MORALE_DEPLETED,80,65
+G1 vs original benchmarks,ai_redoubt,ai_cut_supply,trial1-1,true,igb4,0,24,ZONES,22,31
+G1 vs original benchmarks,ai_winter_wheat,ai_cut_supply,trial1-1,true,igb4,0,24,ZONES,56,64
+G1 vs original benchmarks,ai_beacon_hill,ai_cut_supply,trial1-1,false,igb4,0.5,20,MORALE_DOUBLE_KO,73,60
+G1 vs original benchmarks,ai_beacon_hill,ai_cut_supply,trial1-1,true,igb4,1,20,MORALE_DEPLETED,39,84
+G1 vs original benchmarks,ai_glass_river,ai_cut_supply,trial1-1,false,igb4,1,16,MORALE_DEPLETED,84,57
+G1 vs original benchmarks,ai_glass_river,ai_cut_supply,trial1-1,true,igb4,1,24,ZONES,65,71
+G1 vs original benchmarks,ai_day_patrol,ai_cut_supply,trial1-1,true,igb4,1,16,MORALE_DEPLETED,55,59
+G1 vs original benchmarks,ai_day_patrol,ai_cut_supply,trial1-1,false,igb4,1,16,MORALE_DEPLETED,71,63
+G1 vs original benchmarks,ai_salt_wind,ai_cut_supply,trial1-1,false,igb4,0.5,18,MORALE_DOUBLE_KO,78,75
+G1 vs original benchmarks,ai_high_meadow,ai_cut_supply,trial1-1,true,igb4,1,14,MORALE_DEPLETED,70,69
+G1 vs original benchmarks,ai_high_meadow,ai_cut_supply,trial1-1,false,igb4,1,14,MORALE_DEPLETED,90,68
+G1 vs original benchmarks,ai_night_shift,ai_cut_supply,trial1-1,false,igb4,0,24,ZONES,32,51
+G1 vs original benchmarks,ai_night_shift,ai_cut_supply,trial1-1,true,igb4,1,24,ZONES,52,46
+G1 vs original benchmarks,ai_turning_point,ai_cut_supply,trial1-1,false,igb4,0,20,MORALE_DEPLETED,39,61
+G1 vs original benchmarks,ai_turning_point,ai_cut_supply,trial1-1,true,igb4,1,16,MORALE_DEPLETED,58,88
+G1 vs original benchmarks,ai_iron_orchard,ai_sanctuary,trial1-2,true,igb15,1,24,ZONES,78,112
+G1 vs original benchmarks,ai_iron_orchard,ai_sanctuary,trial1-2,false,igb15,1,24,ZONES,135,88
+G1 vs original benchmarks,ai_blind_crossing,ai_sanctuary,trial1-2,false,igb15,1,24,ZONES,71,69
+G1 vs original benchmarks,ai_grey_tide,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,101,102
+G1 vs original benchmarks,ai_blind_crossing,ai_sanctuary,trial1-2,true,igb15,0,24,ZONES,85,59
+G1 vs original benchmarks,ai_grey_tide,ai_sanctuary,trial1-2,true,igb15,1,24,ZONES,91,88
+G1 vs original benchmarks,ai_northbound,ai_sanctuary,trial1-2,true,igb15,0,24,ZONES,81,78
+G1 vs original benchmarks,ai_walled_garden,ai_sanctuary,trial1-2,true,igb15,1,24,TOTAL_FATE,78,96
+G1 vs original benchmarks,ai_northbound,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,107,95
+G1 vs original benchmarks,ai_walled_garden,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,99,106
+G1 vs original benchmarks,ai_night_watch,ai_sanctuary,trial1-2,false,igb15,1,24,ZONES,76,69
+G1 vs original benchmarks,ai_banked_fire,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,100,107
+G1 vs original benchmarks,ai_banked_fire,ai_sanctuary,trial1-2,true,igb15,1,24,TOTAL_FATE,87,94
+G1 vs original benchmarks,ai_white_pines,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,69,94
+G1 vs original benchmarks,ai_night_watch,ai_sanctuary,trial1-2,true,igb15,1,24,ZONES,53,65
+G1 vs original benchmarks,ai_white_pines,ai_sanctuary,trial1-2,true,igb15,0,24,ZONES,68,69
+G1 vs original benchmarks,ai_harbour_lights,ai_sanctuary,trial1-2,true,igb15,1,24,TOTAL_FATE,83,91
+G1 vs original benchmarks,ai_last_tram,ai_sanctuary,trial1-2,true,igb15,1,24,ZONES,82,131
+G1 vs original benchmarks,ai_last_tram,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,151,107
+G1 vs original benchmarks,ai_harbour_lights,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,109,93
+G1 vs original benchmarks,ai_low_cloud,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,83,98
+G1 vs original benchmarks,ai_low_cloud,ai_sanctuary,trial1-2,true,igb15,1,24,ZONES,74,101
+G1 vs original benchmarks,ai_redoubt,ai_sanctuary,trial1-2,true,igb15,0,24,ZONES,55,57
+G1 vs original benchmarks,ai_redoubt,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,70,68
+G1 vs original benchmarks,ai_salt_wind,ai_sanctuary,trial1-2,true,igb15,0,24,ZONES,82,95
+G1 vs original benchmarks,ai_winter_wheat,ai_sanctuary,trial1-2,true,igb15,1,24,ZONES,86,105
+G1 vs original benchmarks,ai_salt_wind,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,99,99
+G1 vs original benchmarks,ai_winter_wheat,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,110,106
+G1 vs original benchmarks,ai_beacon_hill,ai_sanctuary,trial1-2,false,igb15,1,24,ZONES,146,82
+G1 vs original benchmarks,ai_beacon_hill,ai_sanctuary,trial1-2,true,igb15,0,24,ZONES,86,113
+G1 vs original benchmarks,ai_glass_river,ai_sanctuary,trial1-2,true,igb15,1,24,ZONES,78,107
+G1 vs original benchmarks,ai_glass_river,ai_sanctuary,trial1-2,false,igb15,1,24,ZONES,112,107
+G1 vs original benchmarks,ai_day_patrol,ai_sanctuary,trial1-2,false,igb15,1,24,ZONES,99,106
+G1 vs original benchmarks,ai_day_patrol,ai_sanctuary,trial1-2,true,igb15,1,24,ZONES,91,108
+G1 vs original benchmarks,ai_high_meadow,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,129,102
+G1 vs original benchmarks,ai_high_meadow,ai_sanctuary,trial1-2,true,igb15,0,24,ZONES,88,78
+G1 vs original benchmarks,ai_night_shift,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,72,83
+G1 vs original benchmarks,ai_night_shift,ai_sanctuary,trial1-2,true,igb15,0,24,ZONES,85,58
+G1 vs original benchmarks,ai_turning_point,ai_sanctuary,trial1-2,true,igb15,0,24,ZONES,90,77
+G1 vs original benchmarks,ai_turning_point,ai_sanctuary,trial1-2,false,igb15,0,24,ZONES,101,107
+G2 vs G1 leaders,ai_whiteout,ai_iron_orchard,trial2-0,false,igb10,1,24,ZONES,76,65
+G2 vs G1 leaders,ai_breakwater,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,95,66
+G2 vs G1 leaders,ai_whiteout,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,80,50
+G2 vs G1 leaders,ai_breakwater,ai_iron_orchard,trial2-0,false,igb10,1,24,ZONES,83,80
+G2 vs G1 leaders,ai_late_harvest,ai_iron_orchard,trial2-0,false,igb10,0,22,MORALE_DEPLETED,57,122
+G2 vs G1 leaders,ai_late_harvest,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,103,69
+G2 vs G1 leaders,ai_rolling_thunder,ai_iron_orchard,trial2-0,true,igb10,1,14,MORALE_DEPLETED,92,81
+G2 vs G1 leaders,ai_black_ice,ai_iron_orchard,trial2-0,false,igb10,1,24,ZONES,65,69
+G2 vs G1 leaders,ai_rolling_thunder,ai_iron_orchard,trial2-0,false,igb10,1,18,MORALE_DEPLETED,79,99
+G2 vs G1 leaders,ai_ember_coast,ai_iron_orchard,trial2-0,false,igb10,1,16,MORALE_DEPLETED,66,118
+G2 vs G1 leaders,ai_black_ice,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,83,69
+G2 vs G1 leaders,ai_lost_signal,ai_iron_orchard,trial2-0,false,igb10,1,24,ZONES,90,75
+G2 vs G1 leaders,ai_scarlet_letter,ai_iron_orchard,trial2-0,false,igb10,1,24,ZONES,75,56
+G2 vs G1 leaders,ai_lost_signal,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,107,86
+G2 vs G1 leaders,ai_floodplain,ai_iron_orchard,trial2-0,false,igb10,1,24,ZONES,118,111
+G2 vs G1 leaders,ai_ember_coast,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,107,90
+G2 vs G1 leaders,ai_scarlet_letter,ai_iron_orchard,trial2-0,true,igb10,1,24,ZONES,93,82
+G2 vs G1 leaders,ai_alpine_pass,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,104,74
+G2 vs G1 leaders,ai_floodplain,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,107,89
+G2 vs G1 leaders,ai_radio_silence,ai_iron_orchard,trial2-0,false,igb10,0,24,ZONES,72,113
+G2 vs G1 leaders,ai_knights_errant,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,82,69
+G2 vs G1 leaders,ai_knights_errant,ai_iron_orchard,trial2-0,false,igb10,1,24,ZONES,103,67
+G2 vs G1 leaders,ai_alpine_pass,ai_iron_orchard,trial2-0,false,igb10,0,24,MORALE_DEPLETED,70,116
+G2 vs G1 leaders,ai_east_wind,ai_iron_orchard,trial2-0,false,igb10,0,24,ZONES,88,107
+G2 vs G1 leaders,ai_east_wind,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,88,72
+G2 vs G1 leaders,ai_radio_silence,ai_iron_orchard,trial2-0,true,igb10,1,24,TOTAL_FATE,95,117
+G2 vs G1 leaders,ai_cold_front,ai_iron_orchard,trial2-0,false,igb10,0,24,ZONES,85,97
+G2 vs G1 leaders,ai_cold_front,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,103,67
+G2 vs G1 leaders,ai_golden_mile,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,109,72
+G2 vs G1 leaders,ai_golden_mile,ai_iron_orchard,trial2-0,false,igb10,0,24,ZONES,79,118
+G2 vs G1 leaders,ai_iron_curtain,ai_iron_orchard,trial2-0,false,igb10,0,24,ZONES,54,71
+G2 vs G1 leaders,ai_ring_road,ai_iron_orchard,trial2-0,false,igb10,0,24,MORALE_DEPLETED,100,112
+G2 vs G1 leaders,ai_iron_curtain,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,75,64
+G2 vs G1 leaders,ai_ring_road,ai_iron_orchard,trial2-0,true,igb10,1,24,MORALE_DEPLETED,91,129
+G2 vs G1 leaders,ai_hollow_reed,ai_iron_orchard,trial2-0,false,igb10,1,24,ZONES,103,85
+G2 vs G1 leaders,ai_hollow_reed,ai_iron_orchard,trial2-0,true,igb10,1,24,ZONES,93,94
+G2 vs G1 leaders,ai_firebreak,ai_iron_orchard,trial2-0,false,igb10,1,22,MORALE_DEPLETED,76,96
+G2 vs G1 leaders,ai_quiet_harbour,ai_iron_orchard,trial2-0,true,igb10,0,24,ZONES,108,87
+G2 vs G1 leaders,ai_firebreak,ai_iron_orchard,trial2-0,true,igb10,1,18,MORALE_DEPLETED,88,83
+G2 vs G1 leaders,ai_quiet_harbour,ai_iron_orchard,trial2-0,false,igb10,0,24,ZONES,71,118
+G2 vs G1 leaders,ai_breakwater,ai_glass_river,trial2-1,false,igb23,1,24,ZONES,85,61
+G2 vs G1 leaders,ai_breakwater,ai_glass_river,trial2-1,true,igb23,1,24,ZONES,49,88
+G2 vs G1 leaders,ai_whiteout,ai_glass_river,trial2-1,false,igb23,1,24,ZONES,89,77
+G2 vs G1 leaders,ai_whiteout,ai_glass_river,trial2-1,true,igb23,1,24,ZONES,54,67
+G2 vs G1 leaders,ai_late_harvest,ai_glass_river,trial2-1,false,igb23,0,24,ZONES,59,96
+G2 vs G1 leaders,ai_late_harvest,ai_glass_river,trial2-1,true,igb23,0,24,ZONES,59,41
+G2 vs G1 leaders,ai_black_ice,ai_glass_river,trial2-1,false,igb23,0,24,ZONES,58,75
+G2 vs G1 leaders,ai_rolling_thunder,ai_glass_river,trial2-1,false,igb23,0,24,ZONES,89,96
+G2 vs G1 leaders,ai_black_ice,ai_glass_river,trial2-1,true,igb23,1,24,ZONES,47,67
+G2 vs G1 leaders,ai_rolling_thunder,ai_glass_river,trial2-1,true,igb23,1,22,MORALE_DEPLETED,42,105
+G2 vs G1 leaders,ai_lost_signal,ai_glass_river,trial2-1,true,igb23,1,24,ZONES,57,82
+G2 vs G1 leaders,ai_ember_coast,ai_glass_river,trial2-1,false,igb23,0,24,ZONES,97,96
+G2 vs G1 leaders,ai_lost_signal,ai_glass_river,trial2-1,false,igb23,1,24,ZONES,96,86
+G2 vs G1 leaders,ai_ember_coast,ai_glass_river,trial2-1,true,igb23,1,24,ZONES,71,116
+G2 vs G1 leaders,ai_floodplain,ai_glass_river,trial2-1,false,igb23,1,24,ZONES,89,77
+G2 vs G1 leaders,ai_floodplain,ai_glass_river,trial2-1,true,igb23,0,24,ZONES,66,83
+G2 vs G1 leaders,ai_scarlet_letter,ai_glass_river,trial2-1,false,igb23,0,24,ZONES,62,78
+G2 vs G1 leaders,ai_scarlet_letter,ai_glass_river,trial2-1,true,igb23,1,24,ZONES,58,83
+G2 vs G1 leaders,ai_alpine_pass,ai_glass_river,trial2-1,false,igb23,1,24,ZONES,82,82
+G2 vs G1 leaders,ai_alpine_pass,ai_glass_river,trial2-1,true,igb23,1,24,ZONES,62,87
+G2 vs G1 leaders,ai_knights_errant,ai_glass_river,trial2-1,false,igb23,1,24,ZONES,75,58
+G2 vs G1 leaders,ai_knights_errant,ai_glass_river,trial2-1,true,igb23,0,24,ZONES,58,49
+G2 vs G1 leaders,ai_radio_silence,ai_glass_river,trial2-1,true,igb23,1,24,ZONES,54,64
+G2 vs G1 leaders,ai_radio_silence,ai_glass_river,trial2-1,false,igb23,1,24,ZONES,130,82
+G2 vs G1 leaders,ai_east_wind,ai_glass_river,trial2-1,false,igb23,1,24,ZONES,77,54
+G2 vs G1 leaders,ai_east_wind,ai_glass_river,trial2-1,true,igb23,1,24,ZONES,60,73
+G2 vs G1 leaders,ai_cold_front,ai_glass_river,trial2-1,false,igb23,1,24,ZONES,73,76
+G2 vs G1 leaders,ai_cold_front,ai_glass_river,trial2-1,true,igb23,0,24,ZONES,66,54
+G2 vs G1 leaders,ai_golden_mile,ai_glass_river,trial2-1,false,igb23,1,24,ZONES,73,70
+G2 vs G1 leaders,ai_golden_mile,ai_glass_river,trial2-1,true,igb23,1,24,ZONES,58,75
+G2 vs G1 leaders,ai_iron_curtain,ai_glass_river,trial2-1,true,igb23,0,24,ZONES,57,39
+G2 vs G1 leaders,ai_iron_curtain,ai_glass_river,trial2-1,false,igb23,0,24,ZONES,52,81
+G2 vs G1 leaders,ai_ring_road,ai_glass_river,trial2-1,true,igb23,0,24,ZONES,80,70
+G2 vs G1 leaders,ai_ring_road,ai_glass_river,trial2-1,false,igb23,0,24,ZONES,89,67
+G2 vs G1 leaders,ai_hollow_reed,ai_glass_river,trial2-1,false,igb23,1,24,ZONES,98,61
+G2 vs G1 leaders,ai_hollow_reed,ai_glass_river,trial2-1,true,igb23,0,24,ZONES,84,92
+G2 vs G1 leaders,ai_quiet_harbour,ai_glass_river,trial2-1,false,igb23,0,22,MORALE_DEPLETED,61,110
+G2 vs G1 leaders,ai_firebreak,ai_glass_river,trial2-1,true,igb23,1,24,ZONES,71,79
+G2 vs G1 leaders,ai_quiet_harbour,ai_glass_river,trial2-1,true,igb23,0,24,ZONES,87,61
+G2 vs G1 leaders,ai_firebreak,ai_glass_river,trial2-1,false,igb23,0,24,ZONES,63,99
+G3 vs G2 leaders,ai_bell_tower,ai_hollow_reed,trial3-0,true,igb19,1,24,ZONES,46,61
+G3 vs G2 leaders,ai_cinder_lane,ai_hollow_reed,trial3-0,false,igb19,0,24,ZONES,75,91
+G3 vs G2 leaders,ai_iron_meridian,ai_hollow_reed,trial3-0,false,igb19,0,22,MORALE_DEPLETED,62,97
+G3 vs G2 leaders,ai_bell_tower,ai_hollow_reed,trial3-0,false,igb19,1,24,ZONES,79,48
+G3 vs G2 leaders,ai_cinder_lane,ai_hollow_reed,trial3-0,true,igb19,1,24,ZONES,103,100
+G3 vs G2 leaders,ai_iron_meridian,ai_hollow_reed,trial3-0,true,igb19,0,24,ZONES,107,63
+G3 vs G2 leaders,ai_blue_ribbon,ai_hollow_reed,trial3-0,true,igb19,0,24,ZONES,69,48
+G3 vs G2 leaders,ai_blue_ribbon,ai_hollow_reed,trial3-0,false,igb19,1,24,ZONES,87,67
+G3 vs G2 leaders,ai_sparrow_line,ai_hollow_reed,trial3-0,false,igb19,0,24,ZONES,68,78
+G3 vs G2 leaders,ai_sparrow_line,ai_hollow_reed,trial3-0,true,igb19,0,24,ZONES,93,41
+G3 vs G2 leaders,ai_kingfisher,ai_hollow_reed,trial3-0,true,igb19,1,24,ZONES,99,95
+G3 vs G2 leaders,ai_rose_window,ai_hollow_reed,trial3-0,false,igb19,1,24,ZONES,67,62
+G3 vs G2 leaders,ai_kingfisher,ai_hollow_reed,trial3-0,false,igb19,1,24,MORALE_DEPLETED,117,38
+G3 vs G2 leaders,ai_first_light,ai_hollow_reed,trial3-0,true,igb19,1,24,ZONES,85,153
+G3 vs G2 leaders,ai_first_light,ai_hollow_reed,trial3-0,false,igb19,1,24,ZONES,108,58
+G3 vs G2 leaders,ai_rose_window,ai_hollow_reed,trial3-0,true,igb19,0,24,ZONES,78,51
+G3 vs G2 leaders,ai_north_star,ai_hollow_reed,trial3-0,false,igb19,1,24,ZONES,98,75
+G3 vs G2 leaders,ai_north_star,ai_hollow_reed,trial3-0,true,igb19,1,24,ZONES,75,103
+G3 vs G2 leaders,ai_rookery,ai_hollow_reed,trial3-0,false,igb19,0,24,ZONES,74,75
+G3 vs G2 leaders,ai_rookery,ai_hollow_reed,trial3-0,true,igb19,0,24,ZONES,91,67
+G3 vs G2 leaders,ai_long_winter,ai_hollow_reed,trial3-0,false,igb19,1,24,ZONES,77,30
+G3 vs G2 leaders,ai_long_winter,ai_hollow_reed,trial3-0,true,igb19,1,24,ZONES,88,60
+G3 vs G2 leaders,ai_broken_arrow,ai_hollow_reed,trial3-0,false,igb19,1,24,ZONES,114,95
+G3 vs G2 leaders,ai_afterglow,ai_hollow_reed,trial3-0,true,igb19,0,24,ZONES,92,54
+G3 vs G2 leaders,ai_broken_arrow,ai_hollow_reed,trial3-0,true,igb19,1,24,ZONES,105,118
+G3 vs G2 leaders,ai_afterglow,ai_hollow_reed,trial3-0,false,igb19,1,24,ZONES,62,72
+G3 vs G2 leaders,ai_high_noon,ai_hollow_reed,trial3-0,false,igb19,0,24,ZONES,82,84
+G3 vs G2 leaders,ai_firewatch,ai_hollow_reed,trial3-0,false,igb19,0,24,ZONES,64,84
+G3 vs G2 leaders,ai_firewatch,ai_hollow_reed,trial3-0,true,igb19,1,18,MORALE_DEPLETED,58,56
+G3 vs G2 leaders,ai_crescent_bay,ai_hollow_reed,trial3-0,false,igb19,1,22,MORALE_DEPLETED,90,33
+G3 vs G2 leaders,ai_high_noon,ai_hollow_reed,trial3-0,true,igb19,1,24,ZONES,66,110
+G3 vs G2 leaders,ai_crescent_bay,ai_hollow_reed,trial3-0,true,igb19,0,24,ZONES,69,57
+G3 vs G2 leaders,ai_mill_race,ai_hollow_reed,trial3-0,false,igb19,1,24,ZONES,128,53
+G3 vs G2 leaders,ai_summer_rain,ai_hollow_reed,trial3-0,false,igb19,0,24,ZONES,55,83
+G3 vs G2 leaders,ai_summer_rain,ai_hollow_reed,trial3-0,true,igb19,0,24,ZONES,81,58
+G3 vs G2 leaders,ai_mill_race,ai_hollow_reed,trial3-0,true,igb19,1,24,ZONES,87,92
+G3 vs G2 leaders,ai_dark_horse,ai_hollow_reed,trial3-0,true,igb19,1,24,ZONES,79,75
+G3 vs G2 leaders,ai_dark_horse,ai_hollow_reed,trial3-0,false,igb19,1,24,ZONES,102,64
+G3 vs G2 leaders,ai_keystone,ai_hollow_reed,trial3-0,true,igb19,1,20,MORALE_DEPLETED,67,63
+G3 vs G2 leaders,ai_keystone,ai_hollow_reed,trial3-0,false,igb19,0,24,ZONES,77,71
+G3 vs G2 leaders,ai_bell_tower,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,56,60
+G3 vs G2 leaders,ai_bell_tower,ai_radio_silence,trial3-1,true,igb14,0,24,ZONES,71,68
+G3 vs G2 leaders,ai_cinder_lane,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,77,132
+G3 vs G2 leaders,ai_cinder_lane,ai_radio_silence,trial3-1,true,igb14,1,24,ZONES,75,98
+G3 vs G2 leaders,ai_iron_meridian,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,71,82
+G3 vs G2 leaders,ai_iron_meridian,ai_radio_silence,trial3-1,true,igb14,0,24,ZONES,96,80
+G3 vs G2 leaders,ai_blue_ribbon,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,50,69
+G3 vs G2 leaders,ai_sparrow_line,ai_radio_silence,trial3-1,false,igb14,1,18,MORALE_DEPLETED,80,81
+G3 vs G2 leaders,ai_sparrow_line,ai_radio_silence,trial3-1,true,igb14,1,24,ZONES,83,93
+G3 vs G2 leaders,ai_kingfisher,ai_radio_silence,trial3-1,true,igb14,1,24,ZONES,68,79
+G3 vs G2 leaders,ai_blue_ribbon,ai_radio_silence,trial3-1,true,igb14,1,24,ZONES,84,79
+G3 vs G2 leaders,ai_rose_window,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,64,88
+G3 vs G2 leaders,ai_first_light,ai_radio_silence,trial3-1,true,igb14,0,24,ZONES,69,84
+G3 vs G2 leaders,ai_kingfisher,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,85,116
+G3 vs G2 leaders,ai_north_star,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,60,69
+G3 vs G2 leaders,ai_north_star,ai_radio_silence,trial3-1,true,igb14,0,24,ZONES,76,74
+G3 vs G2 leaders,ai_rose_window,ai_radio_silence,trial3-1,true,igb14,0,24,ZONES,84,68
+G3 vs G2 leaders,ai_rookery,ai_radio_silence,trial3-1,true,igb14,1,24,ZONES,90,86
+G3 vs G2 leaders,ai_first_light,ai_radio_silence,trial3-1,false,igb14,1,24,ZONES,73,77
+G3 vs G2 leaders,ai_rookery,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,56,94
+G3 vs G2 leaders,ai_long_winter,ai_radio_silence,trial3-1,false,igb14,1,24,ZONES,79,46
+G3 vs G2 leaders,ai_broken_arrow,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,68,115
+G3 vs G2 leaders,ai_afterglow,ai_radio_silence,trial3-1,true,igb14,0,24,ZONES,94,73
+G3 vs G2 leaders,ai_high_noon,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,60,69
+G3 vs G2 leaders,ai_long_winter,ai_radio_silence,trial3-1,true,igb14,0,24,ZONES,73,65
+G3 vs G2 leaders,ai_high_noon,ai_radio_silence,trial3-1,true,igb14,1,24,ZONES,81,96
+G3 vs G2 leaders,ai_firewatch,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,63,98
+G3 vs G2 leaders,ai_broken_arrow,ai_radio_silence,trial3-1,true,igb14,1,24,ZONES,60,86
+G3 vs G2 leaders,ai_afterglow,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,62,101
+G3 vs G2 leaders,ai_crescent_bay,ai_radio_silence,trial3-1,true,igb14,0,24,ZONES,83,74
+G3 vs G2 leaders,ai_crescent_bay,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,66,93
+G3 vs G2 leaders,ai_firewatch,ai_radio_silence,trial3-1,true,igb14,0,24,ZONES,80,57
+G3 vs G2 leaders,ai_summer_rain,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,62,84
+G3 vs G2 leaders,ai_summer_rain,ai_radio_silence,trial3-1,true,igb14,0,24,ZONES,68,68
+G3 vs G2 leaders,ai_dark_horse,ai_radio_silence,trial3-1,true,igb14,1,24,ZONES,82,97
+G3 vs G2 leaders,ai_keystone,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,62,95
+G3 vs G2 leaders,ai_mill_race,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,59,99
+G3 vs G2 leaders,ai_keystone,ai_radio_silence,trial3-1,true,igb14,0,24,ZONES,81,73
+G3 vs G2 leaders,ai_mill_race,ai_radio_silence,trial3-1,true,igb14,1,24,ZONES,72,77
+G3 vs G2 leaders,ai_dark_horse,ai_radio_silence,trial3-1,false,igb14,0,24,ZONES,74,98
+G2 vs G1 full roster,ai_whiteout,ai_low_cloud,league-validation-1-1,false,igb16,0,18,MORALE_DEPLETED,4,88
+G2 vs G1 full roster,ai_whiteout,ai_low_cloud,league-validation-1-1,true,igb16,0,20,MORALE_DEPLETED,86,12
+G2 vs G1 full roster,ai_breakwater,ai_northbound,league-validation-1-0,true,igb5,1,24,MORALE_DEPLETED,48,120
+G2 vs G1 full roster,ai_late_harvest,ai_high_meadow,league-validation-1-2,true,igb11,0,24,ZONES,101,83
+G2 vs G1 full roster,ai_black_ice,ai_walled_garden,league-validation-1-3,true,igb6,1,24,ZONES,53,78
+G2 vs G1 full roster,ai_breakwater,ai_northbound,league-validation-1-0,false,igb5,1,24,MORALE_DEPLETED,131,46
+G2 vs G1 full roster,ai_rolling_thunder,ai_redoubt,league-validation-1-4,false,igb17,0,24,ZONES,39,62
+G2 vs G1 full roster,ai_rolling_thunder,ai_redoubt,league-validation-1-4,true,igb17,1,24,MORALE_DEPLETED,42,48
+G2 vs G1 full roster,ai_lost_signal,ai_night_shift,league-validation-1-5,true,igb12,1,24,ZONES,22,83
+G2 vs G1 full roster,ai_black_ice,ai_walled_garden,league-validation-1-3,false,igb6,0,24,ZONES,74,69
+G2 vs G1 full roster,ai_lost_signal,ai_night_shift,league-validation-1-5,false,igb12,1,24,ZONES,45,34
+G2 vs G1 full roster,ai_ember_coast,ai_banked_fire,league-validation-1-6,false,igb15,0.5,22,MORALE_DOUBLE_KO,82,71
+G2 vs G1 full roster,ai_late_harvest,ai_high_meadow,league-validation-1-2,false,igb11,1,24,ZONES,133,100
+G2 vs G1 full roster,ai_ember_coast,ai_banked_fire,league-validation-1-6,true,igb15,0,22,MORALE_DEPLETED,73,60
+G2 vs G1 full roster,ai_scarlet_letter,ai_turning_point,league-validation-1-8,false,igb13,1,24,ZONES,41,58
+G2 vs G1 full roster,ai_alpine_pass,ai_night_watch,league-validation-1-9,false,igb16,0,18,MORALE_DEPLETED,75,93
+G2 vs G1 full roster,ai_alpine_pass,ai_night_watch,league-validation-1-9,true,igb16,1,20,MORALE_DEPLETED,79,94
+G2 vs G1 full roster,ai_knights_errant,ai_winter_wheat,league-validation-1-10,false,igb16,0,18,MORALE_DEPLETED,67,89
+G2 vs G1 full roster,ai_knights_errant,ai_winter_wheat,league-validation-1-10,true,igb16,1,18,MORALE_DEPLETED,75,94
+G2 vs G1 full roster,ai_floodplain,ai_salt_wind,league-validation-1-7,false,igb2,1,24,ZONES,129,90
+G2 vs G1 full roster,ai_radio_silence,ai_iron_orchard,league-validation-1-11,false,igb21,0,24,ZONES,79,84
+G2 vs G1 full roster,ai_floodplain,ai_salt_wind,league-validation-1-7,true,igb2,1,24,ZONES,66,118
+G2 vs G1 full roster,ai_scarlet_letter,ai_turning_point,league-validation-1-8,true,igb13,0,24,TOTAL_FATE,66,34
+G2 vs G1 full roster,ai_radio_silence,ai_iron_orchard,league-validation-1-11,true,igb21,1,24,ZONES,72,91
+G2 vs G1 full roster,ai_east_wind,ai_white_pines,league-validation-1-12,true,igb14,0,24,ZONES,46,63
+G2 vs G1 full roster,ai_golden_mile,ai_grey_tide,league-validation-1-14,false,igb20,0,22,MORALE_DEPLETED,84,70
+G2 vs G1 full roster,ai_golden_mile,ai_grey_tide,league-validation-1-14,true,igb20,1,24,ZONES,62,92
+G2 vs G1 full roster,ai_east_wind,ai_white_pines,league-validation-1-12,false,igb14,1,24,ZONES,65,44
+G2 vs G1 full roster,ai_cold_front,ai_beacon_hill,league-validation-1-13,false,igb3,1,24,ZONES,82,107
+G2 vs G1 full roster,ai_iron_curtain,ai_harbour_lights,league-validation-1-15,false,igb1,1,24,ZONES,65,53
+G2 vs G1 full roster,ai_cold_front,ai_beacon_hill,league-validation-1-13,true,igb3,0,24,ZONES,96,100
+G2 vs G1 full roster,ai_iron_curtain,ai_harbour_lights,league-validation-1-15,true,igb1,1,24,ZONES,39,63
+G2 vs G1 full roster,ai_ring_road,ai_glass_river,league-validation-1-16,false,igb18,1,24,ZONES,105,80
+G2 vs G1 full roster,ai_ring_road,ai_glass_river,league-validation-1-16,true,igb18,0,24,ZONES,88,72
+G2 vs G1 full roster,ai_quiet_harbour,ai_last_tram,league-validation-1-18,false,igb24,1,24,ZONES,109,58
+G2 vs G1 full roster,ai_hollow_reed,ai_blind_crossing,league-validation-1-17,false,igb7,1,24,ZONES,56,44
+G2 vs G1 full roster,ai_hollow_reed,ai_blind_crossing,league-validation-1-17,true,igb7,1,24,ZONES,47,71
+G2 vs G1 full roster,ai_firebreak,ai_day_patrol,league-validation-1-19,true,igb5,0,16,MORALE_DEPLETED,105,47
+G2 vs G1 full roster,ai_quiet_harbour,ai_last_tram,league-validation-1-18,true,igb24,1,24,ZONES,106,94
+G2 vs G1 full roster,ai_firebreak,ai_day_patrol,league-validation-1-19,false,igb5,1,16,MORALE_DEPLETED,83,73
+G3 vs G2 full roster,ai_bell_tower,ai_black_ice,league-validation-2-0,false,igb14,1,24,ZONES,50,54
+G3 vs G2 full roster,ai_iron_meridian,ai_hollow_reed,league-validation-2-2,false,igb16,0,18,MORALE_DEPLETED,71,93
+G3 vs G2 full roster,ai_iron_meridian,ai_hollow_reed,league-validation-2-2,true,igb16,1,20,MORALE_DEPLETED,79,92
+G3 vs G2 full roster,ai_bell_tower,ai_black_ice,league-validation-2-0,true,igb14,1,24,ZONES,43,56
+G3 vs G2 full roster,ai_blue_ribbon,ai_rolling_thunder,league-validation-2-3,true,igb13,0,24,ZONES,54,39
+G3 vs G2 full roster,ai_blue_ribbon,ai_rolling_thunder,league-validation-2-3,false,igb13,1,22,MORALE_DEPLETED,129,38
+G3 vs G2 full roster,ai_cinder_lane,ai_knights_errant,league-validation-2-1,false,igb19,1,24,ZONES,55,55
+G3 vs G2 full roster,ai_sparrow_line,ai_radio_silence,league-validation-2-4,false,igb10,0,24,ZONES,38,95
+G3 vs G2 full roster,ai_sparrow_line,ai_radio_silence,league-validation-2-4,true,igb10,1,22,MORALE_DEPLETED,66,61
+G3 vs G2 full roster,ai_cinder_lane,ai_knights_errant,league-validation-2-1,true,igb19,1,24,ZONES,124,71
+G3 vs G2 full roster,ai_kingfisher,ai_quiet_harbour,league-validation-2-5,false,igb23,1,24,ZONES,101,78
+G3 vs G2 full roster,ai_kingfisher,ai_quiet_harbour,league-validation-2-5,true,igb23,1,24,ZONES,77,108
+G3 vs G2 full roster,ai_first_light,ai_lost_signal,league-validation-2-6,false,igb4,1,24,TOTAL_FATE,95,84
+G3 vs G2 full roster,ai_first_light,ai_lost_signal,league-validation-2-6,true,igb4,0,24,ZONES,90,71
+G3 vs G2 full roster,ai_north_star,ai_firebreak,league-validation-2-8,false,igb6,1,24,ZONES,87,56
+G3 vs G2 full roster,ai_rose_window,ai_east_wind,league-validation-2-7,false,igb9,0,24,ZONES,63,86
+G3 vs G2 full roster,ai_north_star,ai_firebreak,league-validation-2-8,true,igb6,0,24,MORALE_DEPLETED,70,77
+G3 vs G2 full roster,ai_rose_window,ai_east_wind,league-validation-2-7,true,igb9,1,24,ZONES,62,83
+G3 vs G2 full roster,ai_rookery,ai_ember_coast,league-validation-2-9,false,igb11,0,18,MORALE_DEPLETED,76,95
+G3 vs G2 full roster,ai_long_winter,ai_cold_front,league-validation-2-10,false,igb21,1,24,ZONES,67,43
+G3 vs G2 full roster,ai_rookery,ai_ember_coast,league-validation-2-9,true,igb11,1,20,MORALE_DEPLETED,111,93
+G3 vs G2 full roster,ai_long_winter,ai_cold_front,league-validation-2-10,true,igb21,1,24,ZONES,40,84
+G3 vs G2 full roster,ai_broken_arrow,ai_breakwater,league-validation-2-11,false,igb24,0,24,ZONES,95,93
+G3 vs G2 full roster,ai_broken_arrow,ai_breakwater,league-validation-2-11,true,igb24,0,24,ZONES,98,61
+G3 vs G2 full roster,ai_afterglow,ai_floodplain,league-validation-2-12,false,igb19,1,24,ZONES,76,52
+G3 vs G2 full roster,ai_afterglow,ai_floodplain,league-validation-2-12,true,igb19,0,24,ZONES,102,76
+G3 vs G2 full roster,ai_high_noon,ai_golden_mile,league-validation-2-13,false,igb22,1,24,ZONES,87,78
+G3 vs G2 full roster,ai_high_noon,ai_golden_mile,league-validation-2-13,true,igb22,1,24,ZONES,47,65
+G3 vs G2 full roster,ai_firewatch,ai_whiteout,league-validation-2-14,false,igb1,0,24,ZONES,61,34
+G3 vs G2 full roster,ai_firewatch,ai_whiteout,league-validation-2-14,true,igb1,0,24,ZONES,91,40
+G3 vs G2 full roster,ai_crescent_bay,ai_scarlet_letter,league-validation-2-15,false,igb4,0,24,ZONES,38,62
+G3 vs G2 full roster,ai_crescent_bay,ai_scarlet_letter,league-validation-2-15,true,igb4,1,24,MORALE_DEPLETED,50,74
+G3 vs G2 full roster,ai_mill_race,ai_iron_curtain,league-validation-2-16,true,igb15,0,24,ZONES,65,42
+G3 vs G2 full roster,ai_summer_rain,ai_late_harvest,league-validation-2-17,false,igb10,0,24,ZONES,53,57
+G3 vs G2 full roster,ai_summer_rain,ai_late_harvest,league-validation-2-17,true,igb10,1,24,ZONES,40,53
+G3 vs G2 full roster,ai_dark_horse,ai_alpine_pass,league-validation-2-18,false,igb5,1,24,ZONES,108,88
+G3 vs G2 full roster,ai_mill_race,ai_iron_curtain,league-validation-2-16,false,igb15,0,24,ZONES,25,69
+G3 vs G2 full roster,ai_keystone,ai_ring_road,league-validation-2-19,true,igb8,1,16,MORALE_DEPLETED,75,79
+G3 vs G2 full roster,ai_dark_horse,ai_alpine_pass,league-validation-2-18,true,igb5,0,24,TOTAL_FATE,104,88
+G3 vs G2 full roster,ai_keystone,ai_ring_road,league-validation-2-19,false,igb8,1,18,MORALE_DEPLETED,75,86

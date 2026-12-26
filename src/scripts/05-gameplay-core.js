@@ -1785,6 +1785,7 @@ function resetRecoveredCardForHand(card){
   // A recovered card is being given a new opportunity to be set. Clear
   // the previous field visit's one-shot state so its Initiator effect can
   // resolve again (notably Zoe's square selection).
+  delete card._divaBonusDrained;
   card.effectUsedInitial=false;
   card._effectTurnLocked=false;
   card._effectNegatedByReaction=false;
@@ -10056,11 +10057,14 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
         if(typeof isTargetImmuneToEffectOwner==='function' && isTargetImmuneToEffectOwner(target,cp)){
           showBlockedAnimation('this card is immune');return;
         }
-        const before=Math.max(0,Number(target.currentFate??target.fate)||0);
-        if(!setCardFateValue(target,0,cp,{countOncePerSourceEffect:card}) && before>0){
+        const drainDiva = target.contributesAuras !== false && cardActsAsPassive(target,'89') &&
+          !target._divaBonusDrained && Number(G._supporterEffectsActivatedP?.[target.owner] || 0) < 10;
+        const fate = () => drainDiva ? getEffectiveFate(target,tz) : Math.max(0,Number(target.currentFate??target.fate)||0);
+        const before=fate();
+        if(!setCardFateValue(target,0,cp,{countOncePerSourceEffect:card,drainDiva}) && before>0){
           showBlockedAnimation('this card is immune');return;
         }
-        const after=Math.max(0,Number(target.currentFate??target.fate)||0);
+        const after=fate();
         const reduced=Math.max(0,before-after);
         if(reduced)modifyFate(card,reduced,'permanent',cp);
         if(typeof flashCardEffect==='function'){
@@ -11783,6 +11787,7 @@ function setCardFateValue(card, newValue, sourceOwner) {
   const before = pos ? getEffectiveFate(card, pos.z) : Math.max(0, Number(card.currentFate ?? card.fate) || 0);
   const baseBefore = Math.max(0, Number(card.currentFate ?? card.fate) || 0);
   const targetValue = Math.max(0, Number(newValue) || 0);
+  if(options?.drainDiva) card._divaBonusDrained = true;
   card.currentFate = Math.max(0, Math.min(baseBefore, targetValue));
   clampCardToLandscapeFateCap(card);
   const after = pos ? getEffectiveFate(card, pos.z) : Math.max(0, Number(card.currentFate ?? card.fate) || 0);
@@ -12072,7 +12077,7 @@ function getEffectiveFate(card, z) {
     }
     bonus += charCount * 2;
   }
-  if(cardContributesAura(card, '89')) {
+  if(!card._divaBonusDrained && cardContributesAura(card, '89')) {
     const counts = Array.isArray(G._supporterEffectsActivatedP) ? G._supporterEffectsActivatedP : [0,0];
     if((Number(counts[card.owner]) || 0) < 10) bonus += 8;
   }

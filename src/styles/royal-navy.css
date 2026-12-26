@@ -31,7 +31,10 @@
 .rn em{font-style:normal;color:var(--gold-rn)}
 .rn .rn-win{color:#80e8bb}.rn .rn-loss{color:#ff9999}
 .rn-trade{grid-template-columns:calc(4.5 * var(--unit)) 1fr 1.15fr 5em;text-align:left}
-.rn-direction{display:grid;grid-template-columns:1fr 1.6em 1fr;color:#fff4dd}
+.rn-trade>div{min-width:0}
+.rn-direction{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 2em minmax(0,1fr);color:#fff4dd}
+.rn-direction span:first-child{text-align:right}
+.rn-direction em,.rn-direction+small{text-align:center}
 
 .rn-trade ~ .rn-pager{padding-bottom:clamp(12px,2.4vh,26px);margin-top:clamp(18px,2.35vh,26px);font:600 17px Cinzel,serif}
 .rn .rn-trade small{font:italic 500 clamp(15px,1.15vw,18px)/1.15 'Crimson Pro',Georgia,serif;color:#cad7eb}

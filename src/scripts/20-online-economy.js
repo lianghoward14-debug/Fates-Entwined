@@ -753,7 +753,7 @@
           <div class="market-listing-price">${starlightIcon()} ${Number(l.price || 0)}</div>
           ${own
             ? `<button class="btn sm danger" onclick="cancelListing(${i})">Cancel</button>`
-            : `<button class="btn sm pri" onclick="buyListing(${i})">Buy</button>`}
+            : `<button class="btn sm pri" data-market-buy onclick="buyListing(${i})" ${marketplacePurchasesInFlight.has(String(l.listingId || i)) ? 'disabled aria-busy="true"' : ''}>Buy</button>`}
         </div>
       </div>`;
     }).join('');
@@ -872,8 +872,7 @@
     const c = isPfp ? null : cardById(l.cardId);
     if(!isPfp && !c) return;
     if(isPfp && ownedPfps().includes(Number(l.pfpId || 0))){ if(window.toast) toast('You already own that profile picture'); return; }
-    marketplacePurchasesInFlight.add(purchaseKey);
-    showMarketplacePurchaseProgress(l, isPfp ? null : c);
+    setPurchasePending(purchaseKey, true);
     if(flyEconomyEnabled() && l.listingId){
       USER_PROFILE.starlight -= price;
       if(isPfp) addOwnedPfp(Number(l.pfpId || 0));
@@ -896,13 +895,13 @@
         console.warn('Fly marketplace buy failed', e);
         if(window.toast) toast(String(e?.message || 'Marketplace purchase failed').slice(0, 180));
         showMarketplacePurchaseFailure(e);
-        marketplacePurchasesInFlight.delete(purchaseKey);
+        setPurchasePending(purchaseKey, false);
         return;
       }
       if(typeof saveProfile === 'function') saveProfile();
       if(typeof playSfx === 'function') playSfx('starPlace');
       if(typeof switchChTab === 'function') switchChTab('store');
-      marketplacePurchasesInFlight.delete(purchaseKey);
+      setPurchasePending(purchaseKey, false);
       isPfp ? showMarketplacePfpPurchaseNotice(Number(l.pfpId || 0), price) : showMarketplacePurchaseNotice(c, price);
       return;
     }
@@ -923,7 +922,7 @@
     if(typeof saveProfile === 'function') saveProfile();
     if(typeof playSfx === 'function') playSfx('starPlace');
     if(typeof switchChTab === 'function') switchChTab('store');
-    marketplacePurchasesInFlight.delete(purchaseKey);
+    setPurchasePending(purchaseKey, false);
     isPfp ? showMarketplacePfpPurchaseNotice(Number(l.pfpId || 0), price) : showMarketplacePurchaseNotice(c, price);
   };
 
@@ -934,10 +933,15 @@
     const modalBox = document.querySelector('#modal .modal');
     if(modalBox) modalBox.classList.add('market-purchase-modal', extraClass || '');
   }
-  function showMarketplacePurchaseProgress(listing, card){
-    const name = String(listing?.type || '') === 'pfp' ? `Profile Picture ${Number(listing?.pfpId || 0)}` : (card?.name || 'card');
-    showModal('Completing Purchase', `${purchaseModalCloseButton()}<div class="market-purchase-progress"><span class="market-purchase-spinner" aria-hidden="true"></span><div><b>Purchasing ${esc(name)}…</b><span>Confirming with the marketplace.</span></div></div>`, [{label:'Close', action:closeModal}], {immediate:true, skipDecorate:true});
-    applyMarketplacePurchaseModalChrome('market-purchase-pending');
+  function setPurchasePending(key, pending){
+    if(pending) marketplacePurchasesInFlight.add(key);
+    else marketplacePurchasesInFlight.delete(key);
+    for(const button of document.querySelectorAll('#marketplace-listings [data-market-buy]')){
+      if(button.closest('[data-listing-id]')?.dataset.listingId !== key) continue;
+      button.disabled = pending;
+      if(pending) button.setAttribute('aria-busy','true');
+      else button.removeAttribute('aria-busy');
+    }
   }
   function showMarketplacePurchaseFailure(error){
     showModal('Purchase Failed', `${purchaseModalCloseButton()}<div class="market-purchase-failure">${esc(String(error?.message || 'The marketplace could not complete this purchase.').slice(0,180))}</div>`, [{label:'Back to Store', pri:true, action:closeModal}], {immediate:true, skipDecorate:true});

@@ -33,7 +33,8 @@ app.whenReady().then(async()=>{
 
     const {SUPPORT_COMPANY_CATEGORIES}=await import('../shared/support-company.mjs');
     const support=fs.readFileSync(path.join(root,'src/scripts/support-company.mjs'),'utf8');
-    const icons=support.slice(support.indexOf('const categoryPaths='),support.indexOf('let busy'));
+    const {categoryPaths}=await import('../src/scripts/category-icons.mjs');
+    const icons='const categoryPaths='+JSON.stringify(categoryPaths)+';'+support.slice(support.indexOf('const categoryIcon='),support.indexOf('let busy'));
     const categoryWindow=support.slice(support.indexOf('window.showSupportCompanyCategoryWindow = function'),support.indexOf('\nwindow.openSupportCompany = function'));
     await win.webContents.executeJavaScript('const SUPPORT_COMPANY_CATEGORIES='+JSON.stringify(SUPPORT_COMPANY_CATEGORIES)+';const SUPPORT_COMPANY_NAMES={call:"Call to Arms",desperate:"Desperate Reinforcement"};const escape=s=>String(s);'+icons+categoryWindow+';window.showSupportCompanyCategoryWindow({ability:"desperate",cost:100,onSelect:()=>{}});');
     for(const [width,height] of [[1920,1080],[1280,720],[540,620]]){
@@ -41,7 +42,7 @@ app.whenReady().then(async()=>{
       const report=await win.webContents.executeJavaScript('(()=>{const m=document.querySelector("#modal .modal"),body=document.getElementById("modal-body"),w=document.querySelector(".sc-category-window"),items=[...document.querySelectorAll(".sc-category")],last=items.at(-1).getBoundingClientRect(),acts=document.getElementById("modal-acts").getBoundingClientRect();return {items:items.length,icons:document.querySelectorAll(".sc-category-icon svg").length,scroll:Math.max(m.scrollHeight-m.clientHeight,body.scrollHeight-body.clientHeight,w.scrollHeight-w.clientHeight),lastBottom:last.bottom,footerTop:acts.top,bottom:acts.bottom,viewport:innerHeight};})()');
       fs.writeFileSync(path.join(out,'call-to-arms-'+width+'.png'),(await win.webContents.capturePage()).toPNG());
       console.log(JSON.stringify({width,...report}));
-      if(report.scroll>2||report.lastBottom>report.footerTop||report.bottom>report.viewport||report.icons!==11)throw Error(JSON.stringify(report));
+      if(report.scroll>2||report.lastBottom>report.footerTop||report.bottom>report.viewport||report.icons!==SUPPORT_COMPANY_CATEGORIES.length||report.items!==report.icons)throw Error(JSON.stringify(report));
     }
   }catch(e){console.error(e.stack);process.exitCode=1;}finally{app.exit(process.exitCode||0);}
 });

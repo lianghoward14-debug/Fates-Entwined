@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#06080e">
 <link rel="icon" href="blank.png">
   <link rel="stylesheet" href="src/styles/game.css?v=static-halo1">
-<link rel="stylesheet" href="src/styles/99-ui-final.css?v=20261024-booster4b">
+<link rel="stylesheet" href="src/styles/99-ui-final.css?v=20261024-booster4b-loading2-buy1">
 <link rel="stylesheet" href="src/styles/zz-codex-last.css?v=grid-opacity1">
 <link rel="stylesheet" href="src/styles/ai-portrait-carousel.css?v=portrait-carousel3">
 <link rel="stylesheet" href="src/styles/profile-view-v2.css?v=2026092901">
@@ -44,7 +44,7 @@
 <script defer src="src/scripts/53-caribbea-translations.js?v=20261024-booster4"></script>
 <script defer src="src/scripts/53-recent-card-translations.js?v=20261123-emerald-targets"></script>
 <script defer src="src/scripts/53-practice-and-campaign.js?v=1"></script>
-<script defer src="src/scripts/53-challenger-hub.js?v=your-standing1"></script>
+<script defer src="src/scripts/53-challenger-hub.js?v=wallet8"></script>
 <script defer src="src/scripts/53-deck-gallery-labels.js?v=preset-switch1"></script>
 <script defer src="src/scripts/54-localization.js?v=shadow-1"></script>
 <link rel="stylesheet" href="src/styles/card-info-affiliation.css?v=20261011-affiliation-outline-text">
@@ -60,7 +60,7 @@
 <link rel="stylesheet" href="src/styles/twin-standards.css?v=5">
 <link rel="preload" as="image" href="pfp/card-136-portrait.png">
 <link rel="preload" as="image" href="optimized/card-thumbs/136.jpg">
-<link rel="stylesheet" href="src/styles/challenger-hub.css?v=regent2">
+<link rel="stylesheet" href="src/styles/challenger-hub.css?v=wallet8">
 <link rel="stylesheet" href="src/styles/challenger-standings.css?v=your-standing1">
 <link rel="stylesheet" href="src/styles/royal-gallery.css?v=5">
 </head>
@@ -180,6 +180,7 @@
       <button class="btn title-btn" onclick="playMenuSfx();openTutorialCourse()">Tutorial</button>
       <button class="btn title-btn" onclick="playMenuSfx();showSocial()">Social</button>
       <button class="btn title-btn title-btn-exit" id="title-exit-game-btn" onclick="exitGame()">Exit Game</button>
+      <button class="btn title-btn" id="title-companion" style="grid-column:1/-1!important" onclick="playMenuSfx();openGameCompanion()">Game Companion</button>
       <div class="title-audio-controls">
       <div id="title-audio-panel" class="vol-panel title-audio-panel" style="margin:.15rem auto 0;max-width:220px;overflow:hidden;transition:max-height .3s ease,opacity .25s ease;max-height:400px;opacity:1;">
         <div class="vol-row" style="flex-direction:column;gap:.05rem;align-items:center;">
@@ -287,7 +288,7 @@
   </header>
   <nav class="ch-tabs regent-tabs" aria-label="Challenger">
     <button type="button" class="ch-tab active" data-tab="play" onclick="switchChTab('play')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2l4 1 12 13-3 3L3 6zM14.3 20.5l6.2-6.2M18 18l4 4M21 2l-4 1-4 4.5m3.1 3.1L21 6zM8 11l-3 5 3 3 3-4M3.5 14.3l6.2 6.2M6 18l-4 4"/><path d="M1.8 20.3 3.7 22M22.2 20.3 20.3 22" stroke-width="2"/></svg><span>Play</span></button>
-    <button type="button" class="ch-tab ch-tab-war" data-tab="war" onclick="switchChTab('war')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3M5 4q4-3 8-.5t8-.5v10q-4 3-8 .5T5 14"/><path d="M2 22h6"/></svg><span>Warfront</span><i id="ch-war-tab-dot" aria-hidden="true"></i></button>
+    <button type="button" class="ch-tab ch-tab-war" data-tab="war" onclick="switchChTab('war')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3M5 4q4-3 8-.5t8-.5v10q-4 3-8 .5T5 14"/><path d="M2 22h6"/></svg><span>Warfront</span></button>
     <button type="button" class="ch-tab" data-tab="campaign" onclick="switchChTab('campaign')" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 4 4 5-7 5 7 4-4-2 11H5zM5 20h14M12 10v3"/></svg><span>Campaign</span></button>
     <button type="button" class="ch-tab" data-tab="store" onclick="switchChTab('store')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10l3-7h14l3 7q-1 5-5 1-2 4-5 0-3 4-5 0-4 4-5-1zM4 13v8h16v-8m-11 8v-6h6v6M9 3l-2 7m8-7 2 7m-5-7v7"/></svg><span>Store</span></button>
     <button type="button" class="ch-tab" data-tab="collection" onclick="switchChTab('collection')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="8" height="8" rx=".6"/><rect x="14" y="3" width="8" height="8" rx=".6"/><rect x="2" y="14" width="8" height="8" rx=".6"/><rect x="14" y="14" width="8" height="8" rx=".6"/></svg><span>Collection</span></button>
@@ -586,34 +587,35 @@
 <div id="toast"></div>
 
   <script src="src/scripts/00-structural-helpers.js?v=2026122102-helena"></script>
-<script src="src/scripts/01-data-and-state.js?v=20261226-token-pfp180-order1"></script>
+<script src="src/scripts/01-data-and-state.js?v=20261226-token-pfp180-order1-fix27"></script>
   <script src="src/scripts/01a-pressure-card-reworks.js?v=20261211-yachimata"></script>
 <style>
   #s-challenger #ch-content.ch-cdb-content:has(.deck-gallery) { padding:0!important; }
   #s-challenger #ch-content > .ch-tab-pane[data-tab="deckbuilder"].active:has(.deck-gallery) { overflow:hidden!important; padding:0!important; }
 </style>
-<script src="src/scripts/deck-gallery.js?v=android1-tabs3"></script>
+<link rel="stylesheet" href="src/styles/deck-delete.css?v=1">
+<script src="src/scripts/deck-gallery.js?v=android1-tabs3-preset7"></script>
 <script src="src/scripts/02-screen-and-deckbuilder.js?v=classic2-playtok"></script>
 <script src="src/scripts/02-effect-rule-metadata.js?v=20261123-havano-supporter"></script>
 <script src="src/scripts/13-svg-ui-enhancements.js?v=1780269000"></script>
   <script src="shared/starter-choice.js?v=20261004-starter-save"></script>
   <script src="shared/preset-sync.js?v=20260920-durable-presets"></script>
-  <script src="src/scripts/03-profile-and-progression.js?v=20261226-token-pfp180"></script>
-<script src="src/scripts/04-game-setup.js?v=opening5-playtok"></script>
+  <script src="src/scripts/03-profile-and-progression.js?v=20261226-token-pfp180-preset2-fix27"></script>
+<script src="src/scripts/04-game-setup.js?v=opening6-northstar-pilot2"></script>
 <script src="src/scripts/declaration-picker-designs.js?v=20261017-banner-match"></script>
-<script src="src/scripts/05-gameplay-core.js?v=liberty-token1"></script>
+<script src="src/scripts/05-gameplay-core.js?v=liberty-token1-fix27"></script>
 <script src="src/scripts/render-v2/19-caribbea-selected-art.js?v=20261014"></script>
 <script src="src/scripts/render-v2/19-julio-dice-art.js?v=20261014-cup"></script>
 <script src="src/scripts/render-v2/19-caribbea-activation-sfx.js?v=20261102-all-cinematic-audio-tails"></script>
 <script src="src/scripts/render-v2/19-caribbea-activation-art.js?v=20261014-cup"></script>
 <script src="src/scripts/render-v2/19-approved-activation-art.js?v=20261214-blade"></script>
-<script src="src/scripts/render-v2/19-approved-activation-sfx.js?v=20261224-open-sky"></script>
+<script src="src/scripts/render-v2/19-approved-activation-sfx.js?v=level8"></script>
 <script src="src/scripts/render-v2/19-cut-timing.js?v=wide-stage1"></script>
 <script src="src/scripts/render-v2/19-reviewed-takes.js?v=hold3"></script>
 <script src="src/scripts/render-v2/19-reviewed-additions.js?v=meromero25"></script>
 <script src="src/scripts/render-v2/19-final-takes.js?v=1"></script>
 <script src="src/scripts/render-v2/19-three-second-takes.js?v=meromero25"></script>
-<script src="src/scripts/render-v2/19-signature-activation-fx.js?v=moonlit-river1"></script>
+<script src="src/scripts/render-v2/19-signature-activation-fx.js?v=level8"></script>
   <script src="src/scripts/render-v2/23-consolidation-sfx.js?v=20260917-strong-fracture"></script>
   <script src="src/scripts/render-v2/23-rarity-consolidation-fx.js?v=20260917-fixed-star-triangle-count"></script>
 <script src="src/scripts/06-rendering-and-helpers.js?v=20261226-shizuku1"></script>
@@ -649,8 +651,8 @@
   <!-- Deck grid canvas disabled for now: the DOM deck builder path matches the faster Copy (2) baseline. -->
   <script src="src/scripts/07-ai-intelligence.js?v=2026122102-helena"></script>
   <script src="src/scripts/07-ai-learning.js?v=1784382001"></script>
-<script src="src/scripts/07-ai.js?v=liberty-token1"></script>
-  <script src="src/scripts/08-audio-and-meta-ui.js?v=20261226-token-pfp180"></script>
+<script src="src/scripts/07-ai.js?v=liberty-token1-loading2-formation1-league60-pilot2"></script>
+  <script src="src/scripts/08-audio-and-meta-ui.js?v=companion-music-7"></script>
   <script src="src/scripts/48-zone-click-voices.js?v=2026090303"></script>
   <script src="src/scripts/50-free-world-zone-voices.js?v=2026090401"></script>
   <script src="src/scripts/08a-profile-performance.js?v=20260912-profile-save-fix"></script>
@@ -665,10 +667,10 @@
 <script src="src/scripts/54-challenger-free-access.js?v=20261024-challengerfree"></script>
 <script src="shared/randomized-deck.js?v=20261206-headmaster-flow3"></script>
 <script src="src/scripts/social-page.js?v=friend-dossier1"></script>
-<link rel="stylesheet" href="src/styles/royal-navy.css?v=12">
-<link rel="stylesheet" href="src/styles/challenger-store.css?v=scene5">
-<script src="src/scripts/challenger-store.js?v=scene4-token14-playtok"></script>
-<script src="src/scripts/09-challenger-mode.js?v=decktext3-order2-tabs2"></script>
+<link rel="stylesheet" href="src/styles/royal-navy.css?v=13">
+<link rel="stylesheet" href="src/styles/challenger-store.css?v=wallet8">
+<script src="src/scripts/challenger-store.js?v=wallet9"></script>
+<script src="src/scripts/09-challenger-mode.js?v=decktext3-order2-tabs2-loading2-preset2-fix27-formation1-league60-pilot2"></script>
 <script src="src/scripts/54-four-player-test.js?v=20261123-team-test"></script>
 <script src="src/scripts/54-four-player-state.js?v=20261211-personal-cards-silver-service"></script>
 <script src="src/scripts/headmaster-presentation.js?v=20261206-compass-custard"></script>
@@ -717,7 +719,7 @@
     './src/scripts/17-online-social.js?v=friend-dossier1',
     './src/scripts/18-online-rooms.js?v=20261223-watch1-token14',
     './src/scripts/19-online-elo.js?v=20261225-ladder3',
-    './src/scripts/20-online-economy.js?v=20261006-public-deck-name-language-navy2'
+    './src/scripts/20-online-economy.js?v=20261006-public-deck-name-language-navy2-buy1'
   ];
   var isElectron = /[?&]electron=1(?:&|$)/.test(location.search || '') || /Electron/i.test(navigator.userAgent || '');
   var promise = null;
@@ -845,7 +847,7 @@
     .catch(function(error){ console.warn('[Fate Phase 0 Recorder] failed to load', error); });
 })();
 </script>
- <script src="src/scripts/21-smoothness-core.js?v=deck-startup2"></script>
+ <script src="src/scripts/21-smoothness-core.js?v=mobile-start1-loading2"></script>
 <script src="src/scripts/22-spectator.js?v=20261223-watch1"></script>
 <script>
   (function(){
@@ -899,11 +901,19 @@
 </script>
 <link rel="stylesheet" href="src/styles/idle-chatter.css?v=chatter-speech-cues-1">
 <link rel="stylesheet" href="src/styles/mission-command-ledger.css?v=watchtower1">
-<link rel="stylesheet" href="src/styles/card-information.css?v=20261226-shizuku1">
+<link rel="stylesheet" href="src/styles/card-information.css?v=20261226-shizuku1-fix27">
 <link rel="stylesheet" href="src/styles/match-entry.css?v=decktext3">
 <script src="src/scripts/47-idle-chatter.js?v=chatter-speech-cues-1"></script>
 <script src="src/scripts/50-anne-planning.js?v=20261011-jorge-after-placement-resolution"></script>
 <script src="src/scripts/49-jose-long-game.js?v=jose-trigger-clock-3"></script>
 <script src="src/scripts/51-saboteur-clouds.js?v=20261024-natural-top-wisps"></script>
+<script>
+async function openGameCompanion(){
+  try {
+    const companion = await import('./src/scripts/game-companion.mjs?v=table9');
+    await companion.open([...CARDS, WHISPER_OF_THE_HEART_TOKEN]);
+  } catch(error) { console.error(error); toast('Game Companion could not load. Please try again.'); }
+}
+</script>
 </body>
 </html>

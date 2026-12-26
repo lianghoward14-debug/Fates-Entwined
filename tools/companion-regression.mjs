@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {start,totals,endTurn,offers} from '../shared/companion.mjs';
+import {SUPPORT_COMPANY_CATEGORIES as categories} from '../shared/support-company.mjs';
+const s=start();
+s.board[0]={side:1,fate:12};
+s.board[11]={side:0,fate:4};
+s.board[12]={side:1,fate:5};
+assert.deepEqual(totals(s,0),[4,12]);
+assert.deepEqual(totals(s,1),[0,5]);
+s.board[0]=null;
+assert.deepEqual(totals(s,0),[4,0]);
+s.statuses.push({side:1,last:2},{side:0,last:0});
+endTurn(s,1);
+assert.equal(s.turn,1);
+endTurn(s,0);assert.equal(s.statuses.length,2);
+endTurn(s,1);assert.equal(s.statuses.length,1);
+s.morale=[120,189];
+for(let i=3;i<=24;i++)endTurn(s,s.active);
+assert.equal(s.turn,24);
+assert.ok(s.finished);
+assert.deepEqual(s.morale,[120,189]);
+for(const group of categories){
+  const pool=group.cardIds.map(id=>({id,type:'Supporter',rarity:'circle'}));
+  const ids=offers(s,pool,0,group.id);
+  assert.equal(new Set(ids).size,3);
+  assert.deepEqual(ids,offers(s,pool,0,group.id));
+}
+console.log('Manual scores, status expiry, player turns, morale and all categories passed');
+const tracked=start();
+tracked.board[0]={side:0,fate:4,counters:2,tracker:{elapsed:0,every:3}};
+endTurn(tracked,1);
+assert.equal(tracked.board[0].tracker.elapsed,0);
+for(let i=0;i<25;i++)endTurn(tracked,tracked.active);
+assert.equal(tracked.board[0].tracker.elapsed,24);
+assert.equal(tracked.board[0].counters,2);
+assert.deepEqual(totals(tracked,0),[4,0]);

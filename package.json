@@ -134,7 +134,7 @@
       "Voice Folder/mikanchan.mp3",
       "Voice Folder/meromero.mp3",
       "Voice Folder/sorcerer.mp3",
-      "!setvoicelines/tutorialvideos/**/*",
+      "!setvoicelines/**/*.webm",
       "new voices/**/*",
       "soundeffects/**/*",
       "server/**/*",

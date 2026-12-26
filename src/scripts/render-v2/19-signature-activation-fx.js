@@ -389,10 +389,18 @@ ctx.restore();
 }
 }
 
+// Direct WAVs bypass the compressed SFX bus. Trim the loudest 200 ms
+// of each cue to roughly -20.5 dBFS RMS before user volume settings.
+const motionTrim={
+ '01':.56,'02':.71,'123':.83,'124':1,'125':.54,'15':.44,'19':.56,
+ '22':.49,'23':.56,'27':.57,'35':.53,'36':.56,'45':.51,'46':.48,
+ '51':.59,'55':.315,bh03:1,bh10:.74,bh11:.47,bh12:.52,bh13:.95,
+ bh14:.47,bh20:.61,bh21:.83,bh22:.47,whisper17:.82
+};
 function playSignatureSound(cardId){
- if(['01','02','22','35','36','45','46','51','55','19','23','15','27','bh21','123','124','125','bh03','bh10','bh11','bh12','bh13','bh14','bh20','bh22','whisper17'].includes(String(cardId)) && typeof Audio!=='undefined'){
+ if(Object.hasOwn(motionTrim,cardId) && typeof Audio!=='undefined'){
    const cue=new Audio('assets/cinematic-motion/'+cardId+'.wav');
-   cue.volume=Math.min(1,(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1));
+   cue.volume=Math.min(1,motionTrim[cardId]*(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1));
    // The preview files include their lead-ins for the two-second cut.
    cue.preservesPitch=true;
    cue.playbackRate=2000/cutMs;
@@ -403,7 +411,7 @@ function playSignatureSound(cardId){
  // The torch rays start at 51% of the short cut. The extended cut reveals cards at 1.05s.
  if(String(cardId)==='29' && typeof Audio!=='undefined'){
    const bell=new Audio(cutMs===3000?'assets/dylan-liberty-flight.wav?v=triumph3':'assets/dylan-liberty-torch.wav?v=triumph3');
-   bell.volume=Math.min(1,(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1));
+   bell.volume=Math.min(1,.65*(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1));
    bell.play().catch(()=>{});
    signatureSound={stop(){bell.pause()},finish(){}};
    return;
@@ -414,7 +422,7 @@ function playSignatureSound(cardId){
  }
  if(String(cardId)==='30' && typeof Audio!=='undefined'){
    const hit=new Audio('assets/santiago-contact.wav');
-   hit.volume=Math.min(1,(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1));
+   hit.volume=Math.min(1,.33*(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1));
    hit.playbackRate=3000/cutMs;
    hit.play().catch(()=>{});
    signatureSound={stop(){hit.pause()},finish(){}};

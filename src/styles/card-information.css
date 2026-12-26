@@ -70,14 +70,14 @@ html body :is(#modal .modal,.cio-modal,.ledger-info) .classic-rail .cd-img.class
 .classic-info {display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:18px;padding:24px 29px;overflow-wrap:anywhere}
 .classic-info:has(.classic-ability) {align-content:start;padding-top:18px}
 .classic-ability {display:flex;align-items:center;gap:13px;text-align:left;font:600 27px/1.2 var(--classic-display);color:#75e3e5}
-.classic-ability .cd-status-badges {display:contents}
+.classic-ability .cd-status-badges {display:inline-flex;order:1;margin-left:auto;align-items:center;gap:10px}
 .classic-ability .cd-status-badges > * {z-index:3}
 html body :is(#modal .modal,.cio-modal) .classic-ability .cd-status-badges .cd-low-morale-expiry {order:1;margin:0 0 0 auto!important}
 html body :is(#modal .modal,.cio-modal) .classic-ability .cd-status-badges .cd-low-morale-expiry .cd-low-morale-tooltip {
   right:0!important;left:auto!important;
 }
 html body :is(#modal .modal,.cio-modal) .classic-ability .cd-status-badges :is(.cd-low-morale-tooltip,.cd-moscow-tooltip){
-  right:auto!important;left:0!important;max-width:min(270px,52vw)!important;
+  right:0!important;left:auto!important;max-width:min(270px,52vw)!important;
 }
 .classic-stats {display:flex;flex-wrap:wrap;gap:9px;border-block:1px solid var(--classic-line);padding:12px 0}
 .classic-stats>span {color:#c2ebee;border:1px solid #41acb27a;background:#06374450;border-radius:3px;font:650 14px var(--classic-display);padding:5px 11px}

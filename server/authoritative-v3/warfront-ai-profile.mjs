@@ -13,7 +13,8 @@ export function warfrontAiProfile(player={}){
     difficulty:elo>=1400?'extreme':elo>=1200?'hard':elo>=800?'medium':'easy'};
 }
 export function namedWarfrontDeck(player){
-  return getDeckCatalog().byId.get(warfrontAiProfile(player).deckRef);
+  const ref=warfrontAiProfile(player).deckRef;
+  return getDeckCatalog().opponentDecks.find(d=>d.id===ref);
 }
 
 export function warfrontWinProbability(a={},b={}){

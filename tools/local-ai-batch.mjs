@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {createInitialState,legalCommandTemplates,reduceCommand,projectStateForPlayer} from '../shared/engine/index.mjs';
 import {chooseCommand} from '../shared/ai/policy.mjs';
 const require=createRequire(import.meta.url),root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const decks=require('../server/fate-deck-catalog.js').getDeckCatalog().decks;
+const decks=require('../server/fate-deck-catalog.js').getDeckCatalog().opponentDecks;
 const definitions=require('../server/fate-card-catalog.js').getCardCatalog().cards;
 const arg=(key,fallback)=>process.argv.includes(key)?process.argv[process.argv.indexOf(key)+1]:fallback;
 if(!isMainThread){

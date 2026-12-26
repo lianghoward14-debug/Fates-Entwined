@@ -1393,6 +1393,9 @@ function generateMonthlyAI() {
   
   let stored;
   try { stored = JSON.parse(localStorage.getItem(storageKey)); } catch(e){}
+  // Migrate retired lists without resetting the opponent's name, rating or record.
+  const pool=getAIDeckPoolForOpponent();
+  const monthlyDeck=i=>pool[hashStr(monthKey+'deck'+i)%pool.length].ids;
   // Only use cache if exactly 10 entries with correct monthKey and playable decks.
   const storedUsable = stored && Array.isArray(stored) && stored.length === 10 && stored.every(a =>
     a && a.monthKey === monthKey && a.generationVersion === MONTHLY_AI_GENERATION_VERSION && Array.isArray(a.deck) && a.deck.length >= 40
@@ -1410,7 +1413,7 @@ function generateMonthlyAI() {
       const hasMatchRecord = Number(ai.wins || 0) > 0 || Number(ai.losses || 0) > 0;
       const elo = !hasMatchRecord && currentElo === 600 ? seededElo : currentElo;
       const record = hasMatchRecord ? {wins:Number(ai.wins || 0) || 0, losses:Number(ai.losses || 0) || 0, seededWinRate:ai.seededWinRate} : monthlySeededRecord(monthKey, i, effectiveTrueElo, band);
-      return applyAIBalanceOverride({...ai, ...record, elo, rank:rankNameForElo(elo), style:p.style, personalityLabel:p.label, personalityDesc:p.desc, generationVersion:MONTHLY_AI_GENERATION_VERSION});
+      return applyAIBalanceOverride({...ai, deck:monthlyDeck(i), ...record, elo, rank:rankNameForElo(elo), style:p.style, personalityLabel:p.label, personalityDesc:p.desc, generationVersion:MONTHLY_AI_GENERATION_VERSION});
     });
     try { localStorage.setItem(storageKey, JSON.stringify(refreshed)); } catch(e){}
     return refreshed;
@@ -1445,21 +1448,7 @@ function generateMonthlyAI() {
     const personality = RANDOM_AI_PERSONALITIES[hashStr(monthKey + 'personality' + i) % RANDOM_AI_PERSONALITIES.length];
     const style = personality.style;
 
-    // Pick a deck from starter decks or existing AI opponent decks
-    const starterDecks = typeof STARTER_DECKS !== 'undefined' ? STARTER_DECKS : [];
-    const advancedDecks = typeof AI_ONLY_RANDOM_DECKS !== 'undefined'
-      ? AI_ONLY_RANDOM_DECKS.filter(d => typeof isAIDeckEnabled !== 'function' || isAIDeckEnabled(d))
-      : [];
-    const builtInDecks = [...starterDecks, ...advancedDecks]
-      .map(d => d && (d.ids || d.deck || []))
-      .filter(d => Array.isArray(d) && d.length >= 40);
-    const aiDecks = AI_OPPONENTS
-      .filter(a => a && !a.isMonthly)
-      .map(a => typeof getPlayableAIDeck === 'function' ? getPlayableAIDeck(a) : (Array.isArray(a.deck) ? a.deck : []))
-      .filter(d => Array.isArray(d) && d.length >= 40);
-    const allDecks = [...builtInDecks, ...aiDecks];
-    const deckIdx = hashStr(monthKey + 'deck' + i) % Math.max(1, allDecks.length);
-    const deck = allDecks.length > 0 ? allDecks[deckIdx] : [];
+    const deck = monthlyDeck(i);
 
     players.push(applyAIBalanceOverride({
       name,
@@ -2396,7 +2385,14 @@ function renderCoinFace(heads) {
   const rays = Array.from({length:12}, (_,i) =>
     `<path transform="rotate(${i*30} 120 120)" d="M120 44L127 74 120 82 113 74Z"/>`).join('');
   const sun = rays + '<circle cx="120" cy="120" r="33" fill="none" stroke="#663913" stroke-width="5"/><path d="M120 93Q122 118 147 120Q122 122 120 147Q118 122 93 120Q118 118 120 93"/>';
-  const moon = '<path d="M143 56A68 68 0 1 0 184 148A60 60 0 0 1 143 56Z"/><path d="M147 82Q150 108 172 110Q150 112 147 138Q144 112 122 110Q144 108 147 82"/>';
+  const star = (x,y,r) => `<path transform="translate(${x} ${y}) scale(${r/20})" d="M0-20 Q2-3 17 0 Q2 3 0 20 Q-2 3-17 0 Q-2-3 0-20Z"/>`;
+  const moon = `<g fill="#522c11">
+    <path d="M130 49 A72 72 0 1 0 190 137 C100 189 53 85 130 49Z"/>
+    <path fill="none" stroke="url(#flip-gold)" stroke-width="2" d="M76 80 A63 63 0 0 0 154 174"/>
+    ${star(141,102,32)}${star(109,113,7)}${star(171,78,9)}${star(164,126,7)}
+    <circle cx="141" cy="102" r="4" fill="url(#flip-gold)"/>
+    <circle cx="114" cy="84" r="3"/><circle cx="128" cy="136" r="2.5"/>
+  </g>`;
   return `<svg class="flip-medal" viewBox="0 0 240 240" aria-hidden="true" fill="#663913">
     <defs><linearGradient id="flip-gold" x2=".6" y2="1"><stop stop-color="#ffeca7"/><stop offset=".3" stop-color="#db993b"/><stop offset=".56" stop-color="#fff0a9"/><stop offset="1" stop-color="#ab651f"/></linearGradient></defs>
     <circle cx="120" cy="120" r="117" fill="none" stroke="#b79660"/>
