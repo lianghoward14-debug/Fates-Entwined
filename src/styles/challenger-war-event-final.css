@@ -1529,3 +1529,12 @@ body.war-replay-active #war-full-replay-controls{z-index:2147483647!important;}
 #s-challenger .post-war-view .war3-final-map .war2-objective.complete{
   opacity:1!important;
 }
+
+/* Match each War Record portrait to its entry's faction stripe. */
+#s-challenger .war3-record-roster .war2-player-report article > .war2-avatar{
+  outline:1px solid #e85d68!important;
+  outline-offset:0;
+}
+#s-challenger .war3-record-roster .war2-player-report article.team-b > .war2-avatar{
+  outline-color:#4daaf0!important;
+}

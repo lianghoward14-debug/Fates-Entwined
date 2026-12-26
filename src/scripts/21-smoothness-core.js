@@ -1450,25 +1450,6 @@
     cleanupStartupWarmupOverlays();
   }
 
-  async function warmChooseDeckMenu(){
-    const fn = window.renderFreePlayTitlePresetDeckPickModal
-      || window.renderChallengerDeckPickModal
-      || window.showFreePlayTitlePresetModal
-      || window.showTitlePresetModal
-      || window.showDeckPickModal;
-    if(typeof fn !== 'function') return;
-    try {
-      if(fn === window.renderFreePlayTitlePresetDeckPickModal || fn === window.renderChallengerDeckPickModal) fn.call(window, 0);
-      else fn.call(window);
-    } catch(e) { return; }
-    await waitStartupFrame(2);
-    const modal = document.getElementById('modal');
-    if(window.FateSVG && typeof window.FateSVG.decorate === 'function') window.FateSVG.decorate(modal);
-    await forceWarmLayout(modal, 54);
-    await warmVisibleImages(modal, 16);
-    cleanupStartupWarmupOverlays();
-  }
-
   function prepareChallengerWarmupScreen(){
     if(getActiveScreenId() !== 's-challenger' && typeof window.showScreen === 'function') window.showScreen('s-challenger');
     if(typeof window.seedBuiltInPresets === 'function') window.seedBuiltInPresets();
@@ -1658,12 +1639,6 @@
     window.__fateStartupWarmupCancelled = false;
     try{ if(window.__fateStartupLoadingFallback) clearTimeout(window.__fateStartupLoadingFallback); }catch(e){}
     const assetTotal = collectInitialAssets().length;
-    // Keep the glow layers aligned with the visible text after language changes.
-    document.querySelectorAll('.logo').forEach(logo=>{
-      const syncGlow = ()=>{ logo.dataset.glow = logo.textContent; };
-      syncGlow();
-      new MutationObserver(syncGlow).observe(logo, {childList:true, characterData:true, subtree:true});
-    });
     const menuStepTotal = 4 + 5 + 2; // title menus, Challenger tabs, profile and finalization
     const state = {done:0, total:assetTotal + menuStepTotal, cancelled:false, errors:[]};
     const originalScreen = getActiveScreenId() || 's-title';
@@ -1714,9 +1689,6 @@
     async function runTitleMenuWarmupPass(){
       await runNonVisualPrep('Preparing Free Play', 'Caching Free Play templates and images.', function(){
         return warmFreePlayMenu();
-      });
-      await runNonVisualPrep('Preparing Choose Deck', 'Caching deck picker templates and thumbnails.', function(){
-        return warmChooseDeckMenu();
       });
       await runNonVisualPrep('Preparing AI Picker', 'Caching opponent templates and portraits.', function(){
         return warmAiPickerMenu();
@@ -3801,6 +3773,11 @@
     installVisibilityRecovery();
     installMatchWarmup();
     installStartupWarmupOverlayGuard();
+    // Avoid cycling through every menu and decoding match assets on phones.
+    if (window.FateMobileInput?.isTouchLayout()) {
+      runElectronLightStartup();
+      return;
+    }
     runStartupLoadingSequence();
     const timer = window.__fateNativeSetTimeout || window.setTimeout;
     if(electronShell) timer(warmTitleOpenAssets, 1200);

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-165 -165 330 330" fill="#f3cf83">
+  <g id="branch">
+    <path d="M-8 133Q-129 105 -130 -5" stroke="#f3cf83" stroke-width="2" fill="none"/>
+    <g id="leaves" transform="rotate(6)">
+      <path transform="translate(0 132)" d="M0 0Q-20 0 -33 9Q-8 12 0 0M-8 0Q-15 -14 -33 -16Q-24 -2 -8 0"/>
+    </g>
+    <use href="#leaves" transform="rotate(8)"/>
+    <use href="#leaves" transform="rotate(16)"/>
+    <use href="#leaves" transform="rotate(24)"/>
+    <use href="#leaves" transform="rotate(32)"/>
+    <use href="#leaves" transform="rotate(40)"/>
+    <use href="#leaves" transform="rotate(48)"/>
+    <use href="#leaves" transform="rotate(56)"/>
+    <use href="#leaves" transform="rotate(64)"/>
+    <use href="#leaves" transform="rotate(72)"/>
+  </g>
+  <use href="#branch" transform="scale(-1 1)"/>
+</svg>

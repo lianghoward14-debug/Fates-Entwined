@@ -31,6 +31,26 @@ const section=(source,start,end)=>source.slice(source.indexOf(start),source.inde
   vm.runInContext(section(spectator,'  function leaveSpectating(options){','    const code = spectatingRoom;')+'}',exitContext);
   assert.equal(exitContext.leaveSpectating(),true);
   assert.equal(stopped.showWarfront,true,'regular spectator exit stops the Warfront poll');
+  vm.runInContext(section(spectator,'  function setSpectatorPerspective(','  function installSpectatorPerspectiveControls('),exitContext);
+  exitContext.window.getFateGameState=()=>({_isSpectator:true,_onlineRole:'spectator',viewerPlayerIndex:0});
+  assert.equal(exitContext.setSpectatorPerspective(1),false,'legacy controls cannot switch a Warfront viewpoint');
+
+  const war=fs.readFileSync('src/scripts/47-challenger-war-event.js','utf8');
+  const live={id:'north',activeMatch:{matchId:'battle',teamASeat:1}};
+  let options,mapRenders=0;
+  const map={window:{fateAuthorityV3Beta:{startSpectating:async value=>{options=value;return false;}}},
+    seat:()=>({team:'b'}),me:()=>({uid:'teammate'}),warSfx(){},rerender(){mapRenders++;},
+    state:{mapCode:'map1',zones:[live]},drawer:'zone',warPage:'map',selectedZoneId:'north',
+    document:{querySelector:()=>({})}};
+  vm.createContext(map);
+  vm.runInContext(section(war,'window.spectateWarfrontMatch=','function warMatchReward('),map);
+  assert.equal(await map.window.spectateWarfrontMatch('north'),false);
+  assert.equal(live.activeMatch.matchId,'battle','failed join preserves the live marker');
+  assert.equal(options.playerIndex,0,'a team B viewer follows the reversed seat assignment');
+  assert.equal(options.canEnter(),true);
+  map.warPage='briefing';
+  assert.equal(options.canEnter(),false,'leaving the map cancels the pending join');
+  assert.equal(mapRenders,0);
 
   let resolveBridge,mounts=0,exit,forgot,unsubscribed=false,exitScreen,exitTab;
   const game={_onlineRoomCode:'old',_onlineRole:'host'};
@@ -63,7 +83,7 @@ const section=(source,start,end)=>source.slice(source.indexOf(start),source.inde
     unmountGameScreen(){},disconnect(){},clone:value=>value,
     matchmakingRequest:()=>new Promise(resolve=>requests.push(resolve)),
     applyServerMessage:message=>renders.push(message.state.tag),enforceWarfrontSpectatorState(){},
-    mountGameScreen:async()=>{},activeScreen:null,networkAdapter:{view:()=>null},
+    mountGameScreen:async()=>({}),activeScreen:null,networkAdapter:{view:()=>null},
     setTimeout:()=>1,clearTimeout(){},console
   };
   vm.createContext(feed);
@@ -71,17 +91,56 @@ const section=(source,start,end)=>source.slice(source.indexOf(start),source.inde
   const oldFeed=feed.startSpectating({matchId:'same-match'});
   feed.stopSpectating({showWarfront:false});
   const newFeed=feed.startSpectating({matchId:'same-match'});
-  requests[0]({state:{tag:'stale'}});assert.equal(await oldFeed,false);
-  requests[1]({state:{tag:'fresh'}});assert.equal(await newFeed,true);
+  const snapshot=(tag,matchId='same-match')=>({state:{tag,matchId,players:[{},{}]}});
+  requests[0](snapshot('stale'));assert.equal(await oldFeed,false);
+  requests[1](snapshot('fresh'));assert.equal(await newFeed,true);
   assert.deepEqual(renders,['fresh'],'late snapshots cannot revive a stopped feed, even for the same match');
   let scheduled=0;
   feed.setTimeout=()=>{scheduled++;return 1;};
   const ending=feed.startSpectating({matchId:'ended-match'});
-  requests[2]({state:{tag:'ended',outcome:{winner:0}}});await ending;
+  const terminal=snapshot('ended','ended-match');terminal.state.outcome={winner:0};
+  requests[2](terminal);await ending;
   assert.equal(scheduled,0,'spectator results never schedule automatic exit or further polls');
   assert.equal(feed.spectatingMatchId,'ended-match','result remains mounted until manual exit');
   feed.stopSpectating({showWarfront:false});
   assert.equal(feed.spectatingMatchId,'');
+  let refreshes=0,entered=0,timer;
+  feed.console={warn(){}};
+  feed.refreshFateWarfrontState=()=>refreshes++;
+  feed.mountGameScreen=async()=>{entered++;return {};};
+  for(const status of [0,401,403,404,426,503]){
+    feed.matchmakingRequest=async()=>{throw Object.assign(new Error('offline'),{status});};
+    assert.equal(await feed.startSpectating({matchId:'same-match'}),false);
+    assert.equal(feed.spectatingMatchId,'');
+  }
+  assert.equal(refreshes,1,'only a missing match requests an immediate map refresh');
+  feed.matchmakingRequest=async()=>snapshot('invalid','wrong-id');
+  assert.equal(await feed.startSpectating({matchId:'same-match'}),false);
+  feed.matchmakingRequest=async()=>snapshot('join');
+  assert.equal(await feed.startSpectating({matchId:'same-match',canEnter:()=>false}),false);
+  assert.equal(entered,0,'late and failed requests cannot open a game screen');
+  feed.mountGameScreen=async()=>{throw new Error('bridge unavailable');};
+  assert.equal(await feed.startSpectating({matchId:'same-match'}),false);
+  assert.equal(feed.spectatingMatchId,'');
+  assert.equal(scheduled,0,'a failed mount cannot leave a poll running');
+  feed.queueMicrotask=queueMicrotask;
+  feed.mountGameScreen=async options=>{options.onError(new Error('bootstrap failed'));return {};};
+  assert.equal(await feed.startSpectating({matchId:'same-match'}),false);
+  assert.equal(feed.spectatingMatchId,'');
+  assert.equal(scheduled,0,'bootstrap failures release the screen and cancel the feed');
+  feed.mountGameScreen=async()=>({});
+  feed.setTimeout=fn=>{timer=fn;return 1;};
+  const tickFeed=async()=>{const next=timer;timer=null;await next();};
+  assert.equal(await feed.startSpectating({matchId:'same-match'}),true);
+  const unavailable=async()=>{throw new Error('offline');};
+  feed.matchmakingRequest=unavailable;
+  await tickFeed();await tickFeed();
+  feed.matchmakingRequest=async()=>snapshot('recovered');
+  await tickFeed();assert.equal(renders.at(-1),'recovered');
+  feed.matchmakingRequest=unavailable;
+  await tickFeed();await tickFeed();await tickFeed();
+  assert.equal(feed.spectatingMatchId,'','repeated feed failures exit cleanly');
+  assert.equal(timer,null);
   const removed=[],classes=[];
   feed.document={getElementById:id=>id==='s-game'?{classList:{remove:(...names)=>classes.push(...names)}}:{remove:()=>removed.push(id)}};
   feed.getFateGameState=()=>({_isSpectator:false,_onlineRole:null});

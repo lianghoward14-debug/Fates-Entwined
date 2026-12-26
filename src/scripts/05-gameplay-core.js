@@ -1121,7 +1121,7 @@ function createWojciechPierogiCounter(player, sourceCard) {
     recordHandCardEffectModifier(counter, {
       key:'wojciech-pierogi-expiry',
       name:'Pierogi Barrage',
-      text:'This Pierogi Counter can remain in your hand for 6 of your turns.'
+      text:'This Pierogi Token can remain in your hand for 6 of your turns.'
     });
   }
   return counter;
@@ -1179,7 +1179,7 @@ function placeWojciechPierogiCounter(card, z, r, c, creator) {
   G.selectedBoardCard = null;
   clearPlaceHighlights();
   if(typeof playSfx === 'function') playSfx('effect');
-  log(creator === 0 ? 'p1' : 'p2', 'Placed a Pierogi Counter in Zone ' + (z + 1));
+  log(creator === 0 ? 'p1' : 'p2', 'Placed a Pierogi Token in Zone ' + (z + 1));
   if(typeof applyContinuousEffects === 'function') applyContinuousEffects();
   if(typeof renderBoardActionForPlayer === 'function') renderBoardActionForPlayer(creator, {hand:true, blocks:false, topbar:false, effects:false, hover:false});
   else renderGame({board:true, hand:true, scores:true});
@@ -1217,7 +1217,7 @@ function finishWojciechTurnState(endingPlayer) {
     card.effect = 'This Card is a Counter. It vanishes after ' + card._pierogiTurnsRemaining + ' more turn' + (card._pierogiTurnsRemaining === 1 ? '' : 's') + ' of the player whose field it occupies.';
   });
   if((expiredFromHand || expiredFromBoard) && (typeof shouldShowPlayerEffectFeedback !== 'function' || shouldShowPlayerEffectFeedback(endingPlayer))) {
-    toast((expiredFromHand + expiredFromBoard) + ' Pierogi Counter' + (expiredFromHand + expiredFromBoard === 1 ? '' : 's') + ' expired.');
+    toast((expiredFromHand + expiredFromBoard) + ' Pierogi Token' + (expiredFromHand + expiredFromBoard === 1 ? '' : 's') + ' expired.');
   }
 }
 
@@ -2842,6 +2842,7 @@ function selectHandCard(idx) {
   const player = G.players[G.currentPlayer];
   const card = player.hand[idx];
   if(!card) return;
+  if(card.id==='tok14'){toast('Deck Shizuku cannot be played');return;}
   if(card._bh03TransferPending === true) {
     G.selectedHandCard = null;
     G.placing = false;
@@ -2883,6 +2884,7 @@ function placeSelected() {
   const player = G.players[G.currentPlayer];
   const card = player.hand[G.selectedHandCard];
   if(!card) return;
+  if(card.id==='tok14'){toast('Deck Shizuku cannot be played');return;}
   if(card._bh03TransferPending === true) {
     showAliIndomitableResolvingBanner();
     G.placing = false;
@@ -2972,7 +2974,7 @@ function requiresOwnSafeRowPlacement(card) {
 
 function getValidPlacementOptionsForCard(card, player) {
   const options = [];
-  if(!card || typeof player !== 'number') return options;
+  if(!card || card.id==='tok14' || typeof player !== 'number') return options;
   const isPierogiCounter = typeof isWojciechPierogiCounter === 'function' && isWojciechPierogiCounter(card);
   const ignoresOpponentPlacementLocks = typeof isOpponentEffectOnlyImmuneCard === 'function' && isOpponentEffectOnlyImmuneCard(card);
   for(let z=0;z<3;z++) {
@@ -4542,6 +4544,7 @@ async function clickCell(z,r,c) {
     return;
   }
 
+  if(card.id==='tok14'){toast('Deck Shizuku cannot be played');return;}
   // Check validity again
   if(G.board[z][r][c]!==null){playSfx('invalidAction');toast('Cell is occupied');return;}
   const ignoresOpponentPlacementLocks = typeof isOpponentEffectOnlyImmuneCard === 'function' && isOpponentEffectOnlyImmuneCard(card);
@@ -4550,7 +4553,7 @@ async function clickCell(z,r,c) {
   const cp = G.currentPlayer;
   const isPierogiCounter = typeof isWojciechPierogiCounter === 'function' && isWojciechPierogiCounter(card);
   if(isPierogiCounter ? !isWojciechPierogiPlacementSquare(z, r, c, cp) : (typeof isContestedOrOwnSafeSquare === 'function' && !isContestedOrOwnSafeSquare(z, r, c, cp))){
-    playSfx('invalidAction');toast(isPierogiCounter ? 'Pierogi Counters need an open contested or opponent-owned square.' : (r >= 3 ? 'That square is not available' : (r === 1 ? 'Cannot place there' : 'Cannot place on opponent\'s safe row')));return;
+    playSfx('invalidAction');toast(isPierogiCounter ? 'Pierogi Tokens need an open contested or opponent-owned square.' : (r >= 3 ? 'That square is not available' : (r === 1 ? 'Cannot place there' : 'Cannot place on opponent\'s safe row')));return;
   }
   if(!isPierogiCounter && !ignoresOpponentPlacementLocks && typeof G._artilleryLockedZone==='number' && G._artilleryLockedZone===z && G._artilleryLockOwner===cp && G._artilleryLockTurnsLeft>0){
     playSfx('zoneBlock');toast('Artillery Distance locks this zone - cannot set cards here.');return;
@@ -4616,7 +4619,7 @@ async function clickCell(z,r,c) {
   if(isPierogiCounter) {
     if(!placeWojciechPierogiCounter(card, z, r, c, cp)) {
       playSfx('blocked');
-      toast('Pierogi Counters need an open contested or opponent-owned square.');
+      toast('Pierogi Tokens need an open contested or opponent-owned square.');
     }
     return;
   }
@@ -6549,7 +6552,7 @@ function noteBalladConsolidation(player, card) {
         || !G.board[z].some(row=>row?.includes(card)))return;
       for(const holder of activeHandHoldersOnSide(1-player)){
         const bird=createCardInstance({id:'parakeettoken',name:'Parakeet Token',ability:'Brave and Gentle',
-          type:'Supporter',aff:'reality',fate:1,cost:0,token:true,img:'parakeettoken.png',
+          type:'Supporter',aff:'reality',fate:1,cost:0,token:true,img:PARAKEET_ART[Math.floor(Math.random()*PARAKEET_ART.length)],
           effect:'Counts as 1 Reinforcement and uses a Supporter Set. Cannot be discarded from hand. Lose 5 Morale each Draw phase while held.'},1-player);
         bird.parakeetSourceIid=source.iid;
         if(G._fourPlayer)bird._fourPlayerSeat=holder.id;
@@ -6563,7 +6566,7 @@ function noteBalladConsolidation(player, card) {
       || !cardActsAsPassive(source, '110') || isCardEffectSuppressed(source)) return;
     const fish = createCardInstance({id:'token-fish',name:'Fish Token',ability:'The Daily Catch',
       type:'Counter',aff:'eventide',rarity:'circle',fate:0,cost:0,token:true,fishCounter:true,
-      img:'fishtoken.png?v=20261122-new-art',effect:'This card counts as a token. This card counts as 1 Reinforcement and can be set for free.',
+      img:'tok6.png',effect:'This card counts as a token. This card counts as 1 Reinforcement and can be set for free.',
       flavor:'"Never bring an exotic fish fan to the docks of Havano."'}, player);
     G.players[player].hand.push(fish);
     window.holdSebastianFishCards?.([fish.iid]);
@@ -10146,8 +10149,8 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
       ensureWojciechPlacementCounts();
       const count = Math.max(0, Number(G._wojciechLastTurnPlacementCounts[opp]) || 0);
       const added = grantWojciechPierogiCounters(cp, count, card);
-      toast(added ? ('Pierogi Barrage added ' + added + ' Pierogi Counter' + (added === 1 ? '' : 's') + ' to your hand.') : 'Pierogi Barrage found no opponent placements from last turn.');
-      log(cp===0?'p1':'p2','Wojciech created ' + added + ' Pierogi Counter' + (added === 1 ? '' : 's'));
+      toast(added ? ('Pierogi Barrage added ' + added + ' Pierogi Token' + (added === 1 ? '' : 's') + ' to your hand.') : 'Pierogi Barrage found no opponent placements from last turn.');
+      log(cp===0?'p1':'p2','Wojciech created ' + added + ' Pierogi Token' + (added === 1 ? '' : 's'));
       renderEffectResolutionForPlayer(cp, {hand:true});
       break;
     }
@@ -13569,6 +13572,8 @@ function executeReaction(reaction, actionData) {
       actionData.card._effectNegatedByReaction = true;
       actionData.card._effectSuppressedByReaction = true;
       actionData.card._reactionSuppressed = true;
+      if(!Array.isArray(actionData.card.statuses)) actionData.card.statuses = [];
+      if(!actionData.card.statuses.includes('EFFECTS_SUPPRESSED')) actionData.card.statuses.push('EFFECTS_SUPPRESSED');
       markInitialEffectResolved(actionData.card);
     }
     log(opp===0?'p1':'p2', 'Havano Citizen negated and permanently suppressed the effect');

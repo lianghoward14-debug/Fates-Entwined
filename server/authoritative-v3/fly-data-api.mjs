@@ -705,13 +705,17 @@ export function createFlyDataApi({readBody, writeJson, resolveMatchState = ()=>n
         const body=await readBody(req);const uid=await requireSelf(req,body.uid);
         if(p[2]==='seed') for(const incoming of (Array.isArray(body.roster)?body.roster:[])){
           const aiId=cleanId(incoming.aiId||incoming.id||incoming.name,128);if(!aiId)continue;
-          aiRecords.set(aiId,Object.assign({},clone(incoming),aiRecords.get(aiId)||{},{aiId,monthKey:cleanId(body.monthKey,24),updatedAt:Date.now()}));
+          const previous = aiRecords.get(aiId);
+          const migrate = previous && Number(previous.ladderVersion || 0) < incoming.ladderVersion && [2,3].includes(incoming.ladderVersion);
+          const ratings = migrate ? {elo:incoming.elo,challengerElo:incoming.elo,trueElo:incoming.trueElo,ladderVersion:incoming.ladderVersion} : {};
+          aiRecords.set(aiId,Object.assign({},clone(incoming),previous||{},ratings,{aiId,monthKey:cleanId(body.monthKey,24),updatedAt:Date.now()}));
         }
+        const activeRoster = [...aiRecords.values()].filter(row=>!row.monthKey || row.monthKey===cleanId(body.monthKey,24));
         if(p[2]==='simulate'){
           const result=runChallengerAiSimulation(body.monthKey,body.count,uid);
-          writeJson(res,200,{ok:true,ran:result.ran,nextAt:result.nextAt,roster:[...aiRecords.values()].map(clone),matches:result.matches.map(clone)});return true;
+          writeJson(res,200,{ok:true,ran:result.ran,nextAt:result.nextAt,roster:activeRoster.map(row=>clone(aiRecords.get(row.aiId))),matches:result.matches.map(clone)});return true;
         }
-        persist();writeJson(res,200,{ok:true,ran:0,roster:[...aiRecords.values()].map(clone),matches:[]});return true;
+        persist();writeJson(res,200,{ok:true,ran:0,roster:activeRoster.map(row=>clone(aiRecords.get(row.aiId))),matches:[]});return true;
       }
       if(req.method==='GET' && url.pathname==='/api/challenger-ai/matches'){
         await verifiedUid(req);

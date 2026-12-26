@@ -15,7 +15,7 @@ const DEFINITIONS = [
   {id:'02', name:'Anicka Konvicka', ability:'Starlit Path', type:'Coordinator', aff:'third_great_war', fate:2, cost:1, rarity:'triangle'},
   {id:'05', name:'17th British Regiment', ability:'Liberators of Rwanda', type:'Supporter', aff:'third_great_war', fate:1, cost:0, rarity:'circle'},
   {id:'07', name:'Maja Kaminska', ability:'Oblique Order', type:'Initiator', aff:'third_great_war', fate:3, cost:1, rarity:'star'},
-  {id:'21', name:'Henry Dong', ability:'Production Coordinator', type:'Dauntless', aff:'third_great_war', fate:5, cost:2, rarity:'triangle'},
+  {id:'21', name:'Henry Dong', ability:'The Last Revolution', type:'Dauntless', aff:'third_great_war', fate:0, cost:5, rarity:'triangle'},
   {id:'27', name:'Kazumi', ability:'Temporal Reflection', type:'Initiator', aff:'eventide', fate:1, cost:1, rarity:'triangle'},
   {id:'31', name:'Oathbound Noble Fighter', ability:'Hemorrhaging Wound', type:'Supporter', aff:'eventide', fate:1, cost:0, rarity:'circle'},
   {id:'32', name:'Temecula Resident', ability:'Wine Country Fanaticism', type:'Supporter', aff:'reality', fate:1, cost:0, rarity:'circle'},

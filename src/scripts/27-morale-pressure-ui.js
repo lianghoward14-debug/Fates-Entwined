@@ -214,13 +214,14 @@
       const output = ctx.createGain();
       const master = typeof _masterVol === 'number' ? _masterVol : 1;
       const sfx = typeof _sfxVol === 'number' ? _sfxVol : .8;
-      output.gain.value = Math.max(0, Math.min(.42, master * sfx * .32));
+      const damage = kind === 'morale-damage';
+      output.gain.value = Math.max(0, Math.min(1, master * sfx * (damage ? .94 : .32)));
       output.connect(bus.input || bus);
       const now = ctx.currentTime;
       const tones = ({
         'pressure-gain':[[520,760,.22,'triangle'],[780,980,.17,'sine']],
         'pressure-loss':[[330,190,.28,'triangle']],
-        'morale-damage':[[150,72,.38,'sawtooth'],[92,58,.42,'sine']],
+        'morale-damage':[[150,72,.38,'sawtooth'],[92,58,.42,'sine'],[470,185,.27,'triangle']],
         'morale-heal':[[392,520,.28,'sine'],[494,659,.34,'triangle']],
         'morale-shield-gain':[[610,940,.3,'sine'],[910,1280,.24,'triangle']],
         'morale-shield-break':[[760,260,.22,'square'],[390,105,.34,'triangle']],

@@ -1,3 +1,4 @@
+import {multiplayerEligibleLandscapeIds} from '../../shared/engine/landscapes/registry.mjs';
 // Fast picker sweep plus end-to-end regressions. Run with node, no server required.
 import assert from 'node:assert/strict';
 import catalog from '../fate-card-catalog.js';
@@ -12,8 +13,8 @@ import {command,takeFromHandToBoard} from './test-helpers.mjs';
 
 const definitions=catalog.getCardCatalog().cards;
 const active=multiplayerEligibleCardIds().map(String);
-function setup(left,right,handSize=12){
-  return createInitialState({matchId:'matrix',seed:'matrix',cardDefinitions:definitions,handSize,
+function setup(left,right,handSize=12,landscapeId){
+  return createInitialState({matchId:'matrix',seed:'matrix',landscapeId,cardDefinitions:definitions,handSize,
     players:[{id:'p0',deckIds:left},{id:'p1',deckIds:right}]});
 }
 const place=(s,side,id,z=0,c=0,r=side===0?2:0)=>takeFromHandToBoard(s,side,id,{z,r,c});
@@ -41,8 +42,10 @@ const start=performance.now();
 const attackers=['03','05','14','16','30','31','39','52','93','120','123','142','54'];
 const counters=new Set(['36','86','103','121','134','bh01']);
 let checks=0,allowed=0;
-for(const side of [0,1]){
-  const s=setup(active,active,0);
+const landscapes=process.argv.includes('--landscapes')?multiplayerEligibleLandscapeIds():['igb1'];
+for(const landscapeId of landscapes)for(const side of [0,1]){
+  const s=setup(active,active,0,landscapeId);
+  assert.equal(s.landscapeId,landscapeId);
   const pool=s.players.map(p=>new Map([...p.deck,...p.hand].map(card=>[card.id,card])));
   for(const p of s.players){p.hand=[];p.deck=[];}
   // Enough discardable cards to pay the additional Berkeley cost.
@@ -72,14 +75,14 @@ for(const side of [0,1]){
         if(mode==='trapped' && ['14','16','30','39'].includes(id)) expected=false;
         if(mode==='immobile' && ['39','54'].includes(id)) expected=false;
         const actual=targets(s,source).includes(card.iid);
-        assert.equal(actual,expected,[side,id,targetId,mode].join('/'));
+        assert.equal(actual,expected,[landscapeId,side,id,targetId,mode].join('/'));
         checks++;
         if(actual)allowed++;
       }
     }
   }
 }
-console.log({checks,allowed,excluded:checks-allowed,targets:active.length,ms:Math.round(performance.now()-start)});
+console.log({checks,landscapes:landscapes.length,allowed,excluded:checks-allowed,targets:active.length,ms:Math.round(performance.now()-start)});
 
 // Custard protects the current turn only. Exercise an opposing operation in
 // that window, then play Juan normally as the next player.

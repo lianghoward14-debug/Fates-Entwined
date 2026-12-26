@@ -338,6 +338,7 @@ function setCard(ctx, operation){
   if(!player) throw operationError('PLAYER_NOT_FOUND', 'set player is invalid');
   const handIndex = player.hand.findIndex(card=>String(card.iid) === String(operation.cardIid));
   if(handIndex < 0) throw operationError('CARD_NOT_IN_HAND', 'the card is not in the player hand');
+  if(player.hand[handIndex].id==='tok14') throw operationError('CANNOT_SET','Deck Shizuku cannot be played');
   if(!isBoardCoordinate(ctx.state, operation.destination)){
     throw operationError('INVALID_DESTINATION', 'the destination is not a board square');
   }
@@ -1958,7 +1959,7 @@ function createTokens(ctx, operation){
       for(const seatId of state.fourPlayer?seatsOnSide(playerIndex,state):[null]){
         const holder=seatId===null?state.players[playerIndex]:playerForSeat(state,seatId);
         const card={iid:state.matchId+':p'+playerIndex+':c'+(++state.instanceCounter),id:'parakeettoken',parakeetSourceIid:operation.sourceIid,
-          name:'Parakeet Token',ability:'Brave and Gentle',img:'parakeettoken.png',token:true,type:'Supporter',
+          name:'Parakeet Token',ability:'Brave and Gentle',img:'parakeet'+(1+nextInt(state.rngState,6))+'.png',token:true,type:'Supporter',
           effect:'Counts as 1 Reinforcement and uses a Supporter Set. Cannot be discarded from hand. Lose 5 Morale each Draw phase while held.',
           baseFate:1,currentFate:1,cost:0,affiliation:'reality',rarity:'circle',owner:playerIndex,controller:playerIndex,
           faceDown:false,statuses:[],counters:{},...(seatId===null?{}:{seatId})};
@@ -1976,6 +1977,7 @@ function createTokens(ctx, operation){
     const card = {
       iid:`${ctx.state.matchId}:p${playerIndex}:c${ctx.state.instanceCounter}`,
       id:base.id,
+      img:pierogi ? 'tok5.png' : fish ? 'tok6.png' : 'tok'+(1+index%ADAPTIVE_TOKEN_BASES.length)+'.png',
       name:base.name,
       ability:pierogi ? 'A Fine Delicacy' : 'Adaptive Tactics',
       type:pierogi ? 'Counter' : 'Token',
@@ -2001,7 +2003,7 @@ function createTokens(ctx, operation){
     };
     if(fish) Object.assign(card, {
       ability:'The Daily Catch', type:'Counter', affiliation:'eventide',
-      baseFate:0, currentFate:0, img:'fishtoken.png?v=20261122-new-art', token:true,
+      baseFate:0, currentFate:0, img:'tok6.png', token:true,
       effect:'This card counts as a token. This card counts as 1 Reinforcement and can be set for free.',
       flavor:'"Never bring an exotic fish fan to the docks of Havano."', statuses:[], counters:{fishCounter:true}
     });

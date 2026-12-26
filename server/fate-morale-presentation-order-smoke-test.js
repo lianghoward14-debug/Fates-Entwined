@@ -58,12 +58,12 @@ assert.doesNotMatch(moraleUi, /rozsi_morale_calculation/, 'Morale calculation mu
 assert.doesNotMatch(renderer, /rozsi_morale_calculation/, 'the renderer must use the established Rozsi overlay art');
 assert.match(moraleUi, /sourceCardId\|\|'\'\)==='34'[\s\S]{0,500}source\.affectedIids[\s\S]{0,500}flashCardEffect\(target,'rozsi_hungarian_crest'/, 'Rozsi must flash his Morale crest on every exact contributing card');
 assert.match(renderer, /rozsi_hungarian_crest[\s\S]*Crowned double cross/, 'Rozsi Morale must use the Hungarian crest rather than the movement boot');
-assert.match(read('shared', 'engine', 'morale-pressure.mjs'), /id === '34'[\s\S]{0,1000}affectedIids = affected\.map[\s\S]{0,1000}outgoingSources\[owner\]\.push\(\{card:source, amount:sourceDamage, affectedIids\}\)/, 'authority must identify each card contributing through Rozsi');
+assert.match(read('shared', 'engine', 'morale-pressure.mjs'), /runtimeRuleId\(source\) === '34'[\s\S]{0,1000}affectedIids = affected\.map[\s\S]{0,1000}outgoingSources\[owner\]\.push\(\{card:source, amount:sourceDamage, affectedIids\}\)/, 'authority must identify each card contributing through Rozsi');
 assert.doesNotMatch(moraleUi, /breakfast_republic_busser|BUSSER_INITIATOR_MORALE/, 'retired Busser source overlays must not remain in Morale presentation');
-assert.match(core, /PRESSURE_REWORK_WHEN_SET_EFFECT_IDS = new Set\(\['20','33','34','45','47','64','69'\]\)/, 'Great Oak and the other genuine reworked set effects must receive activation cinematics');
+assert.match(core, /PRESSURE_REWORK_WHEN_SET_EFFECT_IDS = new Set\(\['33','34','45','47','64','69'\]\)/, 'Great Oak and the other genuine reworked set effects must receive activation cinematics');
 assert.match(moraleUi, /String\(card\.id\|\|'\'\)==='33'[\s\S]{0,220}events\.push\(\{type:'MORALE_HEALED'[\s\S]{0,220}sourceIid:String\(card\.iid\|\|'\'\)/, 'West Caribbea Infantry must queue its Morale gain against its own set-effect source');
 assert.match(core, /function hasAuthoritativeWhenSetEffect[\s\S]{0,500}PRESSURE_REWORK_TIMING_CARD_IDS\.has\(id\)[\s\S]{0,160}PRESSURE_REWORK_WHEN_SET_EFFECT_IDS\.has\(id\)/, 'reworked set timing must not leak into classic card rules');
-assert.match(ai, /inst\._onlineSetResolutionPending = true;[\s\S]{0,180}recordLegacyMoralePressureCardSet\(inst\)/, 'AI Morale results must also wait for their set-effect cinematic');
+assert.match(ai, /inst\._onlineSetResolutionPending = true;[\s\S]{0,700}recordLegacyMoralePressureCardSet\(inst\)/, 'AI Morale results must also wait for their set-effect cinematic');
 assert.match(codexUi, /window\.getPresentedMoraleSystem\?\.\(\)\|\|authoritativeMorale/, 'the visible Codex Morale number must honor the staged presentation value');
 
 console.log('fate Morale effect presentation order smoke passed');

@@ -1,0 +1,346 @@
+/* Challenger standings use the shared game dialog. Scope the frame and all
+   sizing to this window so other dialogs keep their own layout. */
+html body #modal .modal.cs-modal {
+  width:min(1210px, 95vw, max(840px, 129vh)) !important;
+  max-width:95vw !important;
+  height:auto !important;
+  max-height:96vh !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:1px solid #c8a456 !important;
+  border-radius:7px !important;
+  background:linear-gradient(112deg,#111b29,#080e17 58%,#080c13) !important;
+  box-shadow:0 20px 70px #000a,inset 0 0 0 5px #070b12,inset 0 0 0 6px #a88c4f5c !important;
+  overflow:hidden !important;
+}
+#modal .cs-modal :is(#modal-title,#modal-acts),
+#modal .cs-modal::before, #modal .cs-modal::after {
+  display:none !important;
+}
+html body #modal .cs-modal #modal-body {
+  container-type:inline-size;
+  display:block !important;
+  width:100% !important;
+  height:auto !important;
+  max-height:calc(96vh - 2px) !important;
+  overflow:auto !important;
+  padding:0 !important;
+  margin:0 !important;
+  border:0 !important;
+  background:none !important;
+}
+#modal .cs-window {
+  --cs-gold:#eed18a;
+  --cs-line:#d2ae5c50;
+  --cs-title:Cinzel,Georgia,serif;
+  --cs-soft:#c0cbdb;
+  font:500 clamp(13px,1.656cqw,20px)/1.2 "Crimson Pro",Georgia,serif;
+  text-align:left;
+  text-transform:none;
+  letter-spacing:normal;
+  color:#f8ebd4;
+  padding:1.3em 1.6em 1.15em;
+}
+#modal .cs-window, #modal .cs-window * {box-sizing:border-box}
+#modal .cs-window :is(h1,h2,h3,p,button,header,footer,aside,div,img) {margin:0}
+#modal .cs-window :is(header,footer,footer div,button,h1,.cs-picker,.cs-division,.cs-identity>div,.cs-places,.cs-progress>div:first-child) {
+  display:flex;
+  align-items:center;
+}
+#modal .cs-window :is(header,footer,.cs-picker,.cs-progress>div:first-child) {justify-content:space-between}
+#modal .cs-window header {padding:.1em 0 .95em;border-bottom:1px solid var(--cs-line)}
+#modal .cs-window h1 {
+  font:650 1.5em/1.2 var(--cs-title);
+  color:#ffeaad;
+  letter-spacing:.04em;
+  gap:.53em;
+}
+#modal .cs-window h2 {font:650 1.2em/1.2 var(--cs-title);color:#ffedc2}
+#modal .cs-window p {color:var(--cs-soft);font-size:.9em;line-height:1.2}
+#modal .cs-window .cf-icon {
+  flex:none;
+  width:.94em;
+  height:.94em;
+  stroke:currentColor;
+  stroke-width:1.6;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  fill:none;
+  color:var(--cs-gold);
+}
+#modal .cs-window button {
+  flex:none;
+  cursor:pointer;
+  justify-content:center;
+  gap:.56em;
+  height:2.44em;
+  padding:0 1.18em;
+  color:var(--cs-gold);
+  font:650 .8em/1 var(--cs-title);
+  letter-spacing:.2px;
+  background:linear-gradient(#101a26,#080d15);
+  border:1px solid #c9a75788;
+  border-radius:4px;
+}
+#modal .cs-window button:disabled {opacity:.37;cursor:default}
+#modal .cs-window button:is(:hover,:focus-visible):enabled {
+  border-color:#eed18a;
+  background:linear-gradient(#25364b,#0d1725);
+  color:#fff0be;
+}
+#modal .cs-window button .cf-icon {width:1.14em;height:1.14em}
+#modal .cs-window header button .cf-icon {width:1.25em;height:1.25em}
+#modal .cs-window :is(footer div,.cs-picker)>button:first-child svg {transform:rotate(180deg)}
+#modal .cs-window footer {
+  border-top:1px solid var(--cs-line);
+  margin-top:.95em;
+  padding-top:.9em;
+}
+#modal .cs-window footer div {gap:1.15em}
+#modal .cs-window footer span {font:600 .8em var(--cs-title);color:#f4e8ce}
+#modal .cs-window footer>button {min-width:6.625em}
+
+#modal .cs-window .cs-split {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 27.25%;
+  gap:1.2em;
+  margin-top:1em;
+}
+#modal .cs-window .cs-picker {
+  background:linear-gradient(90deg,#15243444,#6997bb12,#15243444);
+  padding:.45em .6em;
+  margin-bottom:.55em;
+  border:1px solid #b398624a;
+  border-radius:4px;
+}
+#modal .cs-division {gap:.75em;justify-content:center}
+#modal .cs-division .rank-icon-img {width:2.3em !important;height:2.3em !important;object-fit:contain}
+#modal .cs-division p {margin-top:2px}
+#modal .cs-roster {min-width:0}
+#modal .cs-list {
+  display:grid;
+  grid-template-rows:repeat(8,minmax(3.4em,auto));
+  gap:.3em;
+}
+#modal .cs-global .cs-list {grid-template-rows:repeat(5,minmax(6.25em,auto))}
+#modal .cs-list .cs-empty {grid-row:1/-1;align-self:center;text-align:center;font-style:italic}
+#modal .cs-window .cs-row {
+  --cs-pic:2.6em;
+  display:grid;
+  grid-template-columns:3em 3.55em minmax(0,1fr) 5.8em 5.6em;
+  align-items:center;
+  padding:.3em .85em .3em 0;
+  min-width:0;
+  background:#19263866;
+  border:1px solid #94a6c52b;
+  border-radius:4px;
+}
+#modal .cs-global .cs-row {
+  --cs-pic:4.15em;
+  grid-template-columns:3.2em 5.05em minmax(0,1fr) 5.8em 5.6em;
+}
+#modal .cs-window .cs-self {
+  border-color:#d5b15ec7;
+  background:linear-gradient(95deg,#46371f99,#35291a66);
+  box-shadow:inset 3px 0 #e5be6c;
+}
+#modal .cs-position {
+  display:grid;
+  place-items:center;
+  font:650 1em var(--cs-title);
+  color:#f1d698;
+}
+#modal .cs-medal {color:#f7d480}
+#modal .cs-row:nth-child(2) .cs-medal {color:#c5d7eb}
+#modal .cs-row:nth-child(3) .cs-medal {color:#d7a37b}
+#modal .cs-medal svg, #modal .cs-medal b {grid-area:1/1}
+#modal .cs-medal svg {width:1.95em;height:2.3em}
+#modal .cs-medal b {font:700 1em "Crimson Pro",Georgia,serif;transform:translateY(.17em)}
+#modal .cs-portrait {
+  flex:none;
+  width:var(--cs-pic);
+  height:var(--cs-pic);
+  border-radius:7px;
+  background:#111824;
+  border:2px solid var(--cs-tier,#c5bfae);
+  box-shadow:0 0 12px color-mix(in srgb,var(--cs-tier,#c5bfae) 22%,transparent);
+  overflow:hidden;
+}
+#modal .cs-portrait img {display:block;width:100%;height:100%;object-fit:cover}
+#modal .cs-identity {display:flex;flex-direction:column;align-items:start;min-width:0;gap:.4em}
+#modal .cs-identity>div {max-width:100%;gap:.5em}
+#modal .cs-name {
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font:650 .95em/1.25 var(--cs-title);
+  min-width:0;
+}
+#modal .cs-global .cs-identity .cs-name {font-size:1em}
+#modal .cs-self .cs-name {color:#ffde8b}
+#modal .cs-you {
+  flex:none;
+  font:700 .65em var(--cs-title);
+  color:#ffdf8f;
+  border:1px solid #e2b25270;
+  padding:1px 6px;
+  border-radius:3px;
+  background:#ffd47d10;
+}
+#modal .cs-stats {
+  display:flex;
+  flex-direction:column;
+  align-items:end;
+  gap:2px;
+  color:#94a7be;
+  white-space:nowrap;
+  padding-right:.25em;
+}
+#modal .cs-stats span {font-size:.8em}
+#modal .cs-stats span:first-child {font-size:.9em;color:#dbe3ec}
+#modal .cs-row strong {
+  text-align:right;
+  color:#ffde96;
+  font:680 1.25em/1.18 var(--cs-title);
+  padding-right:.2em;
+}
+#modal .cs-row strong small {display:block;font:600 .52em var(--cs-title);letter-spacing:.6px;color:#dfc998}
+#modal .cs-window .rank-badge.rank-md {
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center;
+  flex:none;
+  gap:.5em !important;
+  width:max-content !important;
+  max-width:100% !important;
+  height:auto !important;
+  min-height:2.25em !important;
+  padding:.25em .78em .25em .5em !important;
+  font:650 .7em/1 var(--cs-title) !important;
+  letter-spacing:normal !important;
+  border-width:1px !important;
+  border-radius:5px !important;
+}
+#modal .cs-window .rank-badge-svg {display:none !important}
+#modal .cs-window .rank-badge .rank-badge-label {
+  display:flex !important;
+  align-items:center;
+  flex-direction:row !important;
+  gap:.28em;
+  font:inherit !important;
+  color:color-mix(in srgb,currentColor 65%,white) !important;
+  white-space:nowrap;
+}
+#modal .cs-window .rank-badge .rank-badge-line {font:inherit !important}
+#modal .cs-window .rank-badge :is(.rank-badge-icon,.rank-icon-img) {
+  width:1.64em !important;
+  height:1.64em !important;
+  object-fit:contain;
+}
+
+#modal .cs-panel {
+  display:flex;
+  align-items:center;
+  flex-direction:column;
+  min-width:0;
+  background:linear-gradient(180deg,#172537,#0a1521);
+  border-radius:4px;
+  border:1px solid #c7ac6566;
+  overflow:hidden;
+  text-align:center;
+}
+#modal .cs-window .cs-cover {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  width:100%;
+  height:8.75em;
+  padding-top:1.15em;
+  margin-bottom:3.05em;
+  background:linear-gradient(#08111ecf,#0c183544 70%,#0c182ae0),url("../../optimized/backgrounds/ingamebackgrouds_igb3.jpg") center/cover;
+  border-bottom:1px solid #d4b8747a;
+}
+#modal .cs-cover h3 {
+  font:650 .9em/1.2 var(--cs-title);
+  letter-spacing:.1em;
+  color:#ffdf9b;
+  text-shadow:0 1px 4px #101219;
+}
+#modal .cs-cover .cs-portrait {
+  --cs-pic:6.4em;
+  position:absolute;
+  bottom:-2.25em;
+  outline:2px solid #e0b869;
+  outline-offset:.25em;
+  border:3px solid #101321;
+  box-shadow:0 0 0 .35em #0b111c;
+  border-radius:50%;
+}
+#modal .cs-panel>.cs-name {
+  font-size:1.4em;
+  color:#ffedc2;
+  max-width:93%;
+  margin-bottom:.32em;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.1;
+}
+#modal .cs-window .cs-rating {font:680 1.95em/1.2 var(--cs-title);margin:.48em 0;color:var(--cs-gold)}
+#modal .cs-rating small {font-size:.52em}
+#modal .cs-places {
+  justify-content:center;
+  border-block:1px solid #c1a56c55;
+  width:86%;
+  padding:1em 0;
+  color:var(--cs-soft);
+  font:600 .85em/1.2 var(--cs-title);
+}
+#modal .cs-places div {width:50%}
+#modal .cs-places div+div {border-left:1px solid var(--cs-line)}
+#modal .cs-places b {display:block;font-size:1.58em;color:#f4e7c6;margin-top:.26em}
+#modal .cs-window .cs-progress {width:85%;display:grid;gap:.6em;text-align:left;margin:auto 0;padding:.75em 0}
+#modal .cs-progress>div:first-child {color:#b4cfe3;font:600 .75em var(--cs-title)}
+#modal .cs-progress b {color:#84ddcf;font-size:1.2em}
+#modal .cs-progress p {font-size:.85em}
+#modal .cs-rail {height:.3em;background:#b9c5cf33}
+#modal .cs-rail span {display:block;height:100%;position:relative;background:linear-gradient(90deg,#4e9e9d,#9ef2dc)}
+#modal .cs-rail span:after {
+  content:"";
+  position:absolute;
+  right:-.15em;
+  top:-.05em;
+  background:#cfffee;
+  width:.4em;
+  height:.4em;
+  transform:rotate(45deg);
+  box-shadow:0 0 10px #afffee;
+}
+@container (max-width: 780px) {
+  #modal .cs-window {padding:1.1em}
+  #modal .cs-window .cs-split {grid-template-columns:minmax(0,1fr)}
+  #modal .cs-panel {display:grid;grid-template-columns:28% 1fr 1fr;grid-template-rows:auto auto auto;gap:.5em;padding:.8em}
+  #modal .cs-window .cs-cover {grid-row:1/4;height:100%;min-height:10em;margin:0;padding-top:.6em}
+  #modal .cs-cover .cs-portrait {--cs-pic:5em;bottom:1em}
+  #modal .cs-panel>.cs-name {font-size:1.15em;justify-self:center;margin:0}
+  #modal .cs-panel .rank-badge {justify-self:center}
+  #modal .cs-window .cs-rating {margin:0;font-size:1.55em;grid-column:2}
+  #modal .cs-places {grid-row:1/3;grid-column:3;justify-self:center;width:100%;padding:.5em 0}
+  #modal .cs-window .cs-progress {grid-row:3;grid-column:3;width:96%;padding:.25em}
+}
+@container (max-width: 550px) {
+  #modal .cs-window {font-size:12px}
+  #modal .cs-window h1 {font-size:1.15em}
+  #modal .cs-window button {padding:0 .65em}
+  #modal .cs-window .cs-picker {padding:.55em .35em}
+  #modal .cs-picker .cf-icon, #modal .cs-window header .cf-icon {display:none}
+  #modal .cs-division h2 {font-size:1em}
+  #modal .cs-division .rank-icon-img {width:2em !important;height:2em !important}
+  #modal .cs-window .cs-row {grid-template-columns:2.35em 3.6em minmax(0,1fr) 5em 4em;--cs-pic:3em;padding-right:.35em}
+  #modal .cs-window .cs-name {white-space:normal;overflow-wrap:anywhere}
+  #modal .cs-window .cs-identity .rank-badge-label {white-space:normal}
+  #modal .cs-window .cs-panel {display:flex}
+  #modal .cs-window .cs-cover {min-height:9.5em}
+  #modal .cs-window footer div {gap:.5em}
+}

@@ -1,0 +1,9 @@
+/.gradle/
+/.idea/
+/local.properties
+**/build/
+/gameassets/src/main/assets/
+/app/src/main/assets/
+/app/src/main/res/drawable-nodpi/launcher.png
+*.keystore
+*.jks

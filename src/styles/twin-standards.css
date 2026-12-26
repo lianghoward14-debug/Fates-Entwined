@@ -1,0 +1,150 @@
+/* Keep the existing modal lifecycle and preload hooks. The Headmaster handoff
+   uses the same modal class but provides its own layout. */
+html body #modal.match-overview-modal:has(.twin-match){
+  inset:0!important;padding:0!important;background:#040710!important;backdrop-filter:none!important;
+}
+html body #modal.match-overview-modal:has(.twin-match) :is(.modal,#modal-body){
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
+  max-width:none!important;max-height:none!important;padding:0!important;margin:0!important;overflow:hidden!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;
+  transform:none!important;animation:none!important;clip-path:none!important;backdrop-filter:none!important;
+}
+html body #modal.match-overview-modal:has(.twin-match) :is(#modal-title,#modal-acts),
+html body #modal.match-overview-modal:has(.twin-match) .modal::after{display:none!important}
+.twin-match{
+  position:absolute;inset:0;isolation:isolate;container-type:size;
+  --twin-gold:#f3cf83;--u:min(100cqw / 1920,100cqh / 1080);
+  color:#fff6e3;font:500 1rem/1.25 Cinzel,var(--font-body);text-shadow:0 2px 8px #03040ad4;
+  user-select:none;text-align:center;
+}
+.twin-landscape,.twin-match::before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.twin-match::before{
+  content:"";z-index:-1;
+  background:linear-gradient(0deg,#041022f5 1%,#061932de 16%,#08172942 38%,transparent 76%,#051329a6 100%);
+}
+.twin-match svg{display:block;stroke:currentColor;stroke-width:1.5;fill:none}
+.twin-heading,.twin-lineup,.twin-setting{position:absolute;left:50%;transform:translateX(-50%)}
+.twin-heading{top:calc(67 * var(--u));width:calc(640 * var(--u));text-shadow:0 1px 6px #052339}
+.twin-brand,.twin-mode,.twin-role,.twin-area,.twin-match .match-preload-status{
+  text-transform:uppercase;letter-spacing:.23em;font-size:calc(17 * var(--u));line-height:1.2;font-weight:650
+}
+.twin-brand{color:#fff4df;font-size:calc(22 * var(--u));letter-spacing:.34em;text-indent:.34em}
+.twin-mode,.twin-area{
+  display:flex;align-items:center;justify-content:center;gap:calc(20 * var(--u));font-size:calc(18 * var(--u))
+}
+.twin-mode{margin-top:calc(22 * var(--u))}
+.twin-mode::before,.twin-mode::after,.twin-area::before,.twin-area::after{
+  content:"";width:calc(65 * var(--u));height:1px;background:currentColor;opacity:.78
+}
+.twin-lineup{
+  top:0;width:min(100%,177.78cqh);display:flex;align-items:flex-start;justify-content:space-between;
+  padding-inline:calc(122 * var(--u))
+}
+.twin-player{
+  --accent:#79ebf1;--cloth:#06364b;
+  position:relative;width:calc(446 * var(--u));aspect-ratio:444 / 845;
+  filter:drop-shadow(0 12px 14px #040b1ba8)
+}
+.twin-opponent{--accent:#ff94a6;--cloth:#60172e}
+.twin-player::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:var(--cloth) url('../../assets/ui/twin-standards-banner.svg?v=3') center / 100% 100% no-repeat;
+  clip-path:polygon(.68% 0,99.32% 0,99.32% 82.72%,50% 99.18%,.68% 82.72%)
+}
+.twin-portrait{position:relative;width:calc(227 * var(--u));aspect-ratio:1;margin:calc(144 * var(--u)) auto 0}
+.twin-portrait::before{
+  content:"";position:absolute;inset:-27.5%;
+  background:url('../../assets/ui/twin-standards-laurels.svg') center / contain no-repeat
+}
+.twin-face{
+  position:relative;width:100%;height:100%;background:#17253a;overflow:hidden;border-radius:50%;
+  border:calc(4 * var(--u)) solid #111825;
+  box-shadow:0 0 0 calc(2 * var(--u)) var(--twin-gold),0 0 0 calc(9 * var(--u)) #08122480,0 0 0 calc(10 * var(--u)) #ffdb8c
+}
+.twin-face img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.twin-details{margin:calc(63 * var(--u)) calc(36 * var(--u)) 0}
+.twin-role{color:var(--accent)}
+.twin-name{
+  margin-top:calc(11 * var(--u));font-size:calc(40 * var(--u));font-weight:700;
+  line-height:1.15;text-wrap:balance;overflow-wrap:anywhere
+}
+.twin-name.twin-medium{font-size:calc(35 * var(--u))}
+.twin-name.twin-long{font-size:calc(28 * var(--u))}
+.twin-rank{ position:relative;top:-2px;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 15%,transparent),inset 0 0 0 100px color-mix(in srgb,currentColor 5%,transparent);display:flex;align-items:center;justify-content:center;gap:calc(12 * var(--u));margin-top:calc(17 * var(--u));
+  width:fit-content;max-width:100%;margin-inline:auto;box-sizing:border-box;
+  border:1px solid;border-radius:calc(7 * var(--u));padding:calc(4 * var(--u)) calc(15 * var(--u));
+  letter-spacing:.013em;font-size:calc(22 * var(--u));font-weight:600
+}
+.twin-details:has(.twin-bonus) .twin-rank{margin-top:calc(12 * var(--u))}
+.twin-rank img{width:calc(33 * var(--u));height:auto;filter:drop-shadow(0 1px 3px #0408138a)}
+.twin-elo{
+  display:flex;align-items:center;justify-content:center;margin-top:calc(11 * var(--u));
+  letter-spacing:.08em;font-size:calc(18 * var(--u));font-weight:600;white-space:nowrap
+}
+.twin-level::before{
+  display:inline-block;content:"";width:.28em;height:.28em;margin:0 1em;vertical-align:middle;
+  background:currentColor;opacity:.72;transform:rotate(45deg)
+}
+.twin-elo b{font-weight:700;font-size:1.09em;letter-spacing:.03em}
+.twin-bonus{margin-top:calc(8 * var(--u));color:var(--twin-gold);font:italic 600 calc(21 * var(--u))/1.2 var(--font-body)}
+.twin-vs{
+  position:absolute;top:calc(429 * var(--u));left:50%;transform:translate(-50%,-50%);
+  display:grid;place-items:center;color:#ffe5a4;filter:drop-shadow(0 3px 9px #09122987)
+}
+.twin-vs::before{
+  content:"";position:absolute;width:calc(199 * var(--u));aspect-ratio:1;box-sizing:border-box;z-index:-1;
+  transform:rotate(45deg);background:#081a2df2;border:calc(3 * var(--u)) double var(--twin-gold);
+  box-shadow:0 0 0 calc(5 * var(--u)) #05131ecf,0 0 0 calc(7 * var(--u)) #ffde90;
+  outline:1px solid #cba568;outline-offset:calc(-13 * var(--u))
+}
+.twin-vs svg{width:calc(85 * var(--u))}
+.twin-vs span{margin-top:calc(4 * var(--u));font:600 calc(67 * var(--u))/1 Cinzel,serif;letter-spacing:-.055em;padding-right:.045em}
+.twin-setting{bottom:calc(112 * var(--u));width:calc(1130 * var(--u));text-wrap:balance}
+.twin-area{color:var(--twin-gold)}
+.twin-place{
+  font-size:calc(53 * var(--u));line-height:1.15;font-weight:600;
+  max-width:calc(985 * var(--u));margin:calc(13 * var(--u)) auto 0
+}
+.twin-divider{width:calc(340 * var(--u));margin:calc(1 * var(--u)) auto calc(8 * var(--u));color:var(--twin-gold)}
+.twin-rule{font:450 calc(27 * var(--u))/1.25 var(--font-body)}
+.twin-match #match-preload-panel{
+  position:absolute;inset:auto calc(238 * var(--u)) calc(50 * var(--u));margin:0;width:auto;
+  display:flex;flex-flow:row;align-items:center;gap:calc(26 * var(--u));
+}
+.twin-match .match-preload-copy{min-height:0}
+.twin-match #match-preload-status{
+  color:inherit;letter-spacing:.18em;font-size:calc(16 * var(--u));white-space:nowrap;
+}
+.twin-match .twin-progress{min-width:calc(60 * var(--u));color:var(--twin-gold);font-size:calc(16 * var(--u))}
+.twin-progress b{font-size:calc(22 * var(--u));font-weight:600;margin-right:2px}
+.twin-match .match-preload-bar{
+  height:calc(3 * var(--u));border:0;border-radius:0;box-shadow:none;flex:1;background:#ffedbf40;overflow:visible;
+}
+.twin-match #match-preload-fill{position:relative;background:var(--twin-gold);box-shadow:0 0 12px #ffc8686b;border-radius:0}
+.twin-match #match-preload-fill::before{
+  position:absolute;content:"";top:50%;right:0;transform:translate(50%,-50%);background:#fff3c6;
+  width:calc(18 * var(--u));height:calc(24 * var(--u));clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)
+}
+
+/* Leave a separate strip for the heading in narrower windows. */
+@container (max-aspect-ratio: 6/5){
+  .twin-match > *{--u:min(100cqw / 1260,100cqh / 1530)}
+  .twin-heading{top:4%;width:94%}
+  .twin-lineup{top:14%;width:100%;padding-inline:calc(45 * var(--u))}
+  .twin-vs{--u:min(100cqw / 1660,100cqh / 1940)}
+  .twin-setting{width:90%;bottom:11%}
+  .twin-place{font-size:calc(46 * var(--u))}
+  .twin-rule{font-size:calc(30 * var(--u))}
+  .twin-match #match-preload-panel{left:8%;right:8%;bottom:4%}
+}
+@container (max-aspect-ratio: 2/3){
+  .twin-brand{font-size:calc(44 * var(--u))}
+  .twin-mode,.twin-area,.twin-match #match-preload-status,.twin-match .twin-progress,.twin-progress b{font-size:calc(29 * var(--u))}
+  .twin-role{font-size:calc(26 * var(--u))}
+  .twin-elo{font-size:calc(23 * var(--u))}
+  .twin-rank{font-size:calc(25 * var(--u))}
+  .twin-rule{font-size:calc(39 * var(--u))}
+  .twin-setting{bottom:14%}
+  .twin-lineup{top:17%}
+}
+

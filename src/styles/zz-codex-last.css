@@ -28927,8 +28927,8 @@ html body #s-challenger #coll-grid .canvas-card-grid-sheen-sweep{
 }
 
 @keyframes fateJeweledFrame{
-  0%,100%{filter:none;opacity:.82}
-  48%{filter:drop-shadow(0 0 2px rgba(255,210,72,.25));opacity:1}
+  0%,100%{opacity:.82}
+  48%{opacity:1}
 }
 @keyframes fateConstellationTwinkle{
   0%,100%{opacity:.18;filter:brightness(.9)}

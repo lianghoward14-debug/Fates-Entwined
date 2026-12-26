@@ -263,8 +263,12 @@
     }
     if(!game.classList.contains('match-ui-v19-live'))game.classList.add('match-ui-v19-live');
     if(!game.classList.contains('svg-board-v20-live'))game.classList.add('svg-board-v20-live');
-    ['my-name','opp-name','turn-hud-turn','turn-hud-timer','turn-hud-player','my-deck-count','my-discard-count','act-hint'].forEach(k=>copyText(root,k));
     const handState=invoke('getFateGameState')||window.FATE_GAME_STATE;
+    const watching=game.classList.contains('warfront-team-spectator');
+    ['my-name','opp-name','turn-hud-turn','my-deck-count','my-discard-count','act-hint'].forEach(k=>copyText(root,k));
+    if(!watching){copyText(root,'turn-hud-timer');copyText(root,'turn-hud-player');}
+    setText(root.querySelector('.codex-v19-player-you .codex-v19-identity small'),watching?'WATCHING':'YOU');
+    setText(root.querySelector('.codex-v19-player-opp .codex-v19-identity small'),watching?'OPPONENT':'YOUR OPPONENT');
     const visibleAlly=handState?._fourPlayer
       ? window.getFourPlayerVisiblePlayer?.(handState._fourPlayerLocalSeat===3?1:0)
       : window.getLiveFourPlayerVisiblePlayer?.(Number(handState?._onlinePlayerIndex));
@@ -277,12 +281,19 @@
     const turnCountText=root.querySelector('[data-text="turn-hud-turn"]');
     const clockMatch=(clockText?.textContent||'').match(/\d+\s*:\s*\d+/);
     if(clockText&&clockMatch)setText(clockText,clockMatch[0].replace(/\s/g,''));
+    if(watching){
+      const clock=window.fateAuthorityV3Beta?.readTurnClock?.(handState?._onlineRoomCode,handState?.turn,handState?.currentPlayer);
+      const coin=handState?.phase==='coin';
+      setText(clockText,!coin && clock ? Math.floor(clock.remaining/60)+':'+String(clock.remaining%60).padStart(2,'0') : 'LIVE');
+      const player=handState?.players?.[handState?.currentPlayer];
+      setText(root.querySelector('[data-text="turn-hud-player"]'),coin?'TURN ORDER':(player?.name||'Player')+"'s turn");
+    }
     copyHtml(root,'my-stat');copyHtml(root,'opp-stat');
     const raw=invoke('getPerspectivePlayerIndex'),authorityView=currentAuthoritativeView(),projectedSelf=Number(authorityView?.playerIndex),self=Number.isInteger(projectedSelf)?projectedSelf:(Number.isInteger(Number(raw))?Number(raw):0),rival=self===0?1:0;
     const turnState=authorityView?.state||(invoke('getFateGameState')||window.FATE_GAME_STATE||{}),activePlayer=Number(turnState?.activePlayer??turnState?.currentPlayer),turnNumber=Number(turnState?.turn??turnState?.turnNumber??0),turnSoundKey=[String(turnState?.matchId||turnState?._onlineRoomCode||'local'),turnNumber,activePlayer].join(':');
     if(game.classList.contains('active')&&Number.isFinite(activePlayer)&&root._lastTurnOwnershipSoundKey!==turnSoundKey){
       root._lastTurnOwnershipSoundKey=turnSoundKey;
-      if(activePlayer===self){
+      if(activePlayer===self && !watching){
         playTurnStartCue('turn-start:'+turnNumber+':'+activePlayer);
       }
     }

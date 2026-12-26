@@ -28,11 +28,18 @@ function fixture(morale, enabled = true) {
 for(const [morale,winner] of [[[100,0],0],[[0,100],1],[[0,0],-1]]) {
   const ctx=fixture(morale);
   assert.equal(ctx.endTurn(),false);
+  assert.equal(ctx.captured.length,0);
+  assert.equal(ctx.G._finalZoneRevealActive,true);
+  assert.equal(ctx.endTurn(),false);
+  assert.equal(ctx.timers.length,1);
+  ctx.timers.shift()();
+  assert.equal(ctx.reveals.length,1);
+  ctx.reveals[0].onComplete();
   assert.equal(ctx.captured.length,1);
   assert.equal(ctx.captured[0].winner,winner);
   assert.equal(ctx.captured[0].isDraw,winner===-1);
   assert.equal(ctx.G._endgameResolved,true);
-  assert.equal(ctx.timers.length,0,'morale defeat must not wait on zone reveal');
+  assert.equal(ctx.timers.length,0,'no second reveal after morale defeat');
   ctx.endTurn(); ctx.checkWin();
   assert.equal(ctx.captured.length,1,'repeated clicks must not award a second result');
 }

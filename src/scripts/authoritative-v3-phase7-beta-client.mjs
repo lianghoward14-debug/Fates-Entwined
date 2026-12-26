@@ -364,7 +364,11 @@ function applyServerMessage(message){
     // A UI failure must not close a healthy socket and repeatedly download the
     // full snapshot. Network decoding and board rendering have separate recovery.
     try{ activeScreen.render(networkAdapter.view()); }
-    catch(error){ console.error('[Fate Phase 7 Beta] board render failed; connection preserved', error); }
+    catch(error){
+      // A feed must retry this revision before acknowledging its sync token.
+      if(spectatingMatchId) throw error;
+      console.error('[Fate Phase 7 Beta] board render failed; connection preserved', error);
+    }
   }
 }
 
@@ -470,6 +474,7 @@ function disconnect({forget = false} = {}){
 }
 
 async function sendCommand(type, payload = {}){
+  if(spectatingMatchId) throw new Error('Spectators cannot issue match commands');
   if(containsForbiddenPostState(payload)){
     throw new Error('Phase 7 commands cannot contain client postState');
   }
@@ -754,10 +759,12 @@ async function mountGameScreen(options = {}){
   if(generation !== screenGeneration) return null;
   const currentUi = await waitForCurrentUiBridge();
   if(generation !== screenGeneration) return null;
+  if(options.canMount && !options.canMount()) return null;
   if(typeof options.beforeMount === 'function') options.beforeMount();
   const returnToWarfront=credential?.queueMode === 'warfront';
   activeScreen = currentUi.mount({
     adapter:networkAdapter,
+    onError:options.onError,
     onExit(){
       unmountGameScreen();
       if(typeof options.onExit === 'function') options.onExit();
@@ -793,14 +800,20 @@ function clearWarfrontSpectatorLabels(){
 }
 
 function stopSpectating({showWarfront = true} = {}){
+  const wasWatching=!!spectatingMatchId;
   spectatorGeneration += 1;
   if(spectatorPollTimer) clearTimeout(spectatorPollTimer);
   spectatorPollTimer = null;
   spectatingMatchId = '';
+  turnClock = null;
   unmountGameScreen();
   clearWarfrontSpectatorLabels();
   const game=globalThis.getFateGameState?.();
   if(game){
+    if(wasWatching && game._isSpectator){
+      game._phase7PendingPrompt=null;game._phase7PendingHandLimit=null;game._phase7Outcome=null;
+      for(const player of game.players || [])player.hand=[];
+    }
     game._isSpectator=false;game._onlineRole=null;game._onlinePlayerIndex=null;
     game.localPlayerIndex=null;game.viewerPlayerIndex=null;game._onlineRoomCode=null;
     game._onlineActionLogMode=false;game._phase7CurrentMultiplayer=false;
@@ -824,16 +837,18 @@ function enforceWarfrontSpectatorState(){
     if(!panel){
       panel=globalThis.document.createElement('aside');
       panel.id='warfront-spectator-panel';
-      panel.innerHTML='<span><i></i>LIVE WARFRONT FEED</span><b></b><em>Team perspective locked · read-only broadcast</em><button type="button">EXIT</button>';
+      panel.innerHTML='<span><i></i>LIVE WARFRONT FEED</span><b></b><em></em><button type="button">EXIT</button>';
       panel.querySelector('button')?.addEventListener('click',()=>stopSpectating());
       globalThis.document.body.appendChild(panel);
     }
-    const watched=state?.players?.[spectatorPerspective]?.name || `Teammate ${spectatorPerspective+1}`;
+    const watched=state?.players?.[spectatorPerspective]?.name || `Player ${spectatorPerspective+1}`;
     const label=panel.querySelector('b');if(label)label.textContent=`Watching ${watched}`;
+    panel.querySelector('em').textContent=state?.phase==='coin' ? 'Waiting for turn order'
+      : Array.isArray(state?.players?.[spectatorPerspective]?.hand) ? 'Perspective locked · Read only' : 'Public view · Hands hidden';
   }
 }
 
-async function startSpectating({matchId, playerIndex:requestedPerspective = 0} = {}){
+async function startSpectating({matchId, playerIndex:requestedPerspective = 0, canEnter = ()=>true} = {}){
   const id=String(matchId || '');
   if(!/^[A-Za-z0-9_-]{3,80}$/.test(id)) throw new Error('Invalid live Warfront match');
   stopSpectating({showWarfront:false});
@@ -841,39 +856,84 @@ async function startSpectating({matchId, playerIndex:requestedPerspective = 0} =
   const generation=++spectatorGeneration;
   spectatingMatchId=id;spectatorPerspective=Number(requestedPerspective)===1?1:0;playerIndex=spectatorPerspective;
   const current=()=>spectatingMatchId===id && spectatorGeneration===generation;
-  let spectatorSyncToken='';
+  let spectatorSyncToken='', failures=0, mounted=false;
+  const canMount=()=>current() && canEnter();
+  const schedule=()=>{
+    if(current()) spectatorPollTimer=setTimeout(poll,1100);
+  };
   const poll=async()=>{
-    if(!current())return;
-    if(globalThis.document?.hidden){spectatorPollTimer=setTimeout(poll,1100);return;}
+    if(!current())return false;
+    spectatorPollTimer=null;
+    if(mounted && globalThis.document?.hidden){schedule();return;}
     try{
       const snapshot=await matchmakingRequest(`/v3/beta/matches/${encodeURIComponent(id)}/spectator-snapshot?perspective=${spectatorPerspective}${spectatorSyncToken?'&since='+encodeURIComponent(spectatorSyncToken):''}`);
-      if(!current())return;
-      if(snapshot.unchanged && spectatorSyncToken && snapshot.syncToken===spectatorSyncToken){
-        spectatorPollTimer=setTimeout(poll,1100);return;
+      if(!current())return false;
+      if(!mounted && !canEnter()){stopSpectating({showWarfront:false});return false;}
+      const clock=snapshot.turnClock;
+      if(clock?.matchId===id && Number.isFinite(clock.remainingMs) && clock.remainingMs>=0){
+        turnClock={...clock,receivedAt:monotonicNow()};
+        globalThis.refreshAuthoritativeTurnTimer?.();
       }
-      const projected=clone(snapshot.state || {});
+      if(snapshot.unchanged && spectatorSyncToken && snapshot.syncToken===spectatorSyncToken){
+        failures=0;schedule();return;
+      }
+      const projected=clone(snapshot.state);
+      if(!Array.isArray(projected?.players) || projected.players.length!==2 || projected.matchId!==id){
+        throw new Error('Invalid Warfront snapshot');
+      }
       spectatorPerspective=Number(snapshot.playerIndex)===1?1:0;playerIndex=spectatorPerspective;
-      if(Array.isArray(projected.players))projected.players=projected.players.map((player,index)=>({...player,hand:index===spectatorPerspective?(player.hand||[]):[],deck:[]}));
+      // The board builds face-down cards from handCount when hand is absent.
+      projected.players.forEach((player,index)=>{
+        delete player.deck;
+        delete player.remainingDeck;
+        if(index!==spectatorPerspective)delete player.hand;
+      });
+      if(projected.pendingPrompt)projected.pendingPrompt.waitingForOpponent=true;
+      if(projected.pendingHandLimit)projected.pendingHandLimit.waitingForOpponent=true;
       applyServerMessage({...snapshot,kind:'snapshot',state:projected,legalCommands:[],privateActionCards:[]});
+      if(!current())return false;
+      if(!mounted){
+        const screen=await mountGameScreen({
+          canMount,
+          onExit:()=>{if(current())stopSpectating();},
+          // A synchronous bootstrap error can arrive before mount() returns its cleanup handle.
+          onError:()=>queueMicrotask(()=>{
+            if(!current())return;
+            stopSpectating();
+            globalThis.toast?.('Could not display this Warfront match. Please try again.');
+          })
+        });
+        if(!current())return false;
+        if(!screen){stopSpectating({showWarfront:false});return false;}
+        mounted=true;
+      }
+      failures=0;
       spectatorSyncToken=String(snapshot.syncToken||'');
       enforceWarfrontSpectatorState();
       // Keep the final result mounted until the spectator presses Return.
-      if(projected.outcome){spectatorPollTimer=null;return;}
+      if(!projected.outcome)schedule();
+      return true;
     }catch(error){
-      if(!current())return;
-      if(Number(error?.status)===404){globalThis.toast?.('That Warfront match has ended.');stopSpectating();return;}
-      if(Number(error?.status)===403){globalThis.toast?.('Only deployed teammates may spectate this match.');stopSpectating();return;}
+      if(!current())return false;
+      if(!mounted && !canEnter()){stopSpectating({showWarfront:false});return false;}
+      const status=Number(error?.status)||0;
+      if(mounted && (!status || status>=500 || status===408 || status===429) && ++failures<3){
+        schedule();return;
+      }
       console.warn('[Fate Phase 7 Beta] spectator refresh failed',error);
+      stopSpectating({showWarfront:mounted});
+      if(status===404 && !mounted)globalThis.refreshFateWarfrontState?.();
+      const reason={
+        401:'Your session expired. Sign in again to spectate.',
+        403:'You cannot spectate this Warfront match.',
+        404:'That Warfront match has ended.',
+        426:'Update the game to spectate this match.'
+      }[status];
+      globalThis.toast?.(reason || 'Could not connect to the live Warfront feed. Please try again.');
+      return false;
     }
-    spectatorPollTimer=setTimeout(poll,1100);
   };
-  await poll();
-  if(!current())return false;
-  await mountGameScreen({onExit:()=>{if(current())stopSpectating();}});
-  if(!current())return false;
-  enforceWarfrontSpectatorState();
-  activeScreen?.render(networkAdapter.view());
-  return true;
+  return poll();
 }
 
 globalThis.fateAuthorityV3Beta = Object.freeze({
@@ -909,6 +969,11 @@ globalThis.fateAuthorityV3Beta = Object.freeze({
     saveCredential(credential);
     return report();
   }
+});
+
+globalThis.addEventListener?.('fate-screen-changed',event=>{
+  if(!spectatingMatchId || !activeScreen)return;
+  if(!['s-game','s-win'].includes(event.detail?.to))stopSpectating({showWarfront:false});
 });
 
 async function resumeSavedMatch(){

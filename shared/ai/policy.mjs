@@ -179,8 +179,9 @@ export function chooseCommand(commands,projection,context={}){
   if(plan?.command?.type==='END_TURN' && context.canonicalState && !context.canonicalState.pendingPrompt
     && commands.some(c=>['SET_CARD','SET_CARD_FROM_DECK','CONSOLIDATE_CARD','ACTIVATE_EFFECT','SET_ADAPTIVE_TOKEN','FLIP_CARD','SUPPORT_COMPANY'].includes(c.type))){
     const currentBudget=Number(context.nodeBudget) || (context.difficulty==='easy'?240:context.difficulty==='extreme'?960:600);
-    if(currentBudget<Math.min(600,Number(context.maxNodeBudget)||4000)){
-      const checked=planDecision(commands,projection,{...context,nodeBudget:600,width:Math.max(12,Number(context.width)||0),onDecision:undefined,onPlanEvaluated:undefined});
+    const reviewCap=Math.min(600,Number(context.maxNodeBudget)||Number(context.nodeBudget)||4000);
+    if(currentBudget<reviewCap){
+      const checked=planDecision(commands,projection,{...context,nodeBudget:reviewCap,width:Math.max(12,Number(context.width)||0),onDecision:undefined,onPlanEvaluated:undefined});
       if(checked)plan=checked;
     }
   }

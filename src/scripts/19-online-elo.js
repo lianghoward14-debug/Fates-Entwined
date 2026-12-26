@@ -252,6 +252,7 @@
       photoURL:extra.photoURL || aiPhoto(ai),
       profileImg:extra.profileImg || extra.photoURL || aiPhoto(ai),
       elo:Math.max(100, Math.round(Number(extra.elo ?? ai?.elo ?? 600) || 600)),
+      ladderVersion:aiLadderVersion(ai),
       trueElo:Math.max(100, Math.round(Number(extra.trueElo ?? ai?.trueElo ?? ((Number(ai?.elo)||600)+200)) || 800)),
       wins,
       losses,
@@ -394,7 +395,7 @@
   }
   function dailyTrueEloFor(rec, day=currentDayKey()){
     const base = Math.max(100, Number(rec.trueElo || rec.elo + 200) || 800);
-    const variation = (hashInt(`${rec.name || rec.aiId}:${day}`) % 301) - 150;
+    const variation = (hashInt(`${rec.name || rec.aiId}:${day}`) % 101) - 50;
     return base + variation;
   }
   function aiWinChance(a,b, day=currentDayKey()){
@@ -563,8 +564,10 @@
           isMonthly:true,
           monthKey:seeded.monthKey,
           updatedAt:FO.serverTimestamp()
-        } : current;
-        if(needsSeedReset){
+        } : {...current};
+        const migrate = current.ladderVersion !== seeded.ladderVersion;
+        if(migrate) Object.assign(merged,{elo:seeded.elo,challengerElo:seeded.elo,trueElo:seeded.trueElo,ladderVersion:seeded.ladderVersion});
+        if(needsSeedReset || migrate){
           updates[`${basePath}/ai/${id}`] = merged;
           updates[`leaderboards/challenger/${id}`] = {...merged, updatedAt:FO.serverTimestamp()};
         }

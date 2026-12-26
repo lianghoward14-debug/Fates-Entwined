@@ -13,22 +13,29 @@ applyTutorialScriptedCards();
 this.plans=TUTORIAL_TURN_PLANS;
 this.cards=CARDS;
 `,context);
-let count=0;
+let count=0;const placed=new Map();
 for(let turn=0;turn<context.plans.length;turn++){
  context.G.turn=turn*2+1;context.G._tutorialActionIndex=0;
  if(turn)context.G.players[0].hand.push(context.G.players[0].deck.shift());
  for(const action of context.plans[turn].actions){
   assert.equal(context.tutorialCanEndTurn(),false);
   const before=context.G._tutorialActionIndex;
-  if(action.kind==='search'){
-   const options={searchSourceCardId:action.sourceId};
-   const choices=context.tutorialFilterCardPickerOptions(context.G.players[0].deck,options);
-   assert.equal(choices.length,1);assert.equal(choices[0].id,action.id);
-   assert.equal(options.minCount,1);assert.equal(options.allowCancel,false);
-   context.tutorialAfterDeckSearch(0,[]);assert.equal(context.G._tutorialActionIndex,before,'empty search must not advance');
-   context.G.players[0].deck=context.G.players[0].deck.filter(c=>c!==choices[0]);
-   context.G.players[0].hand.push(choices[0]);context.tutorialAfterDeckSearch(0,choices);
-   assert.match(context.cards.find(c=>c.id===action.sourceId).effect,/search/i);
+  if(action.kind==='activate'){
+   const card=placed.get(action.id);
+   assert(card);
+   assert(context.tutorialCanActivateBoardEffect(card,action.z,action.r,action.c));
+   for(const id of action.forceSearchIds){
+    const deck=context.G.players[0].deck;
+    const choices=context.tutorialFilterCardPickerOptions(deck,{});
+    assert.equal(choices.length,1);
+    assert.equal(choices[0].id,id);
+    const index=deck.indexOf(choices[0]);
+    assert(index>=0);
+    const found=deck.splice(index,1)[0];
+    context.G.players[0].hand.push(found);
+    context.tutorialAfterDeckSearch(0,[found]);
+   }
+   context.tutorialEvent('activateEffect',{card});
   }else{
    const card=context.G.players[0].hand.find(c=>c.id===action.id);assert.ok(card,'required card in hand: '+action.id);
    assert.equal(context.tutorialCanStartHandAction(card,action.kind),true);
@@ -36,15 +43,16 @@ for(let turn=0;turn<context.plans.length;turn++){
     assert.equal(context.tutorialCanPlaceCardAt(card,action.z,action.r,action.c),true);
     assert.equal(context.tutorialCanPlaceCardAt(card,action.z,0,action.c),false);
    }else{
-    assert.equal(card.cost,1);
+    assert.equal(card.cost,action.tributes.length);
     for(const t of action.tributes)assert.equal(context.tutorialCanSelectConsolidationTribute({card},t.z,t.r,t.c),true);
    }
    context.G.players[0].hand.splice(context.G.players[0].hand.indexOf(card),1);
+   placed.set(card.id,card);
    context.tutorialEvent(action.kind==='place'?'placeSupporter':'placeCharacter',{card});
   }
   assert.equal(context.G._tutorialActionIndex,before+1);count++;
  }
  assert.equal(context.tutorialCanEndTurn(),true);
 }
-assert.equal(count,8);
-console.log('Tutorial progression passed: all 3 turns, 8 actions, required cards, mandatory searches, placement guards, end-turn gates.');
+assert.equal(count,12);
+console.log('Tutorial progression passed: all 8 turns, 12 actions, required cards, mandatory searches, placement guards, end-turn gates.');

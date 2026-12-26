@@ -52,18 +52,18 @@ for(const owner of [0,1]){
   runCopy('ACTIVATE_EFFECT',{sourceIid:isaac.iid});
   runCopy('ANSWER_PROMPT',{promptId:s.pendingPrompt.promptId,selectedIids:[target.iid,isaac.iid]});
   const find=iid=>s.board.flat(3).find(card=>card?.iid===iid);
-  assert.equal(find(target.iid).currentFate,4,'Isaac target keeps +3');
-  assert.equal(find(isaac.iid).currentFate,5,'Isaac keeps his own +3');
-  assert.equal(find(r.iid).currentFate,8,'Rivera copies both Isaac gains');
+  assert.equal(find(target.iid).currentFate,5,'Isaac target keeps +4');
+  assert.equal(find(isaac.iid).currentFate,6,'Isaac keeps his own +4');
+  assert.equal(find(r.iid).currentFate,10,'Rivera copies both Isaac gains');
   place(1-owner,'11',0,2);
-  assert.equal(effectiveFate(s,find(target.iid)),7,'Louis aura still buffs the supporter');
-  assert.equal(find(r.iid).currentFate,11,'Rivera copies the new +3 Coordinator aura');
+  assert.equal(effectiveFate(s,find(target.iid)),8,'Anne aura still buffs the supporter');
+  assert.equal(find(r.iid).currentFate,13,'Rivera copies the new +3 Coordinator aura');
   applyOperation(c,{type:'SET_CARD_COUNTER',targetIid:isaac.iid,counterKey:'unrelated',value:1});
-  assert.equal(find(r.iid).currentFate,11,'unchanged continuous bonuses are not copied again');
+  assert.equal(find(r.iid).currentFate,13,'unchanged continuous bonuses are not copied again');
   const louis=find(s.board[0][row(1-owner)][2].iid);
   applyOperation(c,{type:'DISCARD_CARD',targetIid:louis.iid});
-  assert.equal(effectiveFate(s,find(target.iid)),4,'aura loss still applies normally');
-  assert.equal(find(r.iid).currentFate,11,'aura loss never reduces Rivera');
+  assert.equal(effectiveFate(s,find(target.iid)),5,'aura loss still applies normally');
+  assert.equal(find(r.iid).currentFate,13,'aura loss never reduces Rivera');
 }
 console.log('PASS Rivera copy: actual Isaac activation, both recipients retain gains, new Coordinator aura, no repeated copy and no copied losses in both seats.');
 const source=readFileSync(new URL('../../src/scripts/05-gameplay-core.js',import.meta.url),'utf8');

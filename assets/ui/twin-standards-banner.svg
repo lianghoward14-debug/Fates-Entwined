@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 444 845" fill="none" stroke="#ffe3a4" stroke-width="1.5">
+  <defs>
+    <linearGradient id="silk" x2="1" y2="0">
+      <stop stop-opacity=".45"/>
+      <stop offset=".17" stop-color="#fff" stop-opacity=".04"/>
+      <stop offset=".33" stop-opacity=".14"/>
+      <stop offset=".6" stop-color="#fff" stop-opacity=".03"/>
+      <stop offset=".87" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".12"/>
+    </linearGradient>
+    <path id="spark" fill="#ffe3a4" stroke="none" d="M0 -20Q2 -2 15 0Q2 2 0 20Q-2 2 -15 0Q-2 -2 0 -20Z"/>
+    <path id="corner" d="M33 651V682.7L71 706.7Z" stroke-linejoin="round"/>
+  </defs>
+  <path fill="url(#silk)" d="M3 0H441V699L222 838L3 699Z" stroke="none"/>
+  <path stroke-width="4" d="M7 0V697L222 833L437 697V0"/>
+  <path d="M17 0V691.5L222 821.2L427 691.5V0"/>
+  <path d="M25 0V687.1L222 811.7L419 687.1V0"/>
+  <use href="#corner"/>
+  <use href="#corner" transform="translate(444 0) scale(-1 1)"/>
+  <path d="M42 94L222 33L402 94M76 96L222 47L368 96" opacity=".58"/>
+  <use href="#spark" transform="translate(222 76) scale(.72)"/>
+  <use href="#spark" transform="translate(222 751) scale(1.15)"/>
+  <use href="#spark" transform="translate(194 739) scale(.44)"/>
+  <use href="#spark" transform="translate(250 739) scale(.44)"/>
+</svg>

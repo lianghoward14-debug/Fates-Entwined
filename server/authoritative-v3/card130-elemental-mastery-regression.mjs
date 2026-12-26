@@ -29,8 +29,8 @@ const next=state.players[0].hand.find(card=>card.id==='32');
 const result=act(4,'SET_CARD',{cardIid:next.iid,destination:{z:0,r:2,c:1}});
 assert.equal(state.board[0][2][0].currentFate,5);
 assert.equal(state.board[0][2][1].currentFate,2);
-assert.equal(state.board[0][0][0].currentFate,opponentBefore+1);
+assert.equal(state.board[0][0][0].currentFate,opponentBefore);
 assert(result.events.some(event=>event.type==='FATE_CHANGED'&&event.reason==='ELEMENTAL_MASTERY'));
 assert(collectTriggeredOperations(state,{type:'CARD_SET',cardIid:next.iid,playerIndex:0,consolidated:true})
   .some(operation=>operation.reason==='ELEMENTAL_MASTERY'),'a consolidation placement uses the same trigger');
-console.log('PASS card 130 declares two affiliations and buffs every mutable card in zone');
+console.log('PASS card 130 declares two affiliations and buffs only controlled cards in zone');

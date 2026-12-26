@@ -357,7 +357,7 @@
       const index = p.hand.indexOf(card);
       const revealed = isViewer || canRevealHandCard(g, card);
       if(revealed && window.isPoopHand?.(player)){
-        const mask={iid:card.iid,owner:player,id:'gorillatoken',img:'gorillatoken.png',name:'Gorilla Poop'};
+        const mask={iid:card.iid,owner:player,id:'gorillatoken',img:'tok13.png',name:'Gorilla Poop'};
         return Object.assign({index,revealed:true},cardPublicState(mask,viewer,{forceHidden:false}));
       }
       return revealed

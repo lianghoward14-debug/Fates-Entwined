@@ -4680,13 +4680,13 @@ function renderHand() {
     }
     const fate = getLiveCardFate(card);
     const masked=!spectatorHidden && window.isPoopHand?.(cp);
-    const runtimeImg = masked ? 'gorillatoken.png' : !spectatorHidden && card.img ? getRuntimeCardImageSrc(card.img, 'hand') : '';
+    const runtimeImg = masked ? 'tok13.png' : !spectatorHidden && card.img ? getRuntimeCardImageSrc(card.img, 'hand') : '';
     const handEffectRows = typeof getHandCardEffectModifiers === 'function' ? getHandCardEffectModifiers(card) : [];
     const handEffectSig = JSON.stringify(handEffectRows);
     const visualSig = [runtimeImg, card.img || '', card.name || '', card.aff || '', fate, handEffectSig].join('|');
     if(el.__fateHandVisualSig !== visualSig){
       el.__fateHandVisualSig = visualSig;
-      el.innerHTML=masked ? '<div class="bc-art"><img src="gorillatoken.png" alt="Gorilla Poop"></div>' : spectatorHidden ? '<div class="opp-card-back" aria-label="Hidden card"></div>' : `
+      el.innerHTML=masked ? '<div class="bc-art"><img src="tok13.png" alt="Gorilla Poop"></div>' : spectatorHidden ? '<div class="opp-card-back" aria-label="Hidden card"></div>' : `
         <div class="bc-art">${card.img?`<img src="${runtimeImg}" alt="${escapePlacementAnimHtml(card.name)}" decoding="async" loading="eager" fetchpriority="high" data-full-src="${getFullCardImageFallbackSrc(runtimeImg)}" onerror="this.onerror=null;this.src=this.dataset.fullSrc||'${runtimeImg}';">`:''}<span class="bc-ico" style="${card.img?'display:none':''}">${getAffIcon(card.aff)}</span></div>
         <div class="bc-fate">${fate}</div>
         <div class="bc-name">${escapePlacementAnimHtml(card.name)}</div>
@@ -6461,7 +6461,7 @@ function renderTopbarEffects() {
     });
   });
 
-  // Wojciech's Pierogi Counters — shown on their creator's side and grouped by lifetime.
+  // Wojciech's Pierogi Tokens — shown on their creator's side and grouped by lifetime.
   const pierogiLifetimeGroups = {0:{}, 1:{}};
   if(typeof forEachBoardCard === 'function') {
     forEachBoardCard(function(c){
@@ -6488,7 +6488,7 @@ function renderTopbarEffects() {
       label:'Pierogi Barrage',
       cardName:'Wojciech',
       cardAbility:'Pierogi Barrage',
-      cardEffect:total + ' Pierogi Counter' + (total === 1 ? ' created by this Wojciech occupies' : 's created by this Wojciech occupy') + ' the other player\'s field: ' + lifetimeDetails.join('; ') + '. Countdown advances only when that field\'s owner finishes a turn.',
+      cardEffect:total + ' Pierogi Token' + (total === 1 ? ' created by this Wojciech occupies' : 's created by this Wojciech occupy') + ' the other player\'s field: ' + lifetimeDetails.join('; ') + '. Countdown advances only when that field\'s owner finishes a turn.',
       owner:creator,
       extraClass:'effect-pill-pierogi',
       statusInstanceKey:'pierogi:' + creator
@@ -6522,7 +6522,7 @@ function renderTopbarEffects() {
         label: card ? card.ability : 'A Noble Effort at a Ballad',
         cardName: card ? card.name : 'Kvetka Svoboda',
         cardAbility: card ? card.ability : 'A Noble Effort at a Ballad',
-        cardEffect: 'A Noble Effort at a Ballad is active: your consolidations gain 3 Fate until you set a Supporter.',
+        cardEffect: 'A Noble Effort at a Ballad is active: your consolidations gain 3 Fate permanently until you set a Supporter.',
         printedEffect: card ? card.effect : 'Starting now, when you would consolidate a card, it gains 3 Fate, and this bonus continues until you set a Supporter.',
         owner: owner,
         extraClass: 'effect-pill-music',
@@ -7510,7 +7510,7 @@ function buildCardDetailTrackerHTML(card, viewerP, hideCard) {
     const opponentPlacements = Math.max(0, Math.floor(Number(counts[1 - owner]) || 0));
     label = 'Opponent Sets / Consolidations';
     value = String(opponentPlacements);
-    sub = 'Previous turn - ' + opponentPlacements + ' Pierogi Counter' + (opponentPlacements === 1 ? '' : 's');
+    sub = 'Previous turn - ' + opponentPlacements + ' Pierogi Token' + (opponentPlacements === 1 ? '' : 's');
   } else if(trackerId === 'bh02') {
     const triggers = Math.max(0, Math.floor(Number(card._joieProcCount) || 0));
     label = 'Thousand Reel Stare Triggers';
@@ -7579,7 +7579,7 @@ function refreshWojciechInformationBanners() {
     const valueEl = banner.querySelector('.cd-live-tracker-value');
     const subEl = banner.querySelector('.cd-live-tracker-sub');
     if(valueEl) valueEl.textContent = String(opponentPlacements);
-    if(subEl) subEl.textContent = 'Previous turn - ' + opponentPlacements + ' Pierogi Counter' + (opponentPlacements === 1 ? '' : 's');
+    if(subEl) subEl.textContent = 'Previous turn - ' + opponentPlacements + ' Pierogi Token' + (opponentPlacements === 1 ? '' : 's');
   });
 }
 
@@ -7716,9 +7716,52 @@ function discardBerkeleyHomelessWithHandCost(card, z, r, c, options = {}) {
   return true;
 }
 
+// Shared by the main modal, nested picker inspections and deck/campaign dialogs.
+function refinedCardInfoHTML(card, visual, {
+  cardArt, voiceButton = '', hidden = false, badges = '', details = '', inDeckCount
+}) {
+  const concealed = hidden || visual.isHidden;
+  const builder = inDeckCount != null;
+  const portrait = !concealed && (window.FateActivationBanner?.portraitFor?.(card)
+    || card.cinematicPortrait || visual.img);
+  const fate = builder
+    ? (typeof getPrintedFateLabel === 'function' ? getPrintedFateLabel(card) : (card.xFate ? 'X' : card.fate))
+    : visual.fate;
+  const cost = visual.cost > 0 ? ' (' + (visual.xCost ? 'X' : visual.cost) + ')' : '';
+  const pressure = !builder && !concealed ? window.getCardPressurePillHTML?.(card) || '' : '';
+  const esc = value => escapeHtml(String(value ?? ''));
+  return `
+    <div class="classic-card">
+      <div class="classic-title">
+        ${portrait ? `<img alt="" src="${esc(portrait)}" onerror="this.remove()">` : ''}
+        <span>${esc(visual.name)}</span>${concealed ? '' : voiceButton}
+      </div>
+      <div class="cd-wrap classic-content">
+        <div class="classic-rail"><div class="cd-img classic-art">${cardArt}</div></div>
+        <div class="classic-info">
+          <div class="classic-ability">
+            ${!concealed && badges ? '<span class="cd-status-badges">' + badges + '</span>' : ''}
+            <span>${esc(visual.ability)}</span>
+          </div>
+          <div class="classic-stats" data-card-affiliation="${esc(visual.aff)}">
+            <span>${esc(visual.type)}${esc(cost)}</span>
+            <span class="gold">${esc(fate)} Fate</span>
+            ${pressure}
+            <span class="affiliation">${esc(AFF_LABEL[visual.aff] || visual.aff)}</span>
+            <span>${esc(getCardRarityLabel(visual.rarity))}</span>
+            ${builder ? '<span class="gold">In deck: ' + esc(inDeckCount) + '</span>' : ''}
+          </div>
+          ${details}
+          <div class="classic-effect">${esc(visual.effect)}</div>
+          ${!concealed && card.flavor ? '<div class="classic-flavor">' + esc(card.flavor) + '</div>' : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
 function openCardDetail(card, fromHand=false, fromBoard=false) {
   if(card && fromHand && window.isPoopHand?.(G.currentPlayer) && G.players[G.currentPlayer].hand.some(c=>c.iid===card.iid)){
-    card={iid:card.iid,id:'gorillatoken',owner:card.owner,img:'gorillatoken.png',name:'Gorilla Poop',ability:'Disgusting!',effect:'This card replaces the visuals of all cards in your hand.'};
+    card={iid:card.iid,id:'gorillatoken',owner:card.owner,img:'tok13.png',name:'Gorilla Poop',ability:'Disgusting!',effect:'This card replaces the visuals of all cards in your hand.'};
   }
   if(fromBoard && typeof G !== 'undefined' && G && G._consolidating) return;
   if(!card){
@@ -7777,12 +7820,8 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
   const visual = getCardVisualData(card, viewerP, {boardPos});
   const modalEl = document.getElementById('modal');
   const modalBox = document.querySelector('#modal .modal');
-  // Keep the legacy card-information window throughout the main-menu UIs.
-  // The modern chrome is reserved for card inspection during an active match.
-  const activeScreen = document.querySelector('.screen.active');
-  const useModernCardDetail = !!(activeScreen && activeScreen.id === 's-game');
-  if(modalEl) modalEl.classList.toggle('card-detail-overlay', useModernCardDetail);
-  if(modalBox) modalBox.classList.toggle('card-detail-modal', useModernCardDetail);
+  modalEl?.classList.add('card-detail-overlay');
+  modalBox?.classList.add('card-detail-modal');
   preloadCardDetailImage(card);
   const useCanvasArt = !!(visual.img && typeof window.renderCanvasImage === 'function' && window.HTMLCanvasElement);
   const cardArt = visual.img
@@ -7807,33 +7846,11 @@ function openCardDetail(card, fromHand=false, fromBoard=false) {
       <strong>${pierogiHandTurns} turn${pierogiHandTurns === 1 ? '' : 's'} remaining</strong>
       <span>It stays immune to all effects and cannot be discarded by your opponent.</span>
     </div>`;
-  const rarityLabel = getCardRarityLabel(visual.rarity);
-  body.innerHTML=`
-    <div class="cd-wrap">
-      <div class="cd-img">
-        ${cardArt}
-      </div>
-      <div class="cd-info">
-        <div class="cd-name cd-name-with-audio">
-          <span>${visual.name}</span>
-          ${voiceButton}
-          ${(moscowTenureBanner || lowMoraleExpiryBanner) ? '<span class="cd-status-badges">' + moscowTenureBanner + lowMoraleExpiryBanner + '</span>' : ''}
-        </div>
-        <div class="cd-ability">${visual.ability}</div>
-        <div class="cd-pills" data-card-affiliation="${escapeHtml(visual.aff || 'neutral')}">
-          <span class="pill type">${visual.type}${visual.cost>0?` (${visual.xCost?'X':visual.cost})`:''}</span>
-           <span class="pill fate">${visual.fate} Fate</span>
-          ${!hideCard && typeof window.getCardPressurePillHTML === 'function' ? window.getCardPressurePillHTML(card) : ''}
-           <span class="pill affiliation">${AFF_LABEL[visual.aff]||visual.aff}</span>
-          <span class="pill rarity">${rarityLabel}</span>
-        </div>
-        ${trackerHtml}
-        ${copiedPassiveBanner}
-        ${pierogiHandBanner}
-        <div class="cd-eff">${escapeHtml(visual.effect)}</div>
-        ${hideCard?'<div class="cd-flavor">?</div>':card.flavor?`<div class="cd-flavor">${card.flavor}</div>`:''}
-      </div>
-    </div>`;
+  body.innerHTML = refinedCardInfoHTML(card, visual, {
+    cardArt, voiceButton, hidden: hideCard,
+    badges: moscowTenureBanner + lowMoraleExpiryBanner,
+    details: trackerHtml + copiedPassiveBanner + pierogiHandBanner
+  });
   if(useCanvasArt) {
     const canvas = body.querySelector('.cd-img-canvas');
     if(canvas) requestAnimationFrame(()=>window.renderCanvasImage(canvas, visual.img, {mode:'contain', parent:canvas.parentElement, background:'#080910'}));
@@ -10803,8 +10820,6 @@ function showCardInfoOverlay(card) {
   var loreButton = (!visual.isHidden && typeof window.hasCardLorePage === 'function' && window.hasCardLorePage(card))
     ? '<button type="button" class="btn sm cio-lore">Lore</button>'
     : '';
-  var affLabel = (typeof AFF_LABEL !== 'undefined' && AFF_LABEL[visual.aff]) ? AFF_LABEL[visual.aff] : visual.aff;
-  var rarityLabel = getCardRarityLabel(visual.rarity);
   var copiedPassiveName = (String(card.id || '') === '37') ? (card._copiedPassiveName || card.copiedPassiveName || '') : '';
   var copiedPassiveEffect = (String(card.id || '') === '37') ? (card._copiedPassiveEffect || card.copiedPassiveEffect || '') : '';
   var copiedPassiveBanner = visual.isHidden ? '' : buildFrenchFusiliersCopyBannerHTML(copiedPassiveName, copiedPassiveEffect, visual) + buildWhisperTokenCopyBannerHTML(card) + buildTaylorCopyBannerHTML(card, visual);
@@ -10816,25 +10831,10 @@ function showCardInfoOverlay(card) {
   overlay.innerHTML =
     '<div class="card-info-overlay-backdrop"></div>'+
     '<div class="cio-modal">'+
-      '<div class="cio-title"><span>'+escapeHtml(visual.name)+'</span></div>'+
-      '<div class="cd-wrap">'+
-        '<div class="cd-img">'+cardArt+'</div>'+
-        '<div class="cd-info">'+
-          '<div class="cd-name cd-name-with-audio"><span>'+visual.name+'</span>'+voiceButton+((moscowTenureBanner||lowMoraleExpiryBanner)?'<span class="cd-status-badges">'+moscowTenureBanner+lowMoraleExpiryBanner+'</span>':'')+'</div>'+
-          '<div class="cd-ability">'+visual.ability+'</div>'+
-          '<div class="cd-pills" data-card-affiliation="'+escapeHtml(visual.aff || 'neutral')+'">'+
-             '<span class="pill type">'+visual.type+(visual.cost>0?' ('+(visual.xCost?'X':visual.cost)+')':'')+'</span>'+
-              '<span class="pill fate">'+visual.fate+' Fate</span>'+
-            (!visual.isHidden && typeof window.getCardPressurePillHTML === 'function' ? window.getCardPressurePillHTML(card) : '')+
-             '<span class="pill affiliation">'+affLabel+'</span>'+
-            '<span class="pill rarity">'+rarityLabel+'</span>'+
-          '</div>'+
-          trackerHtml+
-          copiedPassiveBanner+
-          '<div class="cd-eff">'+escapeHtml(visual.effect)+'</div>'+ 
-          (visual.isHidden ? '<div class="cd-flavor">?</div>' : card.flavor ? '<div class="cd-flavor">'+card.flavor+'</div>' : '')+
-        '</div>'+
-      '</div>'+
+      refinedCardInfoHTML(card, visual, {
+        cardArt, voiceButton, badges: moscowTenureBanner + lowMoraleExpiryBanner,
+        details: trackerHtml + copiedPassiveBanner
+      }) +
       '<div class="cio-acts">'+loreButton+'<button type="button" class="btn sm cio-close">Close</button></div>'+
     '</div>';
   overlay.querySelector('.card-info-overlay-backdrop').onclick = dismissCardInfoOverlay;
@@ -11035,6 +11035,7 @@ function showMariaDiscardBadge(targetCard, count, z, r, c) {
 
 
 const CINEMATIC_VOICELINES = Object.freeze({
+  '134': 'May fortune decide your fate',
   '137': 'Your time is at an end!',
   '138': 'Though we are small in stature, our bravery is beyond doubt!',
   '131': 'Unlimited Pooooower!',

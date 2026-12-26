@@ -424,25 +424,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   // Inject Fate icon into title
   const fateIconEl = document.getElementById('title-fate-icon');
   if(fateIconEl) fateIconEl.innerHTML = FATE_ICON;
-  // Global UI click sound for all .btn elements and deck builder cards
-  document.addEventListener('click',(e)=>{
-    // Differentiated click sounds for menu diversity
-    const el = e.target;
-    const btn = el.closest('.btn,.btn-buy');
-    const filter = el.closest('.db-filter');
-    const tab = el.closest('.ch-tab');
-    const card = el.closest('.db-mc,.mc,.coll-card,.pack-card-wrap,.db-deck-row');
-    if(btn){
-      const txt = (btn.textContent||'').toLowerCase().trim();
-      if(btn.classList.contains('danger')) playSfx('danger');
-      else if(txt.includes('play vs') || txt === 'start game') playSfx('playBtn');
-      else if(txt.includes('back')) playSfx('backBtn');
-      else playSfx('uiClick');
-    }
-    else if(filter) playSfx('categorySwitch');
-    else if(tab) playSfx('categorySwitch');
-    else if(card) playSfx('uiClick');
-  });
+  installMenuClickAudio();
   // Card hover sound (hand and board). Keep the tactile ping, but throttle it
   // so moving across dense board/hand cards does not stack loud click sounds.
   let _lastHoverIid = null;

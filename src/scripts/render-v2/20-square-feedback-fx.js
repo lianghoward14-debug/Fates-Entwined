@@ -46,11 +46,27 @@
     if(sets.size || clicks.size) frame = requestAnimationFrame(tick);
   }
   function wake(){ if(!frame) frame = requestAnimationFrame(tick); }
+  // Start directly over the chosen square. Contact coincides with the flash.
+  const contactMs=185, glowMs=320;
+  function settleSupporter(canvas){
+    canvas.animate([
+      {transform:'translateY(-9%) rotate(-4deg) scale(1.13)',opacity:0,easing:'ease-out'},
+      {transform:'translateY(-8%) rotate(-3deg) scale(1.1)',opacity:1,offset:.18,easing:'ease-in'},
+      {transform:'scale(.96)',offset:.5,easing:'ease-out'},
+      {transform:'scale(1.025)',offset:.72,easing:'ease-in-out'},
+      {transform:'none'}
+    ],{duration:contactMs*2});
+    canvas.animate([
+      {filter:'brightness(1.5) drop-shadow(0 0 2px #ffdf8c) drop-shadow(0 0 16px #ffcc55ba)'},
+      {filter:'brightness(1) drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent)'}
+    ],{easing:'cubic-bezier(.24,.64,.34,1)',delay:contactMs,duration:glowMs});
+  }
   function playSet(target, card, style){
     if(target && card && style==='hammer-lock') window.playSpecialPlacementSfx?.('free-set');
     if(!target || !card || reduced()) return false;
     sets.get(key(target))?.canvas?.remove();
-    sets.set(key(target), {start:performance.now(), iid:String(card.iid), target:{...target},style,duration:style==='hammer-lock'?hammerDuration:duration});
+    const supporter=!style && card.type==='Supporter' && !card.faceDown && !card.fishCounter && !card.counters?.fishCounter;
+    sets.set(key(target), {start:performance.now(), iid:String(card.iid), target:{...target},style,supporter,duration:supporter?contactMs+glowMs:style==='hammer-lock'?hammerDuration:duration});
     window.FateMatchRendererAdapter?.scheduleRender?.('square-feedback');
     wake();
     return true;
@@ -68,7 +84,7 @@
     const bounds=board.getBoundingClientRect(),sx=bounds.width/(board.__fateCssW||board.clientWidth||bounds.width),sy=bounds.height/(board.__fateCssH||board.clientHeight||bounds.height);
     // Corners stay inside the cell. Set padding covers the lifted card and
     // rotated seal, without allocating a large empty halo around every click.
-    const pad=isSet?Math.max(120,Math.min(rect.w,rect.h)*.85):12;
+    const pad=item.supporter?24:isSet?Math.max(120,Math.min(rect.w,rect.h)*.85):12;
     const w=rect.w+pad*2,h=rect.h+pad*2,dpr=Math.min(2,window.devicePixelRatio||1);
     if(!item.canvas){item.canvas=document.createElement('canvas');item.canvas.style.cssText='position:fixed;pointer-events:none;z-index:12980';item.canvas.setAttribute('aria-hidden','true');item.canvas.dataset.squareFeedback='true';document.body.appendChild(item.canvas);}
     const canvas=item.canvas;
@@ -88,6 +104,15 @@
     const rect=isSet?(hit.motionRect||hit.rect):(hit.visualRect||hit.rect),ctx=surface(item,rect,isSet);
     if(!ctx)return;
     if(!isSet){drawClick(ctx,item.target,rect);return;}
+    if(item.supporter){
+      ctx.drawImage(item.texture,rect.x-item.margin,rect.y-item.margin,rect.w+item.margin*2,rect.h+item.margin*2);
+      if(item.animatedCanvas!==item.canvas){
+        item.animatedCanvas=item.canvas;
+        item.start=performance.now();
+        settleSupporter(item.canvas);
+      }
+      return;
+    }
     const entry={...item.target,card:hit.card},p=pose(entry,rect);if(!p)return;
     drawSet(ctx,entry,rect);ctx.save();const cx=rect.x+rect.w/2,cy=rect.y+rect.h/2;
     ctx.translate(cx,cy+p.y);ctx.rotate(p.angle);ctx.scale(p.scale,p.scale);

@@ -123,9 +123,8 @@ function showScreen(id) {
 // ══════════════════════════════════════════════════════════════
 //  DECK BUILDER
 // ══════════════════════════════════════════════════════════════
-let dbFilter_ = 'all';
-let dbSearch_ = '';
-let _titleDeckBuilderMounted = false;
+let titleDeckGallery = null;
+let titleDeckComplete = false;
 
 function fateActiveScreenId() {
   return document.querySelector('.screen.active')?.id || '';
@@ -288,7 +287,7 @@ function isRetiredCardForBuilder(cardOrId) {
 function getActiveCardIdsForDeck(ids, targetCount = 40) {
   const activeIds = (ids || []).filter(id=>!isRetiredCardForBuilder(id) && CARDS.some(c=>c.id===id));
   if(activeIds.length >= targetCount) return activeIds.slice(0, targetCount);
-  const fillPool = sortCardsByArtNumber(CARDS.filter(c=>!isRetiredCardForBuilder(c) && c.rarity!=='star'));
+  const fillPool = sortCardsByArtNumber(CARDS.filter(c=>!c.deckToken && !isRetiredCardForBuilder(c) && c.rarity!=='star'));
   let i = 0;
   while(activeIds.length < targetCount && fillPool.length){
     activeIds.push(fillPool[i % fillPool.length].id);
@@ -297,96 +296,18 @@ function getActiveCardIdsForDeck(ids, targetCount = 40) {
   return activeIds.slice(0, targetCount);
 }
 
-function syncDeckBuilderHeader() {
-  const whoBtn = document.getElementById('db-who-btn');
-  const deckLabel = document.getElementById('db-deck-label');
-  if(whoBtn && whoBtn.textContent !== 'Player 1') whoBtn.textContent = 'Player 1';
-  if(deckLabel && deckLabel.textContent !== 'Deck List') deckLabel.textContent = 'Deck List';
-}
-
-function titleDeckBuilderDeckSig() {
-  const deck = G.dbCurrentPlayer===0 ? G.p1Deck : G.p2Deck;
-  return [G.dbCurrentPlayer, G._loadedPresetId || '', (deck || []).join(',')].join('|');
-}
-
-function titleDeckBuilderCollectionSig() {
-  return [dbFilter_, dbSearch_, titleDeckBuilderDeckSig()].join('|');
-}
-
-function syncTitleDeckBuilderPresetWarning() {
-  const pid = G._loadedPresetId;
-  if(pid && typeof PRESET_DECKS!=='undefined' && PRESET_DECKS[pid] && PRESET_DECKS[pid].builtin){
-    if(typeof showStarterDeckWarningBanner==='function') showStarterDeckWarningBanner();
-  } else {
-    if(typeof hideStarterDeckWarningBanner==='function') hideStarterDeckWarningBanner();
-  }
-}
-
-function ensureTitleDeckBuilderViews() {
-  if(!window.FateMenuViews) return;
-  window.FateMenuViews.register('titleDeckCollection', {
-    root: '#db-collection',
-    signature: titleDeckBuilderCollectionSig,
-    render: ()=>renderDBCollection(),
-    onFresh: ()=>refreshDBCollectionCounts()
-  });
-  window.FateMenuViews.register('titleDeckList', {
-    root: '#db-deck-list',
-    signature: titleDeckBuilderDeckSig,
-    render: ()=>renderDBDeck()
-  });
-}
-
 function showDeckBuilder() {
   G.dbCurrentPlayer = 0;
-  const previousSearch = dbSearch_;
-  dbSearch_ = '';
   showScreen('s-deck');
-  syncDeckBuilderHeader();
-  // Title deck builder is now P1-only. (Multiplayer deck selection will come later.)
-  const whoBtn = document.getElementById('db-who-btn');
-  if(whoBtn) whoBtn.style.display = 'none';
-  ensureTitleDeckBuilderViews();
-  const renderAll = ()=>{
-    if(!document.getElementById('s-deck')?.classList.contains('active')) return;
-    if(window.FateMenuViews) {
-      window.FateMenuViews.render('titleDeckCollection', {force:!!previousSearch});
-      window.FateMenuViews.render('titleDeckList');
-    } else {
-      renderDBCollection();
-      renderDBDeck();
-    }
-    syncTitleDeckBuilderPresetWarning();
-  };
-  requestAnimationFrame(renderAll);
-}
-
-function setDbSearch(value) {
-  dbSearch_ = String(value || '').trim().toLowerCase();
-  renderDBCollection();
+  titleDeckGallery = FateDeckGallery.mount(document.getElementById('s-deck'), false);
+  titleDeckGallery.reset();
+  renderDBDeck(true);
 }
 
 function showPresetPicker(vsAI) {
   if(typeof showPresetOverlay === 'function') showPresetOverlay(!!vsAI, 0);
   else if(typeof showScreen === 'function') showScreen('s-title');
 }
-
-function toggleDBPlayer() {
-  G.dbCurrentPlayer = 0;
-  syncDeckBuilderHeader();
-  renderDBCollection();
-  renderDBDeck();
-  toast('Title deck builder is Player 1 only.');
-}
-
-function dbFilter(el, f) {
-  dbFilter_ = f;
-  document.querySelectorAll('.db-filter').forEach(b=>b.classList.remove('active'));
-  el.classList.add('active');
-  renderDBCollection();
-}
-
-let _dbCollectionRenderSeq = 0;
 
 function getDeckCardCounts(deck) {
   const counts = Object.create(null);
@@ -396,136 +317,12 @@ function getDeckCardCounts(deck) {
   return counts;
 }
 
-function settleTitleDeckBuilderImages(root) {
-  const imgs = Array.from(root.querySelectorAll('.db-mc .mc-art img')).slice(0, 36);
-  if(!imgs.length) return Promise.resolve();
-  imgs.forEach(img=>{
-    img.loading = 'eager';
-    img.decoding = 'async';
-    img.setAttribute('fetchpriority', 'high');
-  });
-  const waitFor = imgs.map(img=>{
-    const src = img.currentSrc || img.getAttribute('src') || img.src;
-    if(!src) return Promise.resolve();
-    const preloader = new Image();
-    preloader.decoding = 'async';
-    preloader.loading = 'eager';
-    preloader.src = src;
-    if(preloader.complete && preloader.naturalWidth > 0) return Promise.resolve();
-    if(typeof preloader.decode === 'function') return preloader.decode().catch(()=>{});
-    return new Promise(resolve=>{
-      const done = ()=>resolve();
-      preloader.addEventListener('load', done, {once:true});
-      preloader.addEventListener('error', done, {once:true});
-    });
-  });
-  return Promise.race([
-    Promise.all(waitFor),
-    new Promise(resolve=>setTimeout(resolve, 420))
-  ]);
-}
-
 function renderDBCollection() {
-  const col = document.getElementById('db-collection');
-  if(!col) return;
-  const root = document.getElementById('s-deck');
-  const sig = titleDeckBuilderCollectionSig();
-  const searchEl = document.getElementById('db-search');
-  if(searchEl && searchEl.value !== dbSearch_) searchEl.value = dbSearch_;
-  const deck = G.dbCurrentPlayer===0 ? G.p1Deck : G.p2Deck;
-  const deckCounts = getDeckCardCounts(deck);
-  const rarities = ['star','square','triangle','circle'];
-  const cards = sortCardsByArtNumber(CARDS.filter(c=>!isRetiredCardForBuilder(c)).filter(c=>{
-    if(dbFilter_==='all') return true;
-    if(['Supporter','Initiator','Coordinator','Dauntless','Improvisor'].includes(dbFilter_)) return c.type===dbFilter_;
-    if(rarities.includes(dbFilter_)) return c.rarity===dbFilter_;
-    return c.aff===dbFilter_;
-  }).filter(c=>cardMatchesDeckBuilderSearch(c, dbSearch_)));
-  if(typeof renderCanvasDeckCollection === 'function') {
-    const entries = cards.map(c=>{
-      const count = deckCounts[c.id] || 0;
-      return {
-        card:c,
-        count,
-        title:`Click to view details. Right-click to add.\n${c.ability}`,
-        ariaLabel:c.name
-      };
-    });
-    if(renderCanvasDeckCollection(col, entries, {
-      align:'left',
-      virtualize:true,
-      lowScroll:true,
-      starSheen:true,
-      maxDpr:1,
-      hoverRedraw:false,
-      onClick:(card)=>openDeckBuilderCardDetail(card),
-      onContextMenu:(card)=>addToDeck(card.id)
-    })) {
-      _titleDeckBuilderMounted = true;
-      if(root) root.dataset.dbCollectionSig = sig;
-      if(window.FateMenuViews) window.FateMenuViews.markFresh('titleDeckCollection', sig);
-      return;
-    }
-  }
-  const renderSeq = ++_dbCollectionRenderSeq;
-  const scrollTop = col.scrollTop;
-  const fragment = document.createDocumentFragment();
-  cards.forEach(c=>{
-    const count = deckCounts[c.id] || 0;
-    const el = document.createElement('div');
-    el.className='mc db-mc'+(count>0?' in-deck':'')+(c.rarity==='star'?' star-card-db':'')+(c.rarity==='square'?' square-card-db':'');
-    el.dataset.cardId = c.id;
-    el.innerHTML=renderCardHTML(c, count);
-    // Click the card itself to open detail modal
-    el.onclick=()=>openDeckBuilderCardDetail(c);
-    // Right-click adds to deck (no more "+" UI).
-    el.oncontextmenu=(e)=>{e.preventDefault();addToDeck(c.id);};
-    el.title=`Click to view details. Right-click to add.\n${c.ability}`;
-    fragment.appendChild(el);
-  });
-  col.setAttribute('aria-busy', 'true');
-  settleTitleDeckBuilderImages(fragment).then(()=>{
-    if(renderSeq !== _dbCollectionRenderSeq) return;
-    col.classList.remove('canvas-card-grid-mode');
-    col.replaceChildren(fragment);
-    col.scrollTop = scrollTop;
-    col.removeAttribute('aria-busy');
-    refreshDBCollectionCounts();
-    _titleDeckBuilderMounted = true;
-    if(root) root.dataset.dbCollectionSig = sig;
-    if(window.FateMenuViews) window.FateMenuViews.markFresh('titleDeckCollection', sig);
-  });
+  titleDeckGallery?.refresh(true);
 }
 
-function refreshDBCollectionCounts() {
-  const root = document.getElementById('s-deck');
-  const deck = G.dbCurrentPlayer===0 ? G.p1Deck : G.p2Deck;
-  const deckCounts = getDeckCardCounts(deck);
-  if(typeof refreshCanvasDeckCollectionCounts === 'function' && refreshCanvasDeckCollectionCounts(document.getElementById('db-collection'), function(entry){
-    entry.count = deckCounts[entry.card.id] || 0;
-  })) {
-    if(root) root.dataset.dbCollectionSig = titleDeckBuilderCollectionSig();
-    if(window.FateMenuViews) window.FateMenuViews.markFresh('titleDeckCollection', titleDeckBuilderCollectionSig());
-    return;
-  }
-  document.querySelectorAll('#db-collection .db-mc[data-card-id]').forEach(el=>{
-    const id = el.dataset.cardId;
-    const count = deckCounts[id] || 0;
-    el.classList.toggle('in-deck', count > 0);
-    let limit = el.querySelector('.mc-limit');
-    if(count > 0){
-      if(!limit){
-        limit = document.createElement('div');
-        limit.className = 'mc-limit';
-        el.appendChild(limit);
-      }
-      limit.textContent = 'x' + count;
-    } else if(limit) {
-      limit.remove();
-    }
-  });
-  if(root) root.dataset.dbCollectionSig = titleDeckBuilderCollectionSig();
-  if(window.FateMenuViews) window.FateMenuViews.markFresh('titleDeckCollection', titleDeckBuilderCollectionSig());
+function dbFilter(el, filter) {
+  titleDeckGallery?.setFilter(filter);
 }
 
 // Open the detail modal from the deck builder, with add/remove actions
@@ -536,31 +333,11 @@ function deckBuilderCardInfoHtml(card,inDeckCount){
   const voiceButton = card.type !== 'Supporter'
     ? `<button type="button" class="card-voice-btn" aria-label="Play next card voice" onclick="event.stopPropagation(); if(typeof playCardInformationAudio==='function') playCardInformationAudio('${escapeHtml(card.id)}',this);">♪</button>`
     : '';
-  return `
-    <div class="cd-wrap">
-      <div class="cd-img">
-        ${cardArt}
-      </div>
-      <div class="cd-info">
-        <div class="cd-name cd-name-with-audio">
-          <span>${card.name}</span>
-          ${voiceButton}
-        </div>
-        <div class="cd-ability">${card.ability}</div>
-        <div class="cd-pills" data-card-affiliation="${escapeHtml(card.aff || 'neutral')}">
-          <span class="pill type">${card.type}${card.cost>0?` (${card.xCost?'X':card.cost})`:''}</span>
-          <span class="pill fate">${typeof getPrintedFateLabel === 'function' ? getPrintedFateLabel(card) : (card.xFate ? 'X' : card.fate)} Fate</span>
-          <span class="pill affiliation">${AFF_LABEL[card.aff]||card.aff}</span>
-          <span class="pill rarity">${getCardRarityLabel(card.rarity)}</span>
-          <span class="pill" style="border-color:var(--gold);color:var(--gold)">In deck: ${inDeckCount}</span>
-        </div>
-        <div class="cd-eff">${typeof escapeHtml === 'function' ? escapeHtml(String(card.effect || '')) : String(card.effect || '')}</div>
-        ${card.flavor?`<div class="cd-flavor">${card.flavor}</div>`:''}
-      </div>
-    </div>`;
+  return refinedCardInfoHTML(card, card, {cardArt, voiceButton, inDeckCount});
 }
 
 function openDeckBuilderCardDetail(card) {
+  resetModalChrome();
   const body = document.getElementById('modal-body');
   const activeDeck = G.dbCurrentPlayer===0 ? G.p1Deck : G.p2Deck;
   const inDeckCount = activeDeck.filter(id=>id===card.id).length;
@@ -596,98 +373,14 @@ function openDeckBuilderCardDetail(card) {
   document.getElementById('modal').classList.add('on');
 }
 
-function _buildDeckRowHTML(c, id, n) {
-  return `
-      <div class="db-deck-thumb-hi" style="width:88px;height:123px;flex-shrink:0;border-radius:5px;overflow:hidden;background:#0a0a0f;border:1px solid var(--border);box-shadow:0 10px 22px rgba(0,0,0,.58);">
-        ${c.img?`<img src="${c.img}" decoding="async" loading="eager" style="width:100%;height:100%;object-fit:contain;object-position:center center;image-rendering:auto;">`:''}
-      </div>
-      <div style="flex:1;min-width:0;overflow:hidden;">
-        <div style="font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'Cinzel',serif;color:#fff;letter-spacing:.03em;">${c.name}</div>
-        <div class="db-deck-type" style="font-size:.78rem;color:var(--dim);margin-top:.18rem;">${c.type}${c.cost>0?' ('+c.cost+')':''}</div>
-      </div>
-      <span class="db-row-actions">
-        <span class="db-row-qty">x${n}</span>
-        <span class="rm" onclick="event.stopPropagation();removeFromDeck('${id}')" title="Remove">Remove</span>
-      </span>`;
-}
-function renderDBDeck() {
+function renderDBDeck(refreshPool=false) {
   const deck = G.dbCurrentPlayer===0 ? G.p1Deck : G.p2Deck;
-  const list = document.getElementById('db-deck-list');
-  const cnt = document.getElementById('db-count');
-  if(!list || !cnt) return;
-  const root = document.getElementById('s-deck');
-  const sig = titleDeckBuilderDeckSig();
   for(let i=deck.length-1;i>=0;i--){
     if(isRetiredCardForBuilder(deck[i])) deck.splice(i,1);
   }
-  const counts = {};
-  deck.forEach(id=>{counts[id]=(counts[id]||0)+1;});
-  const entries = Object.entries(counts);
-  if(typeof renderCanvasDeckList === 'function' && window.FATE_USE_CANVAS_TITLE_DECK_LIST === true) {
-    const canvasEntries = entries.map(([id,n])=>{
-      const c = CARDS.find(x=>x.id===id);
-      if(!c) return null;
-      return {
-        id,
-        card:c,
-        count:n,
-        subtitle:`${c.type}${c.cost>0?' ('+(c.xCost?'X':c.cost)+')':''}`,
-        title:'Click to view details'
-      };
-    }).filter(Boolean);
-    if(renderCanvasDeckList(list, canvasEntries, {
-      onOpen:(card)=>openDeckBuilderCardDetail(card),
-      onRemove:(id)=>removeFromDeck(id),
-      removeLabel:'Remove'
-    })) {
-      const ok = deck.length===40;
-      if(ok && !cnt._completePlayed){ cnt._completePlayed=true; if(typeof playSfx==='function') playSfx('deckComplete'); }
-      if(!ok) cnt._completePlayed=false;
-      cnt.textContent = deck.length+' / 40 cards';
-      cnt.className='db-count'+(ok?' ok':'');
-      _titleDeckBuilderMounted = true;
-      if(root) root.dataset.dbDeckSig = sig;
-      if(window.FateMenuViews) window.FateMenuViews.markFresh('titleDeckList', sig);
-      return;
-    }
-  }
-  const existingRows = list.children;
-  const existingById = new Map();
-  for(let i=0;i<existingRows.length;i++){
-    const row = existingRows[i];
-    if(row._deckCardId) existingById.set(row._deckCardId, row);
-  }
-  const newIds = new Set(entries.map(e=>e[0]));
-  for(const [id, row] of existingById){
-    if(!newIds.has(id)) row.remove();
-  }
-  entries.forEach(([id,n])=>{
-    const c = CARDS.find(x=>x.id===id);
-    if(!c) return;
-    const existing = existingById.get(id);
-    if(existing){
-      const badge = existing.querySelector('.db-row-qty') || existing.querySelector('.rm')?.previousElementSibling;
-      if(badge && badge.textContent !== 'x'+n) badge.textContent = 'x'+n;
-      if(!list.contains(existing)) list.appendChild(existing);
-      return;
-    }
-    const row = document.createElement('div');
-    row.className='db-deck-row';
-    row.style.cssText='cursor:pointer;display:flex;align-items:center;gap:.7rem;padding:.15rem;';
-    row._deckCardId = id;
-    row.innerHTML = _buildDeckRowHTML(c, id, n);
-    row.onclick = ()=>openDeckBuilderCardDetail(c);
-    row.title = 'Click to view details';
-    list.appendChild(row);
-  });
-  const ok = deck.length===40;
-  if(ok && !cnt._completePlayed){ cnt._completePlayed=true; if(typeof playSfx==='function') playSfx('deckComplete'); }
-  if(!ok) cnt._completePlayed=false;
-  cnt.textContent = deck.length+' / 40 cards';
-  cnt.className='db-count'+(ok?' ok':'');
-  _titleDeckBuilderMounted = true;
-  if(root) root.dataset.dbDeckSig = sig;
-  if(window.FateMenuViews) window.FateMenuViews.markFresh('titleDeckList', sig);
+  if(deck.length===40 && !titleDeckComplete && typeof playSfx==='function') playSfx('deckComplete');
+  titleDeckComplete = deck.length===40;
+  titleDeckGallery?.refresh(refreshPool);
 }
 
 function addToDeck(id) {
@@ -708,8 +401,6 @@ function addToDeck(id) {
   deck.push(id);
   if(G.dbCurrentPlayer===0) G.p1Deck=deck; else G.p2Deck=deck;
   if(typeof playSfx==='function') playSfx('deckAdd');
-  if(typeof hideStarterDeckWarningBanner==='function') hideStarterDeckWarningBanner();
-  refreshDBCollectionCounts();
   renderDBDeck();
 }
 
@@ -719,16 +410,12 @@ function removeFromDeck(id) {
   if(idx>-1) deck.splice(idx,1);
   if(G.dbCurrentPlayer===0) G.p1Deck=deck; else G.p2Deck=deck;
   if(typeof playSfx==='function') playSfx('deckRemove');
-  if(typeof hideStarterDeckWarningBanner==='function') hideStarterDeckWarningBanner();
-  refreshDBCollectionCounts();
   renderDBDeck();
 }
 
 function clearDeck() {
   if(G.dbCurrentPlayer===0) G.p1Deck=[]; else G.p2Deck=[];
   G._loadedPresetId = null;
-  if(typeof hideStarterDeckWarningBanner==='function') hideStarterDeckWarningBanner();
-  renderDBCollection();
   renderDBDeck();
 }
 
@@ -737,7 +424,7 @@ function autoFillDeck() {
   deck.length=0;
   G._loadedPresetId = null;
   // Fill with supporters first, then some character cards
-  const activeCards = CARDS.filter(c=>!isRetiredCardForBuilder(c));
+  const activeCards = CARDS.filter(c=>!c.deckToken && !isRetiredCardForBuilder(c));
   const supporters = activeCards.filter(c=>c.type==='Supporter');
   const chars = activeCards.filter(c=>c.type!=='Supporter');
   let starUsed = false;
@@ -757,8 +444,6 @@ function autoFillDeck() {
     if(deck.length>=40) break;
   }
   if(G.dbCurrentPlayer===0) G.p1Deck=deck; else G.p2Deck=deck;
-  if(typeof hideStarterDeckWarningBanner==='function') hideStarterDeckWarningBanner();
-  renderDBCollection();
   renderDBDeck();
 }
 
@@ -781,9 +466,6 @@ function importIdsToTitleDeckBuilder(ids, meta = {}) {
   G.dbCurrentPlayer = 0;
   G.p1Deck = deck;
   G._loadedPresetId = null;
-  dbFilter_ = 'all';
-  dbSearch_ = '';
-  if(typeof hideStarterDeckWarningBanner === 'function') hideStarterDeckWarningBanner();
   if(typeof closeModal === 'function') closeModal();
   showDeckBuilder();
   const name = String(meta.name || 'Public deck');

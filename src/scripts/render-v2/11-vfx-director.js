@@ -1385,13 +1385,14 @@
       cssH:Number(opts.cssH) || 1,
       dpr:Number(opts.dpr) || 1
     };
-    tick(started);
+    const frame = tick(started);
     const effectsCtx = opts.effectsCtx || null;
     const particleCtx = opts.particleCtx || null;
     const topEffectsCtx = opts.topEffectsCtx || null;
     const aboveBoard = p => !!(topEffectsCtx && (p.fracture || p.consolidationStyle || ['PLAY_CARD','DECK_TO_BOARD','SET_CONFIRM','SET_DRAG_LAND'].includes(p.recipeType)));
+    const shake = activeScreenShakeOffset();
+    let drewTop = false;
     if(effectsCtx){
-      const shake = activeScreenShakeOffset();
       effectsCtx.save();
       effectsCtx.translate(shake.x, shake.y);
       activePrimitives.forEach(function(p){
@@ -1402,11 +1403,11 @@
       effectsCtx.restore();
     }
     if(topEffectsCtx){
-      const shake = activeScreenShakeOffset();
       topEffectsCtx.save();
       topEffectsCtx.translate(shake.x, shake.y);
       activePrimitives.forEach(function(p){
         if(p.layer !== 'top' && !aboveBoard(p)) return;
+        drewTop = true;
         topEffectsCtx.save();
         if(aboveBoard(p) && opts.boardViewport){
           const v=opts.boardViewport;
@@ -1436,7 +1437,8 @@
     } else {
       clearVfxWakeTimer();
     }
-    return report();
+    // The match adapter collects its own report after drawing all layers.
+    return opts.skipReport ? {drewTop, drewParticles:frame.activeParticles > 0} : report();
   }
 
   function hasActiveEffects(){
@@ -1483,6 +1485,7 @@
   }
 
   function report(){
+    const ghostCount = domGhostCount();
     const pool = window.FateVfxParticlePool && typeof window.FateVfxParticlePool.report === 'function'
       ? window.FateVfxParticlePool.report()
       : {active:0, lastParticleMs:0, particlesAllocated:0, particlesReused:0, droppedEffects:0};
@@ -1516,7 +1519,7 @@
       },
       ownership:{
         domGhostsAllowed:false,
-        domGhostsActive:domGhostCount(),
+        domGhostsActive:ghostCount,
         usesCanvasEffects:true,
         usesDomMotionFallback:false,
         mirrorsToAnimationTimeline:false
@@ -1572,8 +1575,8 @@
         baseRequests:texture.stats && texture.stats.baseRequests,
         hitRate:texture.stats && texture.stats.baseRequests ? Math.round((texture.stats.baseHits / texture.stats.baseRequests) * 1000) / 10 : null
       } : null,
-      pass:domGhostCount() === 0,
-      blockers:domGhostCount() === 0 ? [] : ['dom-ghosts-active']
+      pass:ghostCount === 0,
+      blockers:ghostCount === 0 ? [] : ['dom-ghosts-active']
     };
   }
 

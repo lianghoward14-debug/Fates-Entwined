@@ -1,0 +1,281 @@
+/* Chosen AI — keep the title screen and its existing modal backdrop. */
+html body #s-difficulty-overlay #difficulty-panel.rival-panel {
+  --rival-gold: #f8dc91;
+  --rival-heading: 'Cinzel', serif;
+  display: block !important;
+  width: min(1210px, 96vw) !important;
+  max-width: none !important;
+  height: auto !important;
+  max-height: 96vh !important;
+  max-height: 96dvh !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: auto !important;
+  background: radial-gradient(ellipse at top, #162132 0%, transparent 73%), linear-gradient(155deg, #0e121d, #05080f 85%) !important;
+  border: 1px solid #ae8b48 !important;
+  box-shadow: 0 20px 75px #000a, inset 0 0 0 4px #0b0f19, inset 0 0 0 5px #ac874d60 !important;
+  border-radius: 8px !important;
+  color: #fff1d5;
+}
+#s-difficulty-overlay #difficulty-panel.rival-panel::before,
+#s-difficulty-overlay #difficulty-panel.rival-panel::after { display: none !important; }
+
+.rival-carousel {
+  outline: none;
+  --portrait-lg: min(224px, 20vw, 25vh);
+  --portrait-md: min(147px, 13vw, 16.5vh);
+  --portrait-sm: min(109px, 9.5vw, 12.2vh);
+  position: relative;
+  isolation: isolate;
+  padding: 29px 30px 18px;
+  font: 17px/1.34 'Crimson Pro', Georgia, serif;
+  color: #fff0d4;
+  text-align: left;
+}
+.rival-carousel :is(h1, h2, p) { margin: 0; padding: 0; letter-spacing: 0; text-shadow: none; }
+.rival-carousel :is(h1, h2) {
+  color: #ffeead;
+  font: 700 30px/1.13 var(--rival-heading);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.rival-carousel h1 { font-size: 29px; letter-spacing: 1.1px; }
+.rival-carousel p { font: italic 19px/1.32 'Crimson Pro', Georgia, serif; color: #f1ece5; }
+.rival-carousel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--rival-gold);
+  font: 600 13px var(--rival-heading);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  outline-offset: 3px;
+}
+.rival-carousel button:disabled { opacity: .32; cursor: default; }
+.rival-carousel button:hover:enabled { color: #ffebc8; filter: brightness(1.18); }
+.rival-carousel button:focus-visible { outline: 2px solid #93e8ff; }
+.rival-header, .rival-title, .rival-trim, .rival-switch, .rival-ranks, .rival-orbit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.rival-header { position: relative; min-height: 49px; padding-bottom: 20px; }
+.rival-title, .rival-trim { color: #dab96b; }
+.rival-title > span, .rival-trim::before, .rival-trim::after {
+  content: '';
+  height: 1px;
+  width: 100px;
+  background: linear-gradient(90deg, transparent, #ccaa63);
+}
+.rival-title > span:last-child, .rival-trim::after, .rival-step[data-step="next"] svg { transform: rotate(180deg); }
+.rival-carousel .rival-back, .rival-carousel .rival-step {
+  min-width: 100px;
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid #af8a487d;
+  background: #070c15b8;
+  border-radius: 3px;
+  font-size: 12px;
+}
+.rival-header .rival-back { position: absolute; left: 0; top: 0; }
+
+.rival-showcase {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 35px 28px;
+  gap: 14px;
+  border: 1px solid #9b8148;
+  border-radius: 6px;
+  isolation: isolate;
+  overflow: hidden;
+  text-align: center;
+  background: linear-gradient(#060c18b3, transparent 46%, #080b16e6 72%, #050910 100%),
+    url('../../ingamebackgrouds/igb9.png') center/cover;
+}
+.rival-showcase::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid #ffd9744a;
+  pointer-events: none;
+  border-radius: 2px;
+}
+.rival-crest { display: flex; align-items: center; flex-direction: column; gap: 7px; }
+/* Keep the profile badge's translucent rank color legible over the landscape. */
+.rival-badge { position: relative; top: -4px; display: flex; background: #080d19eb; border-radius: 5px; }
+.rival-carousel .rival-badge .rank-badge.rank-lg {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 48px !important;
+  max-width: none !important;
+  padding: 6px 22px !important;
+  gap: 10px !important;
+  border: 1px solid currentColor !important;
+  border-radius: 5px !important;
+  box-shadow: 0 2px 15px #0002, inset 0 0 16px #ffffff08 !important;
+}
+.rival-carousel .rival-badge .rank-badge .rank-badge-label {
+  font: 600 16px/1.05 var(--rival-heading) !important;
+  color: color-mix(in srgb, currentColor 60%, white) !important;
+  white-space: nowrap !important;
+  letter-spacing: .4px !important;
+}
+.rival-carousel .rival-badge .rank-badge .rank-badge-icon,
+.rival-carousel .rival-badge .rank-badge .rank-icon-img,
+.rival-carousel .rival-ranks .rank-icon-img {
+  width: 37px !important;
+  height: 37px !important;
+  max-height: none !important;
+  max-width: none !important;
+  object-fit: contain;
+}
+.rival-carousel .rival-badge .rank-badge-svg { display: none; }
+.rival-meta, .rival-elo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 600 12px/1.25 var(--rival-heading);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #fff4cb;
+  text-shadow: 0 2px 5px black;
+}
+.rival-orbit {
+  gap: min(48px, 4vw);
+  margin: 19px 0 9px;
+  width: 100%;
+  touch-action: pan-y pinch-zoom;
+}
+.rival-orbit button { position: relative; border-radius: 50%; }
+.rival-orbit button:focus-visible { outline-offset: 7px; }
+.rival-orbit button[aria-pressed="true"] { z-index: 1; outline-offset: 20px; cursor: default; }
+.rival-face {
+  display: grid;
+  place-items: center;
+  width: var(--portrait-md);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 1.5px solid var(--rival-gold);
+  box-shadow: 0 0 0 4px #090e1a, 0 0 0 5px #ffd98d, 0 5px 16px #04070e9e;
+  background: #060a0e;
+}
+.rival-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rival-orbit [data-distance="2"] .rival-face { width: var(--portrait-sm); }
+.rival-orbit [data-distance="0"] .rival-face {
+  width: var(--portrait-lg);
+  border-width: 2px;
+  box-shadow: 0 0 0 4px #152032, 0 0 0 7px #ffd882, 0 0 0 13px #06111adc, 0 0 0 14px #f7e3a2, 0 8px 45px #060c1c;
+}
+.rival-orbit [data-distance="0"]::after, .rival-orbit [data-distance="0"]::before {
+  content: '';
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  background: #f7d684;
+  box-shadow: inset 0 0 0 4px #13202d, 0 0 0 2px #f7d684;
+  transform: rotate(45deg);
+  bottom: -16px;
+}
+.rival-orbit [data-distance="0"]::before { top: -16px; }
+/* Balance an even number of opponents without duplicating a portrait. */
+.rival-orbit:has(> button:nth-child(2):last-child)::after { content: ''; width: var(--portrait-md); }
+.rival-orbit:has(> button:nth-child(4):last-child)::after { content: ''; width: var(--portrait-sm); }
+.rival-info { display: grid; justify-items: center; gap: 9px; margin-top: 7px; text-shadow: 0 3px 9px #000; }
+.rival-info h2 { font-size: 32px; color: #fff2c3; text-shadow: 0 2px 7px #000; }
+.rival-info p { max-width: 760px; text-wrap: balance; }
+.rival-elo { padding: 4px 9px; letter-spacing: .9px; white-space: nowrap; color: #ffda85; font-size: 15px; }
+.rival-carousel .rival-empty { margin: 10vh auto; padding: 20px; background: #060c18db; }
+.rival-carousel .rival-play {
+  position: relative;
+  margin-top: 10px;
+  min-width: 224px;
+  height: 47px;
+  font-size: 15px;
+  color: #211906;
+  background: linear-gradient(#ffebaf,#dab058);
+  border: 1px solid #c6a05e;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 3px #d8b46a, inset 0 0 0 4px #6b4e20, 0 3px 21px #ffc04622;
+}
+.rival-carousel .rival-play:hover:enabled { color: #201a09; }
+.rival-play::before, .rival-play::after {
+  position: absolute;
+  content: '';
+  width: 4px;
+  height: 4px;
+  transform: rotate(45deg);
+  background: #674816;
+  top: calc(50% - 2px);
+  left: 18px;
+}
+.rival-play::after { left: auto; right: 18px; }
+.rival-switch { justify-content: space-between; padding: 18px 0 4px; }
+.rival-rule { flex: 1; height: 1px; background: linear-gradient(90deg,transparent,#b89a58a6,transparent); }
+.rival-ranks button { height: 48px; width: 54px; border-radius: 4px; border: 1px solid transparent; }
+.rival-ranks button[aria-pressed="true"] { background: var(--rank-bg); border-color: var(--rank-color); }
+
+@media (max-height: 840px), (max-width: 960px) {
+  .rival-carousel { padding: 20px 22px 14px; }
+  .rival-header { padding-bottom: 13px; min-height: 40px; }
+  .rival-showcase { padding: 15px 20px 17px; gap: 9px; }
+  .rival-switch { padding: 12px 0 0; }
+  .rival-info { gap: 4px; }
+  .rival-info h2 { font-size: clamp(21px, 3.3vw, 29px); }
+  .rival-info p { font-size: 17px; }
+  .rival-carousel .rival-play { height: 41px; margin-top: 5px; }
+}
+@media (max-width: 960px) {
+  .rival-title > span { display: none; }
+  .rival-title h1 { font-size: clamp(19px, 3.35vw, 27px); }
+  .rival-switch, .rival-ranks { gap: 6px; }
+  .rival-ranks button { width: 44px; height: 44px; }
+}
+@media (max-height: 650px) {
+  .rival-carousel { padding: 12px 18px; --portrait-lg: min(20vw, 21vh); --portrait-md: min(13vw, 14vh); --portrait-sm: min(9.5vw, 10vh); }
+  .rival-showcase { padding: 10px; gap: 5px; }
+  .rival-header { min-height: 34px; padding-bottom: 10px; }
+  .rival-title h1 { font-size: 22px; }
+  .rival-info h2 { font-size: 22px; }
+  .rival-crest, .rival-info { gap: 2px; }
+  .rival-carousel .rival-play { height: 35px; margin: 1px; }
+  .rival-carousel .rival-badge .rank-badge.rank-lg { min-height: 0 !important; padding: 1px 12px !important; }
+  .rival-switch { padding-top: 6px; }
+}
+@media (max-width: 740px) {
+  .rival-title > svg, .rival-rule { display: none; }
+  .rival-carousel { padding: 20px 14px 15px; }
+  .rival-header { justify-content: flex-end; padding-bottom: 14px; }
+  .rival-title h1 { font-size: clamp(15px, 4.5vw, 23px); }
+  .rival-carousel .rival-back, .rival-carousel .rival-step { min-width: 0; padding: 0 9px; gap: 4px; font-size: 11px; }
+  .rival-header .rival-back { top: -4px; }
+  .rival-showcase { padding: 20px 9px; gap: 12px; }
+  .rival-carousel .rival-badge .rank-badge.rank-lg { padding: 4px 9px !important; }
+  .rival-carousel .rival-badge .rank-badge .rank-badge-label { font-size: 14px !important; }
+  .rival-trim::before, .rival-trim::after { width: 55px; }
+  .rival-switch { flex-wrap: wrap; gap: 9px; }
+  .rival-ranks { gap: 2px; flex: 1; }
+  .rival-orbit { gap: 5vw; }
+  .rival-orbit [data-distance="0"] .rival-face { box-shadow: 0 0 0 3px #152032, 0 0 0 5px #ffd882, 0 0 0 8px #06111adc, 0 0 0 9px #f7e3a2; }
+  .rival-orbit [data-distance="0"]::before, .rival-orbit [data-distance="0"]::after { width: 10px; height: 10px; bottom: -11px; }
+  .rival-orbit [data-distance="0"]::before { top: -11px; }
+}
+@media (max-width: 550px) {
+  .rival-ranks { order: -1; flex: 1 0 100%; }
+  .rival-switch .rival-step { flex: 1; }
+  .rival-carousel { --portrait-lg: 21vw; --portrait-md: 12vw; --portrait-sm: 7.5vw; }
+  .rival-orbit { gap: 4.4vw; }
+  .rival-face { box-shadow: 0 0 0 2px #090e1a, 0 0 0 3px #ffd98d; }
+  .rival-meta { font-size: 10px; letter-spacing: 1.1px; }
+}

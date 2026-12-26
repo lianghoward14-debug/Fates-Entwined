@@ -65,7 +65,7 @@ function panel(scene,tag,body){
  const matchupHeader=/^Stage [0-9]+$/.test(tag);
  const d=document.createElement('dialog');
  d.style.cssText='padding:0;border:0;max-width:none;max-height:none;background:transparent;overflow:visible;margin:auto;position:fixed;inset:0;box-shadow:0 0 0 100vmax #0c09128a';
- const root=document.createElement('div').attachShadow({mode:'open'});
+ const root=document.createElement('div').attachShadow({mode:'open'});window.FateI18n?.watchScreen(root);
  d.append(root.host);
  root.innerHTML='<style>'+style+'</style><main><img class="scene" src="'+safe(scene)+'"><section><header><span>'+(matchupHeader?'<span style="font-size:1.65em;vertical-align:-.08em;margin-right:.48em">△</span>':'△　 ')+'ALPINE　 /　 Jeremiah’s Expedition</span>'+safe(tag)+'</header>'+body+'</section></main>';
  document.body.append(d);d.showModal();

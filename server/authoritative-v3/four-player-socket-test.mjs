@@ -23,6 +23,13 @@ try{
  async function waitFor(fn){for(let n=0;n<100;n++){if(fn())return;await new Promise(r=>setTimeout(r,50));}throw new Error('Timed out: '+logs+' '+JSON.stringify(views.map(v=>v.slice(-1))));}
  await waitFor(()=>views.every(v=>v.some(m=>m.kind==='snapshot')));
  for(let seat=0;seat<4;seat++){const v=views[seat].find(m=>m.kind==='snapshot');assert.equal(v.playerIndex,seat===3?1:0);assert.equal(v.state.players[v.playerIndex].id,'p'+seat);}
+ const opening=views[0].find(m=>m.kind==='snapshot');
+ if(opening.state.phase==='coin'){
+  const winner=opening.state.coinFlip.winner;
+  const captain=winner===1?3:(opening.state.fourPlayer.alliedCaptainSeat??0);
+  sockets[captain].send(JSON.stringify({kind:'command',command:{type:'CHOOSE_TURN_ORDER',payload:{goFirst:winner===0},matchId:opening.matchId,commandId:'order',expectedRevision:opening.revision}}));
+  await waitFor(()=>views.every(v=>v.some(m=>m.commandId==='order'&&m.kind==='accepted')));
+ }
  for(let seat=0;seat<3;seat++){
   const latest=views[seat].filter(m=>m.state).at(-1);
   sockets[seat].send(JSON.stringify({kind:'command',command:{type:'END_TURN',payload:{},matchId:latest.matchId,commandId:'end'+seat,expectedRevision:latest.revision}}));

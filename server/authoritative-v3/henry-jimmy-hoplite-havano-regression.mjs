@@ -14,15 +14,15 @@ function board(s,p,id,z=0,r=p?0:2,c=0,hidden=false){const i=s.players[p].hand.fi
 function command(s,p,type,payload){const result=reduceCommand(s,{commandId:'test:'+ ++serial,matchId:s.matchId,expectedRevision:s.revision,type,payload},{playerId:'p'+p});assert(result.ok,JSON.stringify(result.rejection));return result;}
 function flip(s,card){return command(s,0,'FLIP_CARD',{cardIid:card.iid});}
 const henry=defs.find(c=>c.id==='21'),jimmy=defs.find(c=>c.id==='bh18');
-assert.deepEqual([henry.fate,henry.cost,henry.type],[5,5,'Dauntless']);
+assert.deepEqual([henry.fate,henry.cost,henry.type],[0,5,'Dauntless']);
 assert.deepEqual([jimmy.fate,jimmy.cost,jimmy.type],[3,3,'Initiator']);
 for(const settings of [{},{pressureCardReworks:true,healthPressureSeals:true}]){
  const s=state(['21','32','32'],['10'],settings),h=board(s,0,'21');
- assert.equal(effectiveFate(s,h),5);
- s.players[0].discard.push(s.players[0].hand.pop());assert.equal(effectiveFate(s,h),7);
- s.players[0].discard.push(s.players[0].hand.pop());assert.equal(effectiveFate(s,h),9);
- s.players[0].hand.push(s.players[0].discard.pop());assert.equal(effectiveFate(s,h),7);
- h.statuses.push('EFFECTS_SUPPRESSED');assert.equal(effectiveFate(s,h),5);
+ assert.equal(effectiveFate(s,h),0);
+ s.players[0].discard.push(s.players[0].hand.pop());assert.equal(effectiveFate(s,h),2);
+ s.players[0].discard.push(s.players[0].hand.pop());assert.equal(effectiveFate(s,h),4);
+ s.players[0].hand.push(s.players[0].discard.pop());assert.equal(effectiveFate(s,h),2);
+ h.statuses.push('EFFECTS_SUPPRESSED');assert.equal(effectiveFate(s,h),0);
  assert.deepEqual(cardRule('21',s).timings,['PASSIVE']);
 }
 // Jimmy redraws only actual discards, respects immunity/replacement, and has no old cycle trigger.
@@ -86,7 +86,7 @@ assert.equal(calls,1);
 for(const id of ['10','21','35','36','53','65'])assert.equal(sandbox.isHavanoReactionSource({card:{id,owner:0},affectedOwners:[1]}),false);
 assert.equal(sandbox.isHavanoReactionSource({card:{id:'bh18',owner:0},affectedOwners:[1]}),true);
 const source={id:'62',owner:0};sandbox.executeReaction({type:'havano',card:{owner:1}},{card:source,sourceOwner:0});assert.equal(source._reactionSuppressed,undefined);assert.equal(source._effectNegatedByReaction,undefined);assert.equal(source.statuses,undefined);
-const browserHenry={id:'21',iid:'henry',type:'Dauntless',owner:0,currentFate:5,fate:5};
+const browserHenry={id:'21',iid:'henry',type:'Dauntless',owner:0,currentFate:0,fate:0};
 Object.assign(sandbox,{
  getFrenchFusiliersCopiedPassiveId:()=>'',frenchFusiliersCopies:()=>false,
  getSuperiorMarksMultiplier:()=>1,cardHasEffectType:(card,type)=>card.type===type,
@@ -95,9 +95,9 @@ Object.assign(sandbox,{
 });
 sandbox.G.board=[[[browserHenry]]];sandbox.G.players[0].discard=[{},{}];
 vm.runInContext(['cardActsAsPassive','getEffectiveFate'].map(fn).join('\n'),sandbox);
-assert.equal(sandbox.getEffectiveFate(browserHenry,0),9);
-sandbox.G.players[0].discard.pop();assert.equal(sandbox.getEffectiveFate(browserHenry,0),7);
-browserHenry.statuses=['EFFECTS_SUPPRESSED'];assert.equal(sandbox.getEffectiveFate(browserHenry,0),5);
+assert.equal(sandbox.getEffectiveFate(browserHenry,0),4);
+sandbox.G.players[0].discard.pop();assert.equal(sandbox.getEffectiveFate(browserHenry,0),2);
+browserHenry.statuses=['EFFECTS_SUPPRESSED'];assert.equal(sandbox.getEffectiveFate(browserHenry,0),0);
 const supportSource=fs.readFileSync(new URL('../../src/scripts/support-company.mjs',import.meta.url),'utf8');
 const supportSandbox=vm.createContext({window:{presentSupportCompanyUse:async()=>{},showSupportCompanyCategoryWindow:({categories,onSelect})=>onSelect(categories[0].id)},
  G:{players:[{hand:[]},{hand:[]}],_supportCompanyUses:[2,0],_supportCompanyOfferSeed:'parity-seed'},

@@ -970,7 +970,7 @@ export class FateAuthoritativeV3SinglePlayerScreen {
       const element = this.cardElement(card, 'fate-v3-hand-card');
       if(masked){
         const art=this.document.createElement('img');
-        art.src='gorillatoken.png';
+        art.src='tok13.png';
         art.alt='Gorilla Poop';
         art.style.cssText='width:100%;height:100%;object-fit:contain';
         element.replaceChildren(art);

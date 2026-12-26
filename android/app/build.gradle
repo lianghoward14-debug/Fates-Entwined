@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.howardliang.fatesentwined'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.howardliang.fatesentwined'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.39.95'
+    }
+    assetPacks = [':gameassets']
+    if (System.getenv('FATE_KEYSTORE')) {
+        signingConfigs {
+            upload {
+                storeFile file(System.getenv('FATE_KEYSTORE'))
+                storePassword System.getenv('FATE_STORE_PASSWORD')
+                keyAlias System.getenv('FATE_KEY_ALIAS')
+                keyPassword System.getenv('FATE_KEY_PASSWORD')
+            }
+        }
+        buildTypes.release.signingConfig = signingConfigs.upload
+    }
+}
+tasks.named('preBuild').configure {
+    doFirst {
+        if (!file('src/main/assets/index.html').exists() || !file('../gameassets/src/main/assets/1.png').exists())
+            throw new GradleException("Run node tools/prepare-android.cjs from the repository root first.")
+    }
+}

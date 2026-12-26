@@ -1,3 +1,4 @@
+import {landscapeRule} from './landscapes/registry.mjs';
 import {boardEntries, controllerOf, findCard} from './selectors.mjs';
 import {zoneScore} from './scoring.mjs';
 import {collectAnneNewPath} from './cards/anne-new-path.mjs';
@@ -397,7 +398,7 @@ export function collectTriggeredOperations(state, event){
       }
       if(state.landscapeId === 'igb3'
         && Number(state.landscapeState.targetZone) === Number(event.destination?.z)
-        && state.turn < 10
+        && state.turn < landscapeRule('igb3').beforeTurn
         && !consolidated.card.statuses?.includes('LANDSCAPE_BONUS:igb3')){
         operations.push({
           type:'CREATE_STATUS',
@@ -408,7 +409,7 @@ export function collectTriggeredOperations(state, event){
         operations.push({
           type:'MODIFY_FATE',
           targetIid:event.cardIid,
-          amount:4,
+          amount:landscapeRule('igb3').amount,
           sourceIid:'landscape:igb3',
           sourceController:Number(event.playerIndex),
           reason:'LANDSCAPE_IGB3_CONSOLIDATION_BONUS',

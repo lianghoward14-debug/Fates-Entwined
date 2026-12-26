@@ -13,7 +13,7 @@ function jsString(value) {
 }
 
 function getChallengerCardPool() {
-  return CARDS.filter(c=>!isRetiredChallengerCard(c));
+  return CARDS.filter(c=>!c.deckToken && !isRetiredChallengerCard(c));
 }
 
 function seedBuiltInPresets() {
@@ -70,7 +70,7 @@ function syncStarterPresetMetadata() {
           preset.description !== deck.description ||
           preset.theme !== deck.theme ||
           preset.starter !== true ||
-          preset.lockedStarter !== true ||
+          preset.lockedStarter === true ||
           preset.starterId !== deck.id
         )
       ){
@@ -79,7 +79,7 @@ function syncStarterPresetMetadata() {
         preset.description = deck.description;
         preset.theme = deck.theme;
         preset.starter = true;
-        preset.lockedStarter = true;
+        delete preset.lockedStarter;
         preset.starterId = deck.id;
         changed = true;
       }
@@ -256,6 +256,14 @@ function generateBooster3Pack() {
 }
 
 // Add owned cards to profile (called when opening a pack). Returns list of {cardId, isNew}.
+// Only store openings pass through here. Never alter campaign draft pools.
+function applyStoreTokenRolls(ids, random = Math.random) {
+  return ids.map(id => {
+    if (CARDS.find(card => card.id === id)?.rarity !== 'circle' || random() >= 0.10) return id;
+    return TOKEN_GALLERY[Math.floor(random()*TOKEN_GALLERY.length)].id;
+  });
+}
+
 function grantCardsToProfile(cardIds) {
   if(!USER_PROFILE.ownedCards) USER_PROFILE.ownedCards = {};
   const results = [];
@@ -272,6 +280,7 @@ function grantCardsToProfile(cardIds) {
 // ─── STARLIGHT ECONOMY ───
 // Pack cost and reward tuning.
 const PACK_COST_STARLIGHT = 100;
+const PROFILE_PACK_COST_STARLIGHT = 50;
 const BOOSTER2_COST_STARLIGHT = 150;
 const BOOSTER3_COST_STARLIGHT = 150;
 const BOOSTER4_COST_STARLIGHT = 150;
@@ -1512,7 +1521,7 @@ const AI_ONLY_RANDOM_DECKS = [
       "bh25",
       "bh25"
     ],
-    "reinforcementCost": 15,
+    "reinforcementCost": 19,
     "enabled": true,
     "sourcePublicDeckId": "nNbfvYwsoDfnvTHQhK4lwN5a2B22_1788692464430"
   },
@@ -1780,8 +1789,8 @@ function preloadChallengerAssets() {
   const srcs = new Set([
     'optimized/backgrounds/titlscreenbackgrounds_bg2.jpg',
     'optimized/backgrounds/titlscreenbackgrounds_bg3.jpg',
-    'play1.png',
-    'play2.png',
+    'ingamebackgrouds/igb7.png',
+    'ingamebackgrouds/igb3.png',
     'Illustration3.png',
     'icon.png',
     'booster1.png',
@@ -2357,7 +2366,6 @@ function getStarterDeckPreviewPreset(starterId) {
     faceCardId: deck.faceCardId,
     displayCardIds: deck.displayCardIds,
     starter: true,
-    lockedStarter: true,
     starterId: deck.id
   };
 }
@@ -2395,7 +2403,6 @@ async function pickStarterDeck(starterId) {
     faceCardId: deck.faceCardId,
     displayCardIds: deck.displayCardIds,
     starter: true,
-    lockedStarter: true,
     starterId: deck.id
   };
   profile.unopenedProfilePacks = (profile.unopenedProfilePacks||0) + 3;
@@ -2509,13 +2516,15 @@ function getChRendererForTab(tab) {
 function getChTabStateSig(tab) {
   const p = typeof USER_PROFILE !== 'undefined' ? USER_PROFILE : {};
   const presets = p.challengerPresets || {};
-  const cdbDeck = typeof _cdbDeck !== 'undefined' && Array.isArray(_cdbDeck) ? _cdbDeck.join(',') : '';
+  const cdbDeck = tab==='deckbuilder' ? _cdbCurrentDeckIds.join(',') : '';
   const cdbSaved = typeof _cdbCurrentDeckId !== 'undefined' ? (_cdbCurrentDeckId || '') : '';
   const base = [
     tab,
     p.starlight || 0,
     p.unopenedPacks || 0,
     p.unopenedBooster2Packs || 0,
+    p.unopenedBooster3Packs || 0,
+    p.unopenedBooster4Packs || 0,
     p.unopenedProfilePacks || 0,
     p.challengerElo || 600,
     Object.keys(presets).sort().map(k=>{
@@ -2523,7 +2532,7 @@ function getChTabStateSig(tab) {
       return k + ':' + (deck.name || '') + ':' + (deck.ids || []).join(',');
     }).join('|')
   ];
-  if(tab === 'store' || tab === 'collection') {
+  if(tab === 'store' || tab === 'collection' || tab === 'deckbuilder') {
     const owned = (window.FateChallengerAccess?.collection() || p.ownedCards || {});
     base.push(Object.keys(owned).sort().map(k=>k+':' + owned[k]).join(','));
   }
@@ -2595,7 +2604,7 @@ function switchChTab(tab, opts) {
   if(typeof window.closeLoreWindow === 'function') window.closeLoreWindow();
   if(typeof window.dismissCardInfoOverlay === 'function') window.dismissCardInfoOverlay();
   if(!options.warmup) {
-    if(typeof window.closeModal === 'function') window.closeModal();
+    if(typeof window.closeModal === 'function') window.closeModal({silent:tab === 'store' && !document.querySelector('#modal.on')});
     else document.getElementById('modal')?.classList.remove('on');
   }
   const forceLoreArchive = tab === 'lore';
@@ -2606,7 +2615,12 @@ function switchChTab(tab, opts) {
   }
   const sameTab = _currentChTab === tab;
   _currentChTab = tab;
-  document.querySelectorAll('.ch-tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===tab));
+  document.querySelectorAll('#s-challenger .ch-tab').forEach(button=>{
+    const active = button.dataset.tab === tab;
+    button.classList.toggle('active', active);
+    if(active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
   updateChTopbar();
   setChTabBackground(tab);
   const content = document.getElementById('ch-content');
@@ -2643,84 +2657,86 @@ function switchChTab(tab, opts) {
 
 function updateChTopbar() {
   const slVal = document.getElementById('ch-starlight-val');
-  const pkVal = document.getElementById('ch-packs-val');
   const eloVal = document.getElementById('ch-elo-val');
-  const slIcon = document.getElementById('ch-starlight-icon');
-  if(slVal && slVal.textContent !== String(USER_PROFILE.starlight || 0)) slVal.textContent = USER_PROFILE.starlight || 0;
-  if(pkVal && pkVal.textContent !== String(USER_PROFILE.unopenedPacks || 0)) pkVal.textContent = USER_PROFILE.unopenedPacks || 0;
+  const balance = Number(USER_PROFILE.starlight || 0).toLocaleString('en-US');
+  if(slVal && slVal.textContent !== balance) {
+    slVal.textContent = balance;
+    if(_currentChTab === 'store') window.FateChallengerStore.syncBalance();
+  }
   if(eloVal) {
-    const eloText = String(USER_PROFILE.challengerElo || 600);
+    const eloText = String(USER_PROFILE.challengerElo ?? 600);
     if(eloVal.textContent !== eloText) eloVal.textContent = eloText;
     eloVal.classList.toggle('four-digit-elo', eloText.length >= 4);
     eloVal.classList.toggle('three-digit-elo', eloText.length === 3);
   }
-  if(slIcon && slIcon.__fateStarlightIcon !== STARLIGHT_ICON) { slIcon.innerHTML = STARLIGHT_ICON; slIcon.__fateStarlightIcon = STARLIGHT_ICON; }
+  const profile = document.getElementById('cf-rank');
+  const elo = Number(USER_PROFILE.challengerElo ?? 600);
+  if(!profile) return;
+  const play = _currentChTab === 'play' && getChTabPane('play', false);
+  if(profile.dataset.elo === String(elo) && !play) return;
+  const info = getRankProgressInfo(elo);
+  if(profile.dataset.elo !== String(elo)){
+    const next = info.nextRank ? `${info.pointsToNext} ELO to ${info.nextRank.name}` : 'Top rank reached';
+    profile.innerHTML = `
+      <span class="cf-crest" aria-hidden="true"><img alt="" src="rankicons/${getRankIconIdByName(info.currentRank.name)}.png"></span>
+      <div class="cf-rank-name"><small>Current Rank</small><strong>${info.currentRank.name}</strong></div>
+      <div class="cf-progress">
+        <div><span>Division Progress</span><b>${info.progressPct}%</b></div>
+        <div class="cf-bar"><i style="width:${info.progressPct}%"></i></div>
+        <p>${next}</p>
+      </div>`;
+    profile.dataset.elo = String(elo);
+  }
+  // Play can stay mounted while the player visits the store or edits a deck.
+  if(play) updateChPlayRecord(play, info);
 }
 
-// ─── CHALLENGER PLAY TAB ───
+function updateChPlayRecord(pane, info) {
+  const division = pane.querySelector('.cf-position');
+  const history = pane.querySelector('.cf-record');
+  if(division) division.textContent = `#${info.divisionRank} / ${info.divisionSize}`;
+  if(history) history.textContent = `${Number(USER_PROFILE.challengerWins || 0)}W\u2002${Number(USER_PROFILE.challengerLosses || 0)}L`;
+}
+
 function renderChPlayTab(content) {
   content = resolveChRenderTarget(content, 'play');
   if(!content) return;
-  const presets = USER_PROFILE.challengerPresets || {};
-  const keys = Object.keys(presets);
-  const elo = USER_PROFILE.challengerElo || 600;
-  const rank = getRank(elo);
-  const rankInfo = typeof getRankProgressInfo === 'function' ? getRankProgressInfo(elo) : null;
-  const progressPct = rankInfo ? rankInfo.progressPct : 0;
-  const divisionCopy = rankInfo ? `Division Rank ${rankInfo.divisionRank} / ${rankInfo.divisionSize}` : '';
-  const nextRankCopy = rankInfo?.nextRank ? `${rankInfo.pointsToNext} ELO to ${rankInfo.nextRank.name}` : 'Top rank reached';
-  const eloDigits = String(elo).length;
-  const eloFitClass = eloDigits >= 4 ? ' is-four-digit' : (eloDigits === 3 ? ' is-three-digit' : '');
   content.innerHTML = `
-    <div class="ch-play-panel ch-play-v5" style="--rank-color:${rank.color};">
-      <section class="ch-v5-rank">
-        <div class="ch-v5-rank-combined">
-          <div class="ch-v5-rank-title"><span>Rank</span></div>
-          <div class="ch-v5-rank-badge">${renderRankBadge(elo,'lg')}</div>
-          <div class="ch-v5-elo-card">
-            <div class="ch-v5-elo${eloFitClass}">${elo}</div>
-            <div class="ch-v5-elo-label">ELO</div>
-          </div>
+    <div class="cf-play">
+      <div class="cf-fronts">
+        <div class="cf-battle cf-human">
+          <img src="${FATE_BACKGROUND_URL('ingamebackgrouds/igb7.png')}" alt="" draggable="false">
+          <span class="cf-caption">
+            <span class="cf-sigil"><svg class="cf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2l4 1 12 13-3 3L3 6zM14.3 20.5l6.2-6.2M18 18l4 4M21 2l-4 1-4 4.5m3.1 3.1L21 6zM8 11l-3 5 3 3 3-4M3.5 14.3l6.2 6.2M6 18l-4 4"/><path d="M1.8 20.3 3.7 22M22.2 20.3 20.3 22" stroke-width="2"/></svg></span>
+            <strong>Ranked Human</strong>
+            <span class="cf-description">Face another player and climb the ladder.</span>
+            <button type="button" class="cf-cta" onclick="chStartMatchmaking()">Find Match <svg class="cf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19m-7-6 7 6-7 6"/></svg></button>
+          </span>
         </div>
-        <div class="ch-v5-rank-meter">
-          <div class="ch-v5-meter-head"><span>Division Progress</span><b>${Math.round(progressPct)}%</b></div>
-          <div class="ch-v5-progress"><i style="width:${progressPct}%;"></i></div>
-          <div class="ch-v5-next">${nextRankCopy}</div>
+        <div class="cf-battle cf-ai">
+          <img src="${FATE_BACKGROUND_URL('ingamebackgrouds/igb3.png')}" alt="" draggable="false">
+          <span class="cf-caption">
+            <span class="cf-sigil"><svg class="cf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21h15l-1-3H6zM8 17c0-3 1-4.5 4-7l-5.7 2.2L4 10l5-6-.3-2 3 1.4C18 3 20 9 18 17M12 6.6h-.5M5.2 9.5l1 .5M14 5.8q4 3.4 1.4 9.2"/></svg></span>
+            <strong>AI Challenge</strong>
+            <span class="cf-description">Take on a random AI opponent.</span>
+            <button type="button" class="cf-cta" onclick="chStartVsAI()">Random AI <svg class="cf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h3c5 0 8 12 13 12h4m-4-4 4 4-4 4M2 18h3q3 0 5-4M14 9q2-3 4-3h4m-4-4 4 4-4 4"/></svg></button>
+          </span>
         </div>
-      </section>
-      <section class="ch-v5-main">
-        <div class="ch-v5-head">
-          <div>
-            <div class="ch-v5-kicker">Choose Your Match</div>
-            <h2>Enter the Queue</h2>
-          </div>
-        </div>
-        <div class="ch-v5-match-grid">
-          <button class="ch-v5-match ch-v5-human" type="button" onclick="chStartMatchmaking()">
-            <span class="ch-v5-match-art"><img src="play2.png" alt="" loading="eager" decoding="async" draggable="false" onerror="this.style.display='none'"></span>
-            <span class="ch-v5-match-copy">
-              <b>Ranked Human</b>
-              <em>Random human queue with ELO, rewards, and ladder movement.</em>
-            </span>
-            <span class="ch-v5-match-cta">Find Match</span>
-          </button>
-          <button class="ch-v5-match ch-v5-ai" type="button" onclick="chStartVsAI()">
-            <span class="ch-v5-match-art"><img src="play1.png" alt="" loading="eager" decoding="async" draggable="false" onerror="this.style.display='none'"></span>
-            <span class="ch-v5-match-copy">
-              <b>AI Challenge</b>
-              <em>Roll straight into a random AI fight for Challenger progress.</em>
-            </span>
-            <span class="ch-v5-match-cta">Random AI</span>
-          </button>
-        </div>
-      </section>
-      <section class="ch-v5-intel">
-        <button type="button" onclick="showLeaderboard()"><i class="ch-intel-icon" aria-hidden="true">&#9812;</i><b>Leaderboard</b><span>View the top ladder.</span></button>
-        <button type="button" onclick="showDivisionPage()"><i class="ch-intel-icon ch-intel-divisions" aria-hidden="true"><span></span><span></span><span></span></i><b>Divisions</b><span>${divisionCopy || 'Rank placement'}</span></button>
-        <button type="button" onclick="showMatchHistory()"><i class="ch-intel-icon" aria-hidden="true">&#9716;</i><b>Recent Matches</b><span>${(USER_PROFILE.challengerWins||0)}W / ${(USER_PROFILE.challengerLosses||0)}L</span></button>
-        <button type="button" onclick="switchChTab('deckbuilder')"><i class="ch-intel-icon ch-intel-decks" aria-hidden="true"><span></span><span></span><span></span></i><b>My Decks</b><span>Build and tune presets.</span></button>
-      </section>
-    </div>`;
+        <svg class="cf-seam" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M55 0 45 100" stroke="#f5d99795" stroke-width="13"/>
+          <path d="M55 0 45 100" stroke="#17131ec0" stroke-width="11"/>
+          <path d="M55 0 45 100" stroke="#ffe4ae" stroke-width="3"/>
+        </svg>
+        <i class="cf-gem" aria-hidden="true"></i>
+      </div>
+      <div class="cf-bottom"><div id="cf-rank"></div><div class="cf-links">
+        <button type="button" onclick="showLeaderboard()">${challengerStandingsIcon(true)}<span>Leaderboard</span></button>
+        <button type="button" onclick="showDivisionPage()">${challengerStandingsIcon(false)}<span>Divisions</span><small class="cf-position"></small></button>
+        <button type="button" onclick="showMatchHistory()"><svg class="cf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.8 7.5A9 9 0 1 1 3 14M2 3.7l.7 5.1L8 8M12 6v6l4 2.5"/></svg><span>Recent Matches</span><small class="cf-record"></small></button>
+        <button type="button" onclick="switchChTab('deckbuilder')"><svg class="cf-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="12.5" height="17" rx="1.1"/><path d="M5.5 5.5 1.7 6.6l4.4 15.6 9.4-2.6"/><path d="m14.7 6 .9 3.7 3.2 1.2-3.2 1-.9 4-.9-4-3.2-1 3.2-1.2z" fill="currentColor" stroke="none"/></svg><span>My Decks</span></button>
+      </div>
+    </div></div>`;
+  updateChTopbar();
 }
 
 function getOrderedChallengerDeckKeys() {
@@ -2783,9 +2799,11 @@ function resequenceChallengerDeckOrder(orderKeys) {
 }
 
 let _challengerDeckPickPage = 0;
+let challengerOrderFromLibrary = false;
 
 window.returnFromChallengerDeckOrderEditor = function(){
-  renderChallengerDeckPickModal(_challengerDeckPickPage);
+  if(challengerOrderFromLibrary) browseChallengerDecks();
+  else renderChallengerDeckPickModal(_challengerDeckPickPage);
 };
 window.closeChallengerDeckOrderEditor = window.returnFromChallengerDeckOrderEditor;
 
@@ -2803,88 +2821,7 @@ window.moveChallengerDeckOrder = function(pid, dir){
 };
 
 function renderChallengerDeckOrderEditor() {
-  const presets = USER_PROFILE.challengerPresets || {};
-  const keys = getOrderedChallengerDeckKeys();
-  const body = document.createElement('div');
-  body.className = 'preset-order-editor';
-  if(!keys.length){
-    body.innerHTML = `<div class="preset-order-empty">No Challenger decks available to reorder.</div>`;
-  } else {
-    body.innerHTML = `<p class="preset-order-help">Choose which Challenger decks appear first. Higher entries show up earlier in your deck selection screens.</p>`;
-    const list = document.createElement('div');
-    list.className = 'preset-order-list';
-    keys.forEach((pid, index)=>{
-      const preset = presets[pid];
-      const sampleIds = [...new Set(preset.ids)];
-      const sampleCards = sampleIds.map(id=>CARDS.find(c=>c.id===id)).filter(Boolean);
-      const hero = preset.faceCardId ? CARDS.find(c=>c.id===preset.faceCardId) : ([...sampleCards].sort((a,b)=>(b.fate||0)-(a.fate||0))[0] || sampleCards[0]);
-      const heroImg = hero?.img
-        ? (typeof getRuntimeCardImageSrc === 'function' ? getRuntimeCardImageSrc(hero.img, 'detail') : hero.img)
-        : '';
-      const heroFallbackImg = hero?.img && typeof getFullCardImageFallbackSrc === 'function' ? getFullCardImageFallbackSrc(heroImg) : heroImg;
-      const row = document.createElement('div');
-      row.className = 'preset-order-row';
-      row.innerHTML = `
-        <div class="preset-order-art">
-          ${heroImg ? `<img src="${escapeHtml(heroImg)}" data-full-src="${escapeHtml(heroFallbackImg)}" alt="${escapeHtml(hero.name)}" loading="eager" decoding="async" draggable="false" onerror="this.onerror=null;this.src=this.dataset.fullSrc||this.src;">` : ''}
-        </div>
-        <div class="preset-order-copy">
-          <div class="preset-order-name">${escapeHtml(preset.name)}</div>
-          <div class="preset-order-pos">Position ${index + 1}</div>
-        </div>`;
-      const moveWrap = document.createElement('div');
-      moveWrap.className = 'preset-order-actions';
-      const earlierBtn = document.createElement('button');
-      earlierBtn.className = 'btn sm';
-      earlierBtn.textContent = 'Earlier';
-      earlierBtn.disabled = index === 0;
-      earlierBtn.onclick = ()=>window.moveChallengerDeckOrder(pid,-1);
-      const laterBtn = document.createElement('button');
-      laterBtn.className = 'btn sm';
-      laterBtn.textContent = 'Later';
-      laterBtn.disabled = index === keys.length - 1;
-      laterBtn.onclick = ()=>window.moveChallengerDeckOrder(pid,1);
-      moveWrap.appendChild(earlierBtn);
-      moveWrap.appendChild(laterBtn);
-      row.appendChild(moveWrap);
-      list.appendChild(row);
-    });
-    body.appendChild(list);
-  }
-  document.getElementById('modal-body').innerHTML = '';
-  document.getElementById('modal-body').appendChild(body);
-  document.getElementById('modal-title').textContent = 'Edit Challenger Deck Order';
-  const modalRoot = document.getElementById('modal');
-  modalRoot.classList.add('preset-order-modal');
-  const modalBox = modalRoot.querySelector('.modal');
-  if(modalBox){
-    modalBox.querySelectorAll('.preset-order-top-close').forEach(btn=>btn.remove());
-    const topClose = document.createElement('button');
-    topClose.type = 'button';
-    topClose.className = 'preset-order-top-close';
-    topClose.textContent = 'Close';
-    topClose.setAttribute('aria-label', 'Close Challenger deck order');
-    topClose.onclick = closeModal;
-    modalBox.appendChild(topClose);
-  }
-  const acts = document.getElementById('modal-acts');
-  acts.innerHTML = '';
-  const back = document.createElement('button');
-  back.className = 'btn sm';
-  back.textContent = 'Back';
-  back.onclick = window.returnFromChallengerDeckOrderEditor;
-  const close = document.createElement('button');
-  close.className = 'btn sm';
-  close.textContent = 'Close';
-  close.onclick = closeModal;
-  const done = document.createElement('button');
-  done.className = 'btn sm pri';
-  done.textContent = 'Done';
-  done.onclick = window.returnFromChallengerDeckOrderEditor;
-  acts.appendChild(back);
-  acts.appendChild(close);
-  acts.appendChild(done);
-  modalRoot.classList.add('on');
+  showPresetSequence(false,getOrderedChallengerDeckKeys(),window.returnFromChallengerDeckOrderEditor);
 }
 
 function openDeckPickModalChrome(title, actions, extraClasses) {
@@ -2957,36 +2894,143 @@ function miniDeckStripHtml(minis) {
   }).join('');
 }
 
+function presetArtwork(preset) {
+  const cards = [...new Set(preset.ids || [])].map(id=>CARDS.find(c=>c.id===id)).filter(Boolean);
+  const face = cards.find(c=>c.id===preset.faceCardId) || cards[0];
+  const display = [...new Set(preset.displayCardIds || cards.map(c=>c.id))]
+    .map(id=>cards.find(c=>c.id===id)).filter(Boolean).slice(0,5);
+  return {cards, face, display};
+}
+
+function presetImage(card) {
+  return card?.img ? `<img src="${escapeHtml(card.img)}" alt="${escapeHtml(card.name)}" draggable="false">` : '';
+}
+
+function presetStrip(cards) {
+  return `<div class="pe-strip">${cards.map(presetImage).join('')}</div>`;
+}
+
+function presetWindow(title, subtitle, body, back, save, setup) {
+  const order = title==='Edit Preset Order';
+  const html = `<div class="rn pe">
+    <header><small>Deck Builder &nbsp; ◆ &nbsp; ${escapeHtml(subtitle)}</small><h2>${title}</h2></header>
+    <button class="rn-x" aria-label="Close" onclick="closeModal()">×</button>
+    ${body}
+    <footer><button data-return>${title==='Edit Preset'?'Cancel':'Back'}</button>
+    <button class="pe-primary" data-save>${order?'Done':'Save'}</button></footer>
+  </div>`;
+  showModal(title,html,[],{skipDecorate:true,onOpen(){
+    const root=document.querySelector('#modal-body .pe');
+    root.querySelector('[data-return]').onclick=back;
+    root.querySelector('[data-save]').onclick=save;
+    setup?.(root);
+  }});
+}
+
+function showPresetSequence(titleMode, keys, back) {
+  const presets=titleMode ? PRESET_DECKS : USER_PROFILE.challengerPresets;
+  const list=keys.map((id,i)=>{
+    const deck=presets[id];
+    const {face,display}=presetArtwork(deck);
+    const portrait=face && window.FateActivationBanner?.portraitFor?.(face);
+    return `<article>
+      <b>${String(i+1).padStart(2,'0')}</b>
+      <div class="pe-avatar">${portrait?`<img src="${escapeHtml(portrait)}" alt="">`:presetImage(face)}</div>
+      <div class="pe-name"><h3>${escapeHtml(deck.name)}</h3><span>${deck.ids.length} cards · ${escapeHtml(normalizeDeckTheme(deck.theme))}</span></div>
+      ${presetStrip(display)}
+      <div class="pe-move"><button ${i===0?'disabled':''}>↑ Earlier</button><button ${i===keys.length-1?'disabled':''}>↓ Later</button></div>
+    </article>`;
+  }).join('');
+  const body=`<section class="pe-order">${list||'<p>No presets to reorder.</p>'}</section>`;
+  presetWindow('Edit Preset Order',titleMode?'Title Presets':'Challenger Decks',body,back,back,root=>{
+    const panel=root.querySelector('.pe-order');
+    panel.querySelectorAll('article').forEach((row,i)=>{
+      row.querySelectorAll('button').forEach((button,j)=>button.onclick=()=>{
+        const delta=j===0?-1:1;
+        const top=panel.scrollTop;
+        if(titleMode) window.movePresetOrder(keys[i],delta);
+        else window.moveChallengerDeckOrder(keys[i],delta);
+        const updated=document.querySelector('#modal-body .pe-order');
+        if(!updated) return;
+        updated.scrollTop=top;
+        updated.children[i+delta]?.scrollIntoView({block:'nearest'});
+      });
+    });
+  });
+}
+
+
+function editLibraryPreset(pid, source) {
+  const titleMode = source === 'title';
+  const presets = titleMode ? PRESET_DECKS : USER_PROFILE.challengerPresets;
+  const preset = presets?.[pid];
+  if (!preset || preset.builtin) return;
+  const back = () => titleMode ? browsePresets(_presetBrowsePage) : browseChallengerDecks(pid);
+  openTitlePresetSaveDialog(preset.ids, {preset, back, save(changes) {
+    if(presets[pid] !== preset) return back();
+    Object.assign(preset, changes);
+    if(titleMode) {
+      savePresetsToStorage();
+      if(G._loadedPresetId === pid) renderDBDeck();
+    } else {
+      if(_cdbCurrentDeckId === pid) {
+        _cdbCurrentName = preset.name;
+        _cdbCurrentDesc = preset.description;
+        _cdbCurrentTheme = preset.theme;
+      }
+      saveProfile();
+    }
+    back();
+  }});
+}
+
 function buildDeckSlateRow(pid, preset, presentation, index, options={}) {
   const libraryMode = !!options.libraryMode;
   const loadDisabled = !!options.loadRequiresComplete && !presentation.ok;
   const row = document.createElement('article');
-  row.className = 'deck-slate-row' + (presentation.ok ? '' : ' is-disabled');
+  row.className = (libraryMode ? 'deck-slate-row' : 'gallery-deck') + (presentation.ok ? '' : ' is-disabled');
   row.dataset.deckKey = pid;
   const heroName = presentation.hero?.name || preset?.name || 'Deck';
   const actionHtml = libraryMode
     ? `<button class="btn sm pri" type="button" data-load ${loadDisabled ? 'disabled' : ''}>Load</button>
-       <button class="btn sm" type="button" data-edit-art>Edit Art</button>`
+       <button class="btn sm" type="button" data-edit-art>Edit Art</button>
+       <button class="btn sm" type="button" data-edit-preset>Edit Preset</button>`
     : `<button class="btn sm" type="button" data-preview>Preview</button>
        <button class="btn sm pri" type="button" data-play ${presentation.ok ? '' : 'disabled'}>Play</button>`;
+  const portrait = !libraryMode && presentation.hero && window.FateActivationBanner?.portraitFor?.(presentation.hero);
+  const heroSrc = portrait || presentation.heroSrc;
+  const prefix = libraryMode ? 'deck-slate' : 'gallery-deck';
   row.innerHTML = `
-    <div class="deck-slate-portrait ${presentation.heroSrc ? '' : 'is-empty'}">
-      ${presentation.heroSrc ? `<img src="${presentation.heroSrc}" alt="${escapeHtml(heroName)}" loading="lazy" decoding="async" draggable="false">` : ''}
+    <div class="${prefix}-portrait ${heroSrc ? '' : 'is-empty'}">
+      ${heroSrc ? `<img src="${heroSrc}" alt="${escapeHtml(heroName)}" loading="lazy" decoding="async" draggable="false">` : ''}
     </div>
-    <div class="deck-slate-copy">
+    <div class="${prefix}-copy">
       <h3>${escapeHtml(preset?.name || 'Untitled Deck')}</h3>
       <p>${escapeHtml(preset?.description || 'No description saved.')}</p>
-      <div class="deck-slate-strip">${miniDeckStripHtml(presentation.minis)}</div>
+      <div class="${prefix}-strip">${miniDeckStripHtml(presentation.minis)}</div>
     </div>
-    <div class="deck-slate-status">
+    <div class="${prefix}-status">
       <strong>${presentation.ids.length}/40</strong>
       <span>${presentation.ok ? 'Ready' : 'Incomplete'}</span>
     </div>
-    <div class="deck-slate-actions">${actionHtml}</div>`;
+    <div class="${prefix}-actions">${actionHtml}</div>`;
+  if (!libraryMode) {
+    const image = row.querySelector('.gallery-deck-portrait img');
+    if (image && portrait) image.onerror = () => {
+      image.onerror = null;
+      image.src = presentation.heroSrc || 'back.png';
+    };
+    row.querySelector('h3').title = preset?.name || '';
+    row.querySelector('p').title = preset?.description || '';
+  }
   if(libraryMode){
     row.querySelector('[data-load]')?.addEventListener('click', e=>{
       e.stopPropagation();
       if(!loadDisabled && typeof options.onLoad === 'function') options.onLoad(pid, preset, presentation);
+    });
+    row.querySelector('[data-edit-preset]').addEventListener('click', e=>{
+      e.stopPropagation();
+      editLibraryPreset(pid, options.source);
     });
     row.querySelector('[data-edit-art]')?.addEventListener('click', e=>{
       e.stopPropagation();
@@ -3034,7 +3078,7 @@ function renderUnifiedChooseDeckModal(page=0, options={}) {
   const modeLabel = options.modeLabel || (freeMode ? 'Free Play' : (G._pickDeckAfterMatchmaking ? 'Challenger Matchmaking' : 'Challenger'));
   const subcopy = options.subcopy || (freeMode ? 'Pick a title-screen preset for this match.' : 'Pick a Challenger preset for this path.');
   const actions = [];
-  openDeckPickModalChrome(modalTitle, actions, ['deck-slate-modal', titlePresetMode ? 'deck-slate-free' : 'deck-slate-challenger', ...(options.extraClasses || [])]);
+  openDeckPickModalChrome(modalTitle, actions, [libraryMode ? 'deck-slate-modal' : 'three-galleries', titlePresetMode ? 'deck-slate-free' : 'deck-slate-challenger', ...(options.extraClasses || [])]);
   const modalEl = document.getElementById('modal');
   if(modalEl) {
     if(isRandomCommitted) modalEl.dataset.escapeLocked = '1';
@@ -3044,30 +3088,37 @@ function renderUnifiedChooseDeckModal(page=0, options={}) {
   if(!bodyHost) return;
   bodyHost.innerHTML = '';
   const shell = document.createElement('div');
-  shell.className = 'deck-slate-shell';
+  shell.className = libraryMode ? 'deck-slate-shell' : 'deck-galleries';
+  const layout = libraryMode ? 'deck-slate' : 'gallery';
   shell.innerHTML = `
-    <header class="deck-slate-head">
+    <header class="${layout}-head">
       <div>
         <span>${escapeHtml(modeLabel)}</span>
-        <p>${escapeHtml(subcopy)}</p>
+        ${libraryMode ? '<p>'+escapeHtml(subcopy)+'</p>' : '<h2>'+escapeHtml(modalTitle)+'</h2>'}
       </div>
       <strong>${keys.length} deck${keys.length === 1 ? '' : 's'}</strong>
     </header>
-    <section class="deck-slate-list"></section>
-    <footer class="deck-slate-footer">
-      <div class="deck-slate-nav">
+    <section class="${layout}-list"></section>
+    <footer class="${layout}-footer">
+      <div class="${layout}-nav">
         <button class="btn sm" type="button" data-deck-prev ${currentPage<=0?'disabled':''}><span class="deck-modal-button-text">Prev</span></button>
+        ${libraryMode ? '' : '<b>'+ (currentPage+1) +' / '+ totalPages +'</b>'}
         <button class="btn sm" type="button" data-deck-next ${currentPage>=totalPages-1?'disabled':''}><span class="deck-modal-button-text">Next</span></button>
       </div>
-      <div class="deck-slate-footer-actions">
+      <div class="${layout}-footer-actions">
         ${(options.allowOrder === false || (freeMode && !libraryMode)) ? '' : `<button class="btn sm" type="button" data-deck-order ${keys.length<=1?'disabled':''}>Edit Order</button>`}
         ${(freeMode || libraryMode) ? `<button class="btn sm" type="button" data-deck-close><span class="deck-modal-button-text">Close</span></button>` : ''}
         ${(!freeMode && !libraryMode && !isRandomCommitted) ? `<button class="btn sm" type="button" data-deck-close>Cancel</button>` : ''}
       </div>
     </footer>`;
-  const list = shell.querySelector('.deck-slate-list');
+  if (!libraryMode) {
+    const close = shell.querySelector('[data-deck-close]');
+    if (close) shell.querySelector('footer').prepend(close);
+    if (options.subcopy) shell.querySelector('header').title = subcopy;
+  }
+  const list = shell.querySelector('section');
   if(!keys.length){
-    list.innerHTML = `<div class="deck-slate-empty">${escapeHtml(options.emptyText || 'No saved presets. Go to the Deck Builder to create one.')}</div>`;
+    list.innerHTML = `<div class="${layout}-empty">${escapeHtml(options.emptyText || 'No saved presets. Go to the Deck Builder to create one.')}</div>`;
   } else {
     pageKeys.forEach((pid, idx)=>{
       const presentation = getChooseDeckPresentation(pid, presets[pid], {freeMode:titlePresetMode});
@@ -3078,11 +3129,33 @@ function renderUnifiedChooseDeckModal(page=0, options={}) {
   shell.querySelector('[data-deck-prev]')?.addEventListener('click', ()=>renderUnifiedChooseDeckModal(currentPage - 1, nextOptions));
   shell.querySelector('[data-deck-next]')?.addEventListener('click', ()=>renderUnifiedChooseDeckModal(currentPage + 1, nextOptions));
   shell.querySelector('[data-deck-order]')?.addEventListener('click', ()=>{
+    challengerOrderFromLibrary=libraryMode;
     if(typeof options.onOrder === 'function') return options.onOrder();
     renderChallengerDeckOrderEditor();
   });
   shell.querySelector('[data-deck-close]')?.addEventListener('click', closeModal);
   bodyHost.appendChild(shell);
+  if(!libraryMode) {
+    const descriptions = shell.querySelectorAll('.gallery-deck-copy p');
+    const fitDescriptions = () => {
+      if(!shell.isConnected) return;
+      descriptions.forEach(p=>p.classList.remove('is-multiline','has-short-title'));
+      const wraps = el => el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1;
+      const wrapped = Array.from(descriptions).filter(p => {
+        const title = p.parentElement.querySelector('h3');
+        // A single-line title leaves room for two full-size description lines.
+        return (title && wraps(title) && wraps(p)) || p.scrollHeight > p.clientHeight + 1;
+      });
+      wrapped.forEach(p=>{
+        const title = p.parentElement.querySelector('h3');
+        p.classList.add('is-multiline');
+        if(title && !wraps(title)) p.classList.add('has-short-title');
+      });
+    };
+    fitDescriptions();
+    document.fonts.ready.then(fitDescriptions);
+    new ResizeObserver(fitDescriptions).observe(list);
+  }
 }
 
 window.renderDeckLibraryModal = function(page=0, options={}) {
@@ -3100,6 +3173,8 @@ function renderFreePlayTitlePresetDeckPickModal(page=0) {
 
 function chStartVsAI() {
   CURRENT_MODE = 'challenger';
+  // The ranked deck picker can be dismissed before a deck is chosen.
+  G._pickDeckAfterMatchmaking = false;
   G._pickDeckAfterAi = false;
   G._selectedAI = null;
   const presets = USER_PROFILE.challengerPresets || {};
@@ -3168,79 +3243,8 @@ function chStartWithDeck(pid) {
 
 // ─── CHALLENGER STORE TAB ───
 function renderChStoreTab(content) {
-  content = resolveChRenderTarget(content, 'store');
-  if(!content) return;
-  const packs = USER_PROFILE.unopenedPacks || 0;
-  const favoredPacks = USER_PROFILE.unopenedFavoredPacks || 0;
-  const profilePacks = USER_PROFILE.unopenedProfilePacks || 0;
-  const booster2Packs = USER_PROFILE.unopenedBooster2Packs || 0;
-  const booster3Packs = USER_PROFILE.unopenedBooster3Packs || 0;
-  const starlight = USER_PROFILE.starlight || 0;
-  const canBuy = starlight >= PACK_COST_STARLIGHT;
-  const canBuyBooster2 = starlight >= BOOSTER2_COST_STARLIGHT;
-  const canBuyBooster3 = starlight >= BOOSTER3_COST_STARLIGHT;
-  const canBuyFavored = starlight >= 500;
-  const canBuyProfile = starlight >= 50;
-  content.innerHTML = `
-    <div style="text-align:center;margin-bottom:1.5rem;">
-      <h2 style="font-family:'Cinzel',serif;color:#ffd700;font-size:1.6rem;letter-spacing:.1em;margin-bottom:.3rem;">THE STORE</h2>
-      <p style="color:var(--dim);font-style:italic;">Spend Starlight to acquire new cards. ${STARLIGHT_ICON} ${starlight} available</p>
-    </div>
-    ${(packs+booster2Packs)>0 ? `<div style="text-align:center;margin-bottom:1.5rem;padding:1rem;background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.4);border-radius:6px;max-width:500px;margin-left:auto;margin-right:auto;">
-      <div style="font-family:'Cinzel',serif;color:#ffd700;font-size:1rem;">
-        ${packs>0?`<strong>${packs}</strong> Standard pack${packs!==1?'s':''}`:''} 
-        ${packs>0&&booster2Packs>0?' | ':''} 
-        ${booster2Packs>0?`<strong>${booster2Packs}</strong> Snow on the Carpathians Booster${booster2Packs!==1?'s':''}`:''} 
-        unopened!
-      </div>
-      <div style="display:flex;gap:.5rem;justify-content:center;margin-top:.5rem;">
-        ${packs>0?'<button class="btn pri" onclick="openNextPack()">Open Standard</button>':''}
-        ${booster2Packs>0?'<button class="btn pri" onclick="openNextBooster2Pack()">Open Snow on the Carpathians Booster</button>':''}
-      </div>
-    </div>`:''}
-    <div class="ch-store-layout" style="display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,.95fr);gap:1.5rem;max-width:1220px;margin:0 auto;align-items:start;">
-      <div>
-        <div class="store-grid" style="display:flex;gap:1.2rem;flex-wrap:wrap;justify-content:center;">
-      <div class="booster-tile standard-booster" style="border-color:rgba(155,89,182,.5);">
-        <div class="booster-art standard-booster-art" style="background:linear-gradient(135deg,rgba(155,89,182,.2),rgba(142,68,173,.1));">
-          <img src="Illustration3.png" alt="Fates Entwined Booster" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\\'font-size:5rem;opacity:.3;color:#b388ff;\\'>PACK</div>'">
-        </div>
-        <div class="booster-info">
-          <div class="booster-name" style="color:#b388ff;">Fates Entwined Booster</div>
-          <div class="booster-desc">The base set of the game, consisting of 80 cards from all corners of Howard's creative world. From the calm seas of Pacifica, the battlefields of Europe in the Third Great war, and the bustling streets of Telegraph, The Base Set is a culmination of a decade of stories and art.</div>
-          <div class="booster-price-row">
-            <div class="booster-price" style="color:#b388ff;">${STARLIGHT_ICON} ${PACK_COST_STARLIGHT}</div>
-            <button class="btn-buy" style="border-color:#b388ff;color:#b388ff;background:linear-gradient(135deg,rgba(155,89,182,.2),rgba(142,68,173,.12));" onclick="buyPack()" ${canBuy?'':'disabled'}>${canBuy?'Buy':'Need '+PACK_COST_STARLIGHT}</button>
-          </div>
-        </div>
-      </div>
-      <div class="booster-tile" style="border-color:rgba(155,220,255,.65);">
-        <div class="booster-art" style="background:linear-gradient(135deg,rgba(118,196,242,.18),rgba(28,62,94,.22));">
-          <img src="booster2.png" alt="Snow on the Carpathians Booster" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\\'font-size:2rem;opacity:.5;color:#9bdcff;text-align:center;\\'>SNOW BOOSTER</div>'">
-        </div>
-        <div class="booster-info">
-          <div class="booster-name" style="color:#9bdcff;">Snow on the Carpathians Booster</div>
-          <div class="booster-desc">The first expansion of Fates Entwined - Winter mornings, icy rivers, snowy forests - Felicyta's youth in Wodny Potok was filled with memories of not only her childhood, but an ancient sadness.</div>
-          <div class="booster-price-row">
-            <div class="booster-price">${STARLIGHT_ICON} ${BOOSTER2_COST_STARLIGHT}</div>
-            <button class="btn-buy" onclick="buyBooster2Pack()" ${canBuyBooster2?'':'disabled'}>${canBuyBooster2?'Buy':'Need '+BOOSTER2_COST_STARLIGHT}</button>
-          </div>
-        </div>
-      </div>
-        </div>
-      <div class="marketplace-panel marketplace-pill" style="padding:1.2rem 1.05rem 1.05rem;background:rgba(0,0,0,.32);border:1px solid var(--border);border-radius:10px;max-width:440px;justify-self:end;width:100%;">
-      <h3 style="font-family:'Cinzel',serif;color:var(--gold);font-size:1.1rem;text-align:center;margin-bottom:.8rem;">Marketplace</h3>
-      <p style="color:var(--dim);text-align:center;font-style:italic;font-size:.82rem;margin-bottom:1rem;">Buy and sell cards with other players</p>
-      <div id="market-redeem-panel" class="market-redeem-panel"></div>
-      <div id="marketplace-listings" style="max-height:420px;overflow-y:auto;padding-right:.55rem;display:flex;flex-direction:column;gap:.72rem;"></div>
-      <div style="display:flex;gap:.5rem;justify-content:center;margin-top:.8rem;">
-        <button class="btn sm" onclick="renderMarketplaceListings()">Refresh</button>
-        <button class="btn sm pri" onclick="openSellCardModal()">Sell a Card</button>
-        <button class="btn sm" onclick="showMarketplaceTransactions()">Transactions</button>
-      </div>
-      </div>
-    </div>`;
-  renderMarketplaceListings();
+  const pane = resolveChRenderTarget(content, 'store');
+  if(pane) window.FateChallengerStore.render(pane);
 }
 
 function buyPack() {
@@ -3272,7 +3276,7 @@ function openNextBooster2Pack() {
     updateDailyChallengeProgress('packsOpened', 1, 'add');
     updateDailyChallengeProgress('booster2PacksOpened', 1, 'add');
   }
-  const results = grantCardsToProfile(ids);
+  const results = grantCardsToProfile(applyStoreTokenRolls(ids));
   saveProfile();
   playSfx('packOpen');
   showPackOpening(results, 'booster2');
@@ -3327,7 +3331,7 @@ function openNextBooster3Pack() {
   if(ids.length !== 3){toast('Brave Horizons Booster is temporarily unavailable');return;}
   USER_PROFILE.unopenedBooster3Packs--;
   if(typeof updateDailyChallengeProgress === 'function') updateDailyChallengeProgress('packsOpened', 1, 'add');
-  const results = grantCardsToProfile(ids);
+  const results = grantCardsToProfile(applyStoreTokenRolls(ids));
   saveProfile();
   playSfx('packOpen');
   showPackOpening(results, 'booster3');
@@ -3349,7 +3353,7 @@ function openNextBooster4Pack() {
   if(ids.length !== 3){toast('El Sol Nunca Se Pone Booster is temporarily unavailable');return;}
   USER_PROFILE.unopenedBooster4Packs--;
   if(typeof updateDailyChallengeProgress === 'function') updateDailyChallengeProgress('packsOpened', 1, 'add');
-  const results = grantCardsToProfile(ids);
+  const results = grantCardsToProfile(applyStoreTokenRolls(ids));
   saveProfile();
   playSfx('packOpen');
   showPackOpening(results, 'booster4');
@@ -3565,9 +3569,9 @@ function showProfilePackOpening(pfpIds) {
 }
 
 function buyProfilePack() {
-  if((USER_PROFILE.starlight||0) < 50){ toast('Not enough Starlight'); return; }
+  if((USER_PROFILE.starlight||0) < PROFILE_PACK_COST_STARLIGHT){ toast('Not enough Starlight'); return; }
   if(getUnownedPfpIds().length === 0){ toast('You already own every profile picture'); return; }
-  USER_PROFILE.starlight -= 50;
+  USER_PROFILE.starlight -= PROFILE_PACK_COST_STARLIGHT;
   USER_PROFILE.unopenedProfilePacks = (USER_PROFILE.unopenedProfilePacks||0) + 1;
   saveProfile();
   toast('Profile Picture Booster purchased!');
@@ -3774,189 +3778,6 @@ function cancelListing(i){
   switchChTab('store');
 }
 
-function renderChStoreTab(content) {
-  content = resolveChRenderTarget(content, 'store');
-  if(!content) return;
-  const packs = USER_PROFILE.unopenedPacks || 0;
-  const favoredPacks = USER_PROFILE.unopenedFavoredPacks || 0;
-  const profilePacks = USER_PROFILE.unopenedProfilePacks || 0;
-  const booster2Packs = USER_PROFILE.unopenedBooster2Packs || 0;
-  const booster3Packs = USER_PROFILE.unopenedBooster3Packs || 0;
-  const booster4Packs = USER_PROFILE.unopenedBooster4Packs || 0;
-  const starlight = USER_PROFILE.starlight || 0;
-  const canBuy = starlight >= PACK_COST_STARLIGHT;
-  const canBuyBooster2 = starlight >= BOOSTER2_COST_STARLIGHT;
-  const canBuyBooster3 = starlight >= BOOSTER3_COST_STARLIGHT;
-  const canBuyBooster4 = starlight >= BOOSTER4_COST_STARLIGHT;
-  const canBuyFavored = starlight >= 500;
-  const canBuyProfile = starlight >= 50;
-  content.innerHTML = `
-    <section class="ch-store-v3">
-      <div class="ch-store-hero">
-        <div class="ch-store-hero-copy">
-          <div class="ch-store-kicker">Challenger Store</div>
-          <h2>The Store</h2>
-          <p>Acquire cards, profile pictures, and trade with other players using Starlight.</p>
-        </div>
-        <div class="ch-store-bank">
-          <div class="ch-store-bank-label">Starlight Balance</div>
-          <div class="ch-store-bank-value">${STARLIGHT_ICON}<span>${starlight}</span></div>
-          <div class="ch-store-bank-sub">Spend on packs or marketplace trades</div>
-        </div>
-      </div>
-      <div class="ch-store-layout">
-        <div class="ch-store-products">
-          <div class="ch-store-carousel">
-          <button class="ch-store-page-arrow ch-store-page-arrow-left" type="button" onclick="scrollChStoreBoosters(-1)" aria-label="Show profile booster"></button>
-          <div class="ch-store-track-viewport">
-          <div class="store-grid" id="ch-store-booster-track">
-            <div class="booster-tile standard-booster ch-store-product ch-store-product-standard">
-              <div class="booster-art standard-booster-art ch-store-product-art">
-                <img src="Illustration3.png" alt="Fates Entwined Booster" loading="eager" decoding="async" draggable="false" onerror="this.style.display='none';this.parentElement.innerHTML='<div class=\\'ch-store-pack-fallback\\'>PACK</div>'">
-              </div>
-              <div class="booster-info ch-store-product-info">
-                <div class="ch-store-product-kicker">Base Set</div>
-                <div class="booster-name">Fates Entwined Booster</div>
-                <div class="booster-desc">The base set of the game, consisting of 80 cards from all corners of Howard's creative world. From the calm seas of Pacifica, the battlefields of Europe in the Third Great war, and the bustling streets of Telegraph, The Base Set is a culmination of a decade of stories and art.</div>
-                <div class="booster-price-row">
-                  <div class="booster-price">${STARLIGHT_ICON} ${PACK_COST_STARLIGHT}</div>
-                  <button class="btn-buy" onclick="buyPack()" ${canBuy?'':'disabled'}>${canBuy?'Buy Pack':'Need '+PACK_COST_STARLIGHT}</button>
-                </div>
-              </div>
-            </div>
-            <div class="booster-tile ch-store-product ch-store-product-booster2">
-              <div class="booster-art ch-store-product-art">
-                <img src="booster2.png" alt="Snow on the Carpathians Booster" loading="eager" decoding="async" draggable="false" onerror="this.style.display='none';this.parentElement.innerHTML='<div class=\\'ch-store-pack-fallback\\'>SNOW BOOSTER</div>'">
-              </div>
-              <div class="booster-info ch-store-product-info">
-                <div class="ch-store-product-kicker">First Expansion</div>
-                <div class="booster-name">Snow on the Carpathians Booster</div>
-                <div class="booster-desc">The first expansion of Fates Entwined - Winter mornings, icy rivers, snowy forests - Felicyta's youth in Wodny Potok was filled with memories of not only her childhood, but an ancient sadness.</div>
-                <div class="booster-price-row">
-                  <div class="booster-price">${STARLIGHT_ICON} ${BOOSTER2_COST_STARLIGHT}</div>
-                  <button class="btn-buy" onclick="buyBooster2Pack()" ${canBuyBooster2?'':'disabled'}>${canBuyBooster2?'Buy Pack':'Need '+BOOSTER2_COST_STARLIGHT}</button>
-                </div>
-              </div>
-            </div>
-            <div class="booster-tile ch-store-product ch-store-product-profile">
-              <div class="booster-art ch-store-product-art">
-                <img src="booster1.png" alt="Profile Picture Booster" loading="eager" decoding="async" draggable="false" onerror="this.style.display='none';this.parentElement.innerHTML='<div class=\\'ch-store-pack-fallback\\'>PROFILE</div>'">
-              </div>
-              <div class="booster-info ch-store-product-info">
-                <div class="ch-store-product-kicker">Profile</div>
-                <div class="booster-name">Profile Picture Booster</div>
-                <div class="booster-desc"><em>Unlock two profile pictures for your account, sourced from every card art in the game</em></div>
-                <div class="booster-price-row">
-                  <div class="booster-price">${STARLIGHT_ICON} 50</div>
-                  <button class="btn-buy" onclick="buyProfilePack()" ${canBuyProfile?'':'disabled'}>${canBuyProfile?'Buy Pack':'Need 50'}</button>
-                </div>
-              </div>
-            </div>
-            <div class="booster-tile ch-store-product ch-store-product-booster4">
-              <div class="booster-art ch-store-product-art">
-                <img src="booster4.png?v=20261024" alt="El Sol Nunca Se Pone Booster" loading="eager" decoding="async" draggable="false" onerror="this.style.display='none';this.parentElement.innerHTML='<div class=\'ch-store-pack-fallback\'>EL SOL NUNCA SE PONE</div>'">
-              </div>
-              <div class="booster-info ch-store-product-info">
-                <div class="ch-store-product-kicker">Second Expansion</div>
-                <div class="booster-name">El Sol Nunca Se Pone Booster</div>
-                <div class="booster-desc">For too long, have the Old Elite has hoarded the wealth of Caribbea. For too long, have the farmers, peasants, and workers of Caribbea suffered for their gain. For too long, have we been complicit with our lowly lives. It is time for a new beginning - one, where the sun never sets in Caribbea!</div>
-                <div class="booster-price-row">
-                  <div class="booster-price">${STARLIGHT_ICON} ${BOOSTER4_COST_STARLIGHT}</div>
-                  <button class="btn-buy" onclick="buyBooster4Pack()" ${canBuyBooster4?'':'disabled'}>${canBuyBooster4?'Buy Pack':'Need '+BOOSTER4_COST_STARLIGHT}</button>
-                </div>
-              </div>
-            </div>
-            <div class="booster-tile ch-store-product ch-store-product-booster3">
-              <div class="booster-art ch-store-product-art">
-                <img src="booster3.png?v=2026090102" alt="Brave Horizons Booster" loading="eager" decoding="async" draggable="false" onerror="this.style.display='none';this.parentElement.innerHTML='<div class=\'ch-store-pack-fallback\'>BRAVE HORIZONS</div>'">
-              </div>
-              <div class="booster-info ch-store-product-info">
-                <div class="ch-store-product-kicker">First Character Pack</div>
-                <div class="booster-name">Brave Horizons Booster</div>
-                <div class="booster-desc">Beyond familiar shores, characters with boundless ambition look towards a brighter tomorrow, shaped by their own will. Voyagers, Tacticians, Warriors, Artists, Dreamers, Scientists- who will conquer that pale blue horizon first?</div>
-                <div class="booster-price-row">
-                  <div class="booster-price">${STARLIGHT_ICON} ${BOOSTER3_COST_STARLIGHT}</div>
-                  <button class="btn-buy" onclick="buyBooster3Pack()" ${canBuyBooster3?'':'disabled'}>${canBuyBooster3?'Buy Pack':'Need '+BOOSTER3_COST_STARLIGHT}</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          </div>
-          <button class="ch-store-page-arrow ch-store-page-arrow-right" type="button" onclick="scrollChStoreBoosters(1)" aria-label="Show card boosters"></button>
-          </div>
-        </div>
-        <div class="ch-store-market-column">
-          <aside class="marketplace-panel marketplace-pill ch-store-market">
-            <div class="ch-store-market-head">
-              <div>
-                <h3>Marketplace</h3>
-              </div>
-              <button class="btn sm" onclick="renderMarketplaceListings()">Refresh</button>
-            </div>
-            <p>Buy and sell cards and profile pictures with other players.</p>
-            <div id="market-redeem-panel" class="market-redeem-panel"></div>
-            <div id="marketplace-listings"></div>
-            <div class="ch-store-market-actions">
-              <button class="btn sm pri" onclick="openSellCardModal()">Sell a Card</button>
-              <button class="btn sm pri" onclick="openSellPfpModal()">Sell Profile Picture</button>
-              <button class="btn sm" onclick="showMarketplaceTransactions()">Transactions</button>
-            </div>
-          </aside>
-          ${(packs+booster2Packs+booster3Packs+booster4Packs+profilePacks)>0 ? `<div class="ch-store-unopened ch-store-unopened-market">
-            <div class="ch-store-unopened-head">
-              <div class="ch-store-unopened-emblem" aria-hidden="true">
-                <svg viewBox="0 0 64 64" focusable="false"><path d="M16 20.5 32 12l16 8.5v23L32 52l-16-8.5z"/><path d="m16 20.5 16 9 16-9M32 29.5V52"/><path d="m25 16 16 8.7v7.8"/></svg>
-              </div>
-              <div class="ch-store-unopened-copy">
-                <div class="ch-store-unopened-kicker">Ready to Open</div>
-                <div class="ch-store-unopened-heading">You have booster packs to open</div>
-              </div>
-              <div class="ch-store-unopened-total"><strong>${packs+booster2Packs+booster3Packs+booster4Packs+profilePacks}</strong> ${(packs+booster2Packs+booster3Packs+booster4Packs+profilePacks)===1?'pack':'packs'}</div>
-            </div>
-            <div class="ch-store-unopened-title" role="region" tabindex="0" aria-label="Unopened booster packs">
-              ${packs>0?`<button type="button" onclick="openNextPack()"><strong>${packs}</strong><i>Fates Entwined Booster</i><em>Open</em></button>`:''}
-              ${booster2Packs>0?`<button type="button" onclick="openNextBooster2Pack()"><strong>${booster2Packs}</strong><i>Snow on the Carpathians Booster</i><em>Open</em></button>`:''}
-              ${booster3Packs>0?`<button type="button" onclick="openNextBooster3Pack()"><strong>${booster3Packs}</strong><i>Brave Horizons Booster</i><em>Open</em></button>`:''}
-              ${booster4Packs>0?`<button type="button" onclick="openNextBooster4Pack()"><strong>${booster4Packs}</strong><i>El Sol Nunca Se Pone Booster</i><em>Open</em></button>`:''}
-              ${profilePacks>0?`<button type="button" onclick="openNextProfilePack()"><strong>${profilePacks}</strong><i>Profile Booster</i><em>Open</em></button>`:''}
-            </div>
-          </div>`:''}
-        </div>
-      </div>
-    </section>`;
-  renderMarketplaceListings();
-  requestAnimationFrame(()=>{
-    const track = document.getElementById('ch-store-booster-track');
-    const profile = track?.querySelector('.ch-store-product-profile');
-    if(track && profile) track.prepend(profile);
-    const carousel = track?.closest('.ch-store-carousel');
-    const left = carousel?.querySelector('.ch-store-page-arrow-left');
-    const right = carousel?.querySelector('.ch-store-page-arrow-right');
-    if(left) left.onclick = ()=>scrollChStoreBoosters(-1);
-    if(right) right.onclick = ()=>scrollChStoreBoosters(1);
-    setChStoreBoosterPage(1, false);
-  });
-}
-
-let _chStoreBoosterPage = 1;
-function setChStoreBoosterPage(page, smooth = true){
-  const track = document.getElementById('ch-store-booster-track');
-  if(!track) return;
-  _chStoreBoosterPage = Math.max(0, Math.min(2, Number(page) || 0));
-  track.style.transition = 'none';
-  track.style.transform = 'none';
-  const carousel = track.closest('.ch-store-carousel');
-  carousel?.classList.toggle('showing-profile', _chStoreBoosterPage === 0);
-  carousel?.classList.toggle('showing-brave', _chStoreBoosterPage === 2);
-}
-function scrollChStoreBoosters(direction){
-  if(typeof playMenuSfx === 'function') playMenuSfx();
-  setChStoreBoosterPage(_chStoreBoosterPage + (Number(direction) || 0));
-}
-window.addEventListener('resize', ()=>{
-  if(document.getElementById('ch-store-booster-track')) setChStoreBoosterPage(_chStoreBoosterPage, false);
-});
-
 function openNextPack(){
   playSfx('packOpen');
   _openNextPack();
@@ -3966,7 +3787,7 @@ function _openNextPack() {
   USER_PROFILE.unopenedPacks--;
   if(typeof updateDailyChallengeProgress === 'function') updateDailyChallengeProgress('packsOpened', 1, 'add');
   const ids = generatePack();
-  const results = grantCardsToProfile(ids);
+  const results = grantCardsToProfile(applyStoreTokenRolls(ids));
   saveProfile();
   showPackOpening(results);
 }
@@ -4132,81 +3953,87 @@ function renderChCollectionTab(content) {
   if(!content) return;
   content.querySelector('#coll-grid')?.__fateCanvasGridCleanup?.();
   const owned = (window.FateChallengerAccess?.collection() || USER_PROFILE.ownedCards || {});
-  const collectionPool = getChallengerCardPool();
-  const collectionIds = new Set(collectionPool.map(c=>c.id));
-  const totalCards = collectionPool.length;
-  const ownedCount = Object.keys(owned).filter(id=>collectionIds.has(id) && owned[id]>0).length;
-  const totalCopies = Object.entries(owned).reduce((sum,[id,count])=>sum + (collectionIds.has(id) ? count : 0), 0);
+  const collectionPool = [...sortCardsByArtNumber(getChallengerCardPool()), ...TOKEN_DISPLAY_ORDER];
+  const count = card => Number(owned[card.id]) || 0;
+  const unique = collectionPool.filter(card => count(card) > 0).length;
+  const copies = collectionPool.reduce((sum, card) => sum + count(card), 0);
+  const total = collectionPool.length;
+  const percent = total ? Math.round(unique / total * 100) : 0;
+  const filters = {all:'All', owned:'Owned', missing:'Missing', tokens:'Tokens', star:'★ Star', square:'■ Square', triangle:'▲ Triangle', circle:'● Circle'};
+  const cards = collectionPool.filter(card => {
+    if (_collFilter === 'tokens') return card.deckToken;
+    if (_collFilter === 'circle' && card.deckToken) return false;
+    if (_collFilter === 'owned') return count(card) > 0;
+    if (_collFilter === 'missing') return !count(card);
+    return _collFilter === 'all' || card.rarity === _collFilter;
+  });
+  const size = 14;
+  const pages = Math.max(1, Math.ceil(cards.length / size));
+  _collPage = Math.min(_collPage, pages - 1);
   content.innerHTML = `
-    <div class="collection-stats">
-      <div class="coll-stat"><div class="coll-stat-lbl">Unique</div><div class="coll-stat-val">${ownedCount}/${totalCards}</div></div>
-      <div class="coll-stat"><div class="coll-stat-lbl">Total Copies</div><div class="coll-stat-val">${totalCopies}</div></div>
-      <div class="coll-stat"><div class="coll-stat-lbl">Completion</div><div class="coll-stat-val">${Math.round(ownedCount/totalCards*100)}%</div></div>
-    </div>
-    <div class="ch-filter-bar">
-      <button class="db-filter ${_collFilter==='all'?'active':''}" onclick="setCollFilter('all')">All</button>
-      <button class="db-filter ${_collFilter==='owned'?'active':''}" onclick="setCollFilter('owned')">Owned</button>
-      <button class="db-filter ${_collFilter==='missing'?'active':''}" onclick="setCollFilter('missing')">Missing</button>
-      <span style="width:1px;height:20px;background:var(--border);margin:0 .2rem;"></span>
-      <button class="db-filter ${_collFilter==='star'?'active':''}" style="color:#d4c44a;border-color:rgba(255,215,0,.4);" onclick="setCollFilter('star')">Star</button>
-      <button class="db-filter ${_collFilter==='square'?'active':''}" style="color:#b36ce0;border-color:rgba(160,100,220,.4);" onclick="setCollFilter('square')">Square</button>
-      <button class="db-filter ${_collFilter==='triangle'?'active':''}" style="color:#d48a4a;border-color:rgba(212,138,74,.4);" onclick="setCollFilter('triangle')">Triangle</button>
-      <button class="db-filter ${_collFilter==='circle'?'active':''}" style="color:#4a8ad4;border-color:rgba(74,138,212,.4);" onclick="setCollFilter('circle')">Circle</button>
-    </div>
-    <div class="collection-grid" id="coll-grid"></div>`;
-  const grid = document.getElementById('coll-grid');
-  const cards = sortCardsByArtNumber(collectionPool.filter(c=>{
-    const ct = owned[c.id] || 0;
-    if(_collFilter==='owned') return ct>0;
-    if(_collFilter==='missing') return ct===0;
-    if(['star','square','triangle','circle'].includes(_collFilter)) return c.rarity===_collFilter;
-    return true;
-  }));
-  if(typeof renderCanvasDeckCollection === 'function') {
-    const entries = cards.map(c=>{
-      const ct = owned[c.id] || 0;
-      return {
-        card:c,
-        count:0,
-        ownedText:ct>0 ? `x${ct}` : '',
-        locked:ct <= 0,
-        title:`${c.name} - ${ct>0 ? `Owned: ${ct}` : 'Not owned'}`,
-        ariaLabel:c.name
-      };
-    });
-    if(renderCanvasDeckCollection(grid, entries, {
-      align:'center',
-      virtualize:true,
-      scrollHost:content,
-      lowScroll:true,
-      starSheen:true,
-      maxDpr:1,
-      hoverRedraw:false,
-      suppressLockedGlyph:true,
-      onClick:(card)=>openCardDetail(card)
-    })) return;
-  }
-  cards.forEach(c=>{
-    const ct = owned[c.id] || 0;
-    const el = document.createElement('div');
-    el.className = `coll-card ${ct>0?'owned':'not-owned'} rarity-${c.rarity}`;
-    el.innerHTML = `
-      ${c.img?`<img src="${c.img}" alt="${escapeHtml(c.name)}" loading="lazy" decoding="async" draggable="false" onerror="this.style.display='none'">`:''}
-      ${ct>0?`<div class="coll-count">x${ct}</div>`:''}`;
-    el.onclick = ()=>openCardDetail(c);
-    el.title = `${c.name} - ${ct>0?`Owned: ${ct}`:'Not owned'}`;
-    grid.appendChild(el);
+    <div class="royal-gallery">
+      <div class="rg-head">
+        <div><small>Fates Entwined　 /　 Challenger</small><div class="rg-title">Collection</div></div>
+        <div class="rg-stats">
+          <span>${unique} / ${total} Unique</span><span>${copies} Copies</span><strong>${percent}% Complete</strong>
+          <div style="--progress:${percent}%"></div>
+        </div>
+      </div>
+      <div class="rg-filters" role="group" aria-label="Filter collection">
+        ${Object.entries(filters).map(([key,label]) => `<button type="button" data-filter="${key}" aria-pressed="${key === _collFilter}">${label}</button>`).join('')}
+      </div>
+      <div id="coll-grid" class="rg-cards"></div>
+      <div class="rg-foot">
+        <small>◆　Gallery</small>
+        <button type="button" data-step="-1" ${_collPage ? '' : 'disabled'}>‹　Prev</button>
+        <span aria-live="polite">${_collPage + 1}　/　${pages}</span>
+        <button type="button" data-step="1" ${_collPage + 1 >= pages ? 'disabled' : ''}>Next　›</button>
+      </div>
+    </div>`;
+  const grid = content.querySelector('#coll-grid');
+  if (!cards.length) grid.textContent = 'No cards match this filter.';
+  cards.slice(_collPage * size, (_collPage + 1) * size).forEach(card => {
+    const copies = count(card);
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = copies ? 'rg-card' : 'rg-card rg-missing';
+    tile.title = card.name;
+    const art = new Image();
+    art.alt = card.name;
+    art.draggable = false;
+    art.onerror = () => art.replaceWith(document.createTextNode(card.name));
+    art.src = card.img || '';
+    const badge = document.createElement('span');
+    badge.textContent = copies ? '× ' + copies : 'Missing';
+    tile.append(art, badge);
+    tile.onclick = () => openCardDetail(card);
+    grid.append(tile);
+  });
+  content.querySelectorAll('[data-filter]').forEach(button => {
+    button.onclick = () => {
+      window.playSfx?.('categorySwitch');
+      setCollFilter(button.dataset.filter);
+    };
+  });
+  content.querySelectorAll('[data-step]').forEach(button => {
+    button.onclick = () => {
+      window.playSfx?.('navClick');
+      _collPage += Number(button.dataset.step);
+      renderChCollectionTab(content);
+      content.scrollTop = 0;
+    };
   });
 }
 
+let _collPage = 0;
 function setCollFilter(f) {
   _collFilter = f;
+  _collPage = 0;
   renderChCollectionTab(document.getElementById('ch-content'));
 }
 
 // ─── CHALLENGER DECK BUILDER TAB ───
-let _cdbFilter = 'all';
-let _cdbSearch = '';
+let challengerDeckGallery = null;
 let _cdbCurrentDeckId = null; // null = building a new deck
 let _cdbCurrentDeckIds = [];
 let _cdbCurrentName = 'New Deck';
@@ -4222,100 +4049,17 @@ function createChallengerDeckId(prefix='ch_user') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
 }
 
-function getMatchingStarterDeckForPreset(preset, pid) {
-  if(!preset) return null;
-  if(preset.lockedStarter || preset.starter || preset.builtin) {
-    return STARTER_DECKS.find(deck => preset.starterId === deck.id || preset.name === deck.name || preset.name === `Starter: ${deck.name}`) || null;
-  }
-  if(pid) {
-    const byId = STARTER_DECKS.find(deck => String(pid).startsWith(`ch_${deck.id}_`) || String(pid) === `ch_${deck.id}`);
-    if(byId) return byId;
-  }
-  return STARTER_DECKS.find(deck =>
-    (preset.name === deck.name || preset.name === `Starter: ${deck.name}`) &&
-    Array.isArray(preset.ids) &&
-    JSON.stringify(preset.ids) === JSON.stringify(deck.ids)
-  ) || null;
-}
-
-function isChallengerStarterPreset(preset, pid) {
-  return !!getMatchingStarterDeckForPreset(preset, pid);
-}
-
-function showChallengerStarterDeckWarning(name) {
-  const deckName = name || 'Starter deck';
-  if(typeof showDeckOverwriteBanner === 'function') showDeckOverwriteBanner(deckName, 'Starter deck locked');
-  toast('This is a default starter deck. Changes will not be saved to this preset, use "Save As New" to create an editable copy.');
-}
-window.showChallengerStarterDeckWarning = showChallengerStarterDeckWarning;
-
 function renderChDeckBuilderTab(content) {
-  content = resolveChRenderTarget(content, 'deckbuilder');
-  if(!content) return;
-  content.querySelector('#cdb-collection')?.__fateCanvasGridCleanup?.();
-  const owned = (window.FateChallengerAccess?.collection() || USER_PROFILE.ownedCards || {});
-  const presets = USER_PROFILE.challengerPresets || {};
-  const presetKeys = Object.keys(presets);
-  const currentPreset = _cdbCurrentDeckId ? presets[_cdbCurrentDeckId] : null;
-  const currentIsStarter = isChallengerStarterPreset(currentPreset, _cdbCurrentDeckId);
-
-  content.innerHTML = `
-    <div class="ch-filter-bar">
-      <button class="db-filter ${_cdbFilter==='all'?'active':''}" onclick="setCdbFilter('all')">All Owned</button>
-      <button class="db-filter ${_cdbFilter==='Supporter'?'active':''}" onclick="setCdbFilter('Supporter')">Supporters</button>
-      <button class="db-filter ${_cdbFilter==='Initiator'?'active':''}" onclick="setCdbFilter('Initiator')">Initiators</button>
-      <button class="db-filter ${_cdbFilter==='Coordinator'?'active':''}" onclick="setCdbFilter('Coordinator')">Coordinators</button>
-      <button class="db-filter ${_cdbFilter==='Dauntless'?'active':''}" onclick="setCdbFilter('Dauntless')">Dauntless</button>
-      <button class="db-filter ${_cdbFilter==='Improvisor'?'active':''}" onclick="setCdbFilter('Improvisor')">Improvisors</button>
-      <span style="width:1px;height:20px;background:var(--border);margin:0 .2rem;"></span>
-      <button class="db-filter ${_cdbFilter==='third_great_war'?'active':''}" onclick="setCdbFilter('third_great_war')">Third Great War</button>
-      <button class="db-filter ${_cdbFilter==='reality'?'active':''}" onclick="setCdbFilter('reality')">Reality</button>
-      <button class="db-filter ${_cdbFilter==='expanded_worlds'?'active':''}" onclick="setCdbFilter('expanded_worlds')">Expanded Worlds</button>
-      <button class="db-filter ${_cdbFilter==='eventide'?'active':''}" onclick="setCdbFilter('eventide')">Eventide</button>
-      <span style="width:1px;height:20px;background:var(--border);margin:0 .2rem;"></span>
-      <button class="db-filter ${_cdbFilter==='star'?'active':''}" style="color:#d4c44a;border-color:rgba(255,215,0,.4);" onclick="setCdbFilter('star')">Star</button>
-      <button class="db-filter ${_cdbFilter==='square'?'active':''}" style="color:#b36ce0;border-color:rgba(160,100,220,.4);" onclick="setCdbFilter('square')">Square</button>
-      <button class="db-filter ${_cdbFilter==='triangle'?'active':''}" style="color:#d48a4a;border-color:rgba(212,138,74,.4);" onclick="setCdbFilter('triangle')">Triangle</button>
-      <button class="db-filter ${_cdbFilter==='circle'?'active':''}" style="color:#4a8ad4;border-color:rgba(74,138,212,.4);" onclick="setCdbFilter('circle')">Circle</button>
-      <input type="text" id="cdb-search" class="db-search cdb-search-inline" value="${escapeHtml(_cdbSearch)}" maxlength="40" placeholder="Search names or card text..." oninput="setCdbSearch(this.value)">
-    </div>
-    <div class="cdb-wrap">
-      <div class="cdb-left">
-        <div class="cdb-collection" id="cdb-collection"></div>
-      </div>
-      <div class="cdb-right">
-        ${currentIsStarter ? `<div class="cdb-starter-warning">This is a default starter deck. Changes will not be saved to this preset, use "Save As New" to create an editable copy.</div>` : ''}
-        <div class="db-deck-header cdb-deck-header">
-          <div class="db-deck-titleline cdb-deck-titleline">
-            <span class="cdb-deck-label">Current Deck</span>
-            <span class="db-count cdb-count"><span id="cdb-count">${_cdbCurrentDeckIds.length}</span> / 40 cards</span>
-          </div>
-          <button class="btn sm danger" onclick="cdbClear()">Clear</button>
-        </div>
-        <div class="db-actions cdb-actions">
-          <button class="btn sm" onclick="cdbDeleteDeck()">Delete Preset</button>
-          <button class="btn sm" onclick="browseChallengerDecks()">My Decks</button>
-          ${currentIsStarter
-            ? `<button class="btn sm cdb-starter-locked-btn btn-overwrite-preset" style="border-color:rgba(232,196,82,.46);color:#e8c452;" onclick="showChallengerStarterDeckWarning(${jsString(currentPreset?.name || 'Starter deck')})"><span>Starter</span><span>Locked</span></button>`
-            : `<button class="btn sm btn-overwrite-preset" style="border-color:var(--gold);color:var(--gold);" onclick="cdbOverwriteDeck()"><span>Overwrite</span><span>Preset</span></button>`}
-          <button class="btn sm pri" onclick="cdbSaveDeck()">Save as New</button>
-        </div>
-        <div class="cdb-decklist" id="cdb-decklist"></div>
-      </div>
-    </div>`;
-  renderCdbCollection();
-  renderCdbDecklist();
-}
-
-function setCdbSearch(value) {
-  _cdbSearch = String(value || '').trim().toLowerCase();
-  renderCdbCollection();
+  const pane = resolveChRenderTarget(content, 'deckbuilder');
+  if(!pane) return;
+  challengerDeckGallery = FateDeckGallery.mount(pane, true);
+  challengerDeckGallery.refresh(true);
 }
 
 function browseChallengerDecks(selectedPid=null, page=_challengerDeckBrowsePage) {
   if(typeof resetModalChrome === 'function') resetModalChrome();
   const presets = USER_PROFILE.challengerPresets || {};
-  const keys = Object.keys(presets);
+  const keys = getOrderedChallengerDeckKeys();
   if(typeof window.renderDeckLibraryModal === 'function'){
     let targetPage = page;
     if(selectedPid && keys.includes(selectedPid)) targetPage = Math.floor(keys.indexOf(selectedPid) / 3);
@@ -4550,17 +4294,17 @@ function cdbEditAppearance(pid=null){
         window.renderCanvasSelectableCardGrid(faceGrid, deckCards, {
           isSelected: c=>c.id===currentFace,
           selectedLabel:'FACE',
-          onSelect: c=>{ currentFace = c.id; renderPickers(); }
+          onSelect: c=>{ currentFace = c.id; window.playSfx?.('cardPreview'); renderPickers(); }
         });
         window.renderCanvasSelectableCardGrid(displayGrid, deckCards, {
           isSelected: c=>currentDisplay.includes(c.id),
           selectedLabel: c=>'#'+(currentDisplay.indexOf(c.id)+1),
           onSelect: c=>{
             const idx = currentDisplay.indexOf(c.id);
-            if(idx>=0) currentDisplay.splice(idx,1);
+            if(idx>=0) { currentDisplay.splice(idx,1); window.playSfx?.('deckRemove'); }
             else {
               if(currentDisplay.length>=5){ toast('Max 5 display cards'); return; }
-              currentDisplay.push(c.id);
+              currentDisplay.push(c.id); window.playSfx?.('deckAdd');
             }
             const countEl = document.getElementById('ch-display-count');
             if(countEl) countEl.textContent = currentDisplay.length+'/5';
@@ -4610,7 +4354,7 @@ function cdbEditAppearance(pid=null){
         faceEl.dataset.cardId = c.id;
         faceEl.innerHTML = `${c.img?`<img src="${c.img}" alt="${escapeHtml(c.name)}">`:''}`;
         faceEl.title = c.name;
-        faceEl.onclick = ()=>{ currentFace = c.id; syncPickerState(); };
+        faceEl.onclick = ()=>{ currentFace = c.id; window.playSfx?.('cardPreview'); syncPickerState(); };
         faceGrid.appendChild(faceEl);
 
         const displayEl = document.createElement('div');
@@ -4620,10 +4364,10 @@ function cdbEditAppearance(pid=null){
         displayEl.title = c.name;
         displayEl.onclick = ()=>{
           const idx = currentDisplay.indexOf(c.id);
-          if(idx>=0) currentDisplay.splice(idx,1);
+          if(idx>=0) { currentDisplay.splice(idx,1); window.playSfx?.('deckRemove'); }
           else {
             if(currentDisplay.length>=5){ toast('Max 5 display cards'); return; }
-            currentDisplay.push(c.id);
+            currentDisplay.push(c.id); window.playSfx?.('deckAdd');
           }
           syncPickerState();
         };
@@ -4660,183 +4404,15 @@ function cdbEditAppearance(pid=null){
 }
 
 function renderCdbCollection() {
-  const col = document.getElementById('cdb-collection');
-  if(!col) return;
-  col.__fateCanvasGridCleanup?.();
-  col.innerHTML = '';
-  const searchEl = document.getElementById('cdb-search');
-  if(searchEl && searchEl.value !== _cdbSearch) searchEl.value = _cdbSearch;
-  const owned = (window.FateChallengerAccess?.collection() || USER_PROFILE.ownedCards || {});
-  const rarities = ['star','square','triangle','circle'];
-  const cards = sortCardsByArtNumber(getChallengerCardPool().filter(c=>{
-    const ct = owned[c.id] || 0;
-    if(ct <= 0) return false; // only owned
-    if(_cdbFilter==='all') return true;
-    if(['Supporter','Initiator','Coordinator','Dauntless','Improvisor'].includes(_cdbFilter)) return c.type===_cdbFilter;
-    if(rarities.includes(_cdbFilter)) return c.rarity===_cdbFilter;
-    return c.aff===_cdbFilter;
-  }).filter(c=>typeof window.cardMatchesDeckBuilderSearch === 'function'
-    ? window.cardMatchesDeckBuilderSearch(c, _cdbSearch)
-    : (!_cdbSearch || c.name.toLowerCase().includes(_cdbSearch))));
-  if(cards.length===0){
-    col.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;padding:4rem 2rem;width:100%;min-height:360px;text-align:center;"><div style="font-family:\'Cinzel\',serif;font-size:2.2rem;color:rgba(255,246,191,.72);letter-spacing:.12em;line-height:1.2;text-shadow:0 0 30px rgba(232,196,82,.15);">No Owned Cards Match</div><div style="font-size:1.05rem;color:rgba(255,255,255,.38);line-height:1.6;max-width:400px;font-family:\'Cinzel\',serif;letter-spacing:.04em;">Open booster packs to expand your collection and unlock more cards for this filter.</div></div>';
-    return;
-  }
-  if(typeof renderCanvasDeckCollection === 'function') {
-    const entries = cards.map(c=>{
-      const owned_n = owned[c.id] || 0;
-      const inDeck = _cdbCurrentDeckIds.filter(id=>id===c.id).length;
-      const avail = owned_n - inDeck;
-      return {
-        card:c,
-        count:inDeck,
-        ownedText:`${avail}/${owned_n}`,
-        title:`Owned: ${owned_n} � In deck: ${inDeck} � Right-click to add`,
-        ariaLabel:c.name
-      };
-    });
-    if(renderCanvasDeckCollection(col, entries, {
-      align:'left',
-      virtualize:true,
-      lowScroll:true,
-      starSheen:true,
-      maxDpr:1,
-      hoverRedraw:false,
-      onClick:(card)=>openChallengerDeckBuilderCardDetail(card),
-      onContextMenu:(card)=>cdbAdd(card.id)
-    })) return;
-  }
-  cards.forEach(c=>{
-    const owned_n = owned[c.id] || 0;
-    const inDeck = _cdbCurrentDeckIds.filter(id=>id===c.id).length;
-    const avail = owned_n - inDeck;
-    const el = document.createElement('div');
-    el.className='mc db-mc'+(inDeck>0?' in-deck':'')+(c.rarity==='star'?' star-card-db':'')+(c.rarity==='square'?' square-card-db':'');
-    el.dataset.cardId = c.id;
-    el.innerHTML=renderCardHTML(c, inDeck);
-    // Owned count badge
-    const ownedBadge = document.createElement('div');
-    ownedBadge.className = 'cdb-owned-badge';
-    ownedBadge.style.cssText='position:absolute;top:4px;right:4px;z-index:4;font-family:Cinzel,serif;font-size:.65rem;color:#fff;background:rgba(0,0,0,.8);border:1px solid var(--gold);padding:.1rem .3rem;border-radius:2px;';
-    ownedBadge.textContent = `${avail}/${owned_n}`;
-    el.appendChild(ownedBadge);
-    el.onclick = ()=>openChallengerDeckBuilderCardDetail(c);
-    el.oncontextmenu = (e)=>{e.preventDefault();cdbAdd(c.id);};
-    el.title = `Owned: ${owned_n} � In deck: ${inDeck} � Right-click to add`;
-    col.appendChild(el);
-  });
-}
-
-function refreshCdbCollectionCounts() {
-  const owned = (window.FateChallengerAccess?.collection() || USER_PROFILE.ownedCards || {});
-  if(typeof refreshCanvasDeckCollectionCounts === 'function' && refreshCanvasDeckCollectionCounts(document.getElementById('cdb-collection'), function(entry){
-    const id = entry.card.id;
-    const owned_n = owned[id] || 0;
-    const inDeck = _cdbCurrentDeckIds.filter(x=>x===id).length;
-    entry.count = inDeck;
-    entry.ownedText = `${owned_n - inDeck}/${owned_n}`;
-    entry.title = `Owned: ${owned_n} � In deck: ${inDeck} � Right-click to add`;
-  })) return;
-  document.querySelectorAll('#cdb-collection .db-mc[data-card-id]').forEach(el=>{
-    const id = el.dataset.cardId;
-    const c = CARDS.find(x=>x.id===id);
-    if(!c) return;
-    const owned_n = owned[id] || 0;
-    const inDeck = _cdbCurrentDeckIds.filter(x=>x===id).length;
-    const avail = owned_n - inDeck;
-    el.classList.toggle('in-deck', inDeck > 0);
-    let limit = el.querySelector('.mc-limit');
-    if(inDeck > 0){
-      if(!limit){
-        limit = document.createElement('div');
-        limit.className = 'mc-limit';
-        el.appendChild(limit);
-      }
-      limit.textContent = 'x' + inDeck;
-    } else if(limit) {
-      limit.remove();
-    }
-    const badge = el.querySelector('.cdb-owned-badge');
-    if(badge) badge.textContent = `${avail}/${owned_n}`;
-  });
+  challengerDeckGallery?.refresh(true);
 }
 
 function renderCdbDecklist() {
-  const list = document.getElementById('cdb-decklist');
-  const cntEl = document.getElementById('cdb-count');
-  if(!list) return;
-  if(cntEl) cntEl.textContent = _cdbCurrentDeckIds.length;
-  const counts = {};
-  _cdbCurrentDeckIds.forEach(id=>{counts[id]=(counts[id]||0)+1;});
-  const entries = Object.entries(counts);
-  if(typeof renderCanvasDeckList === 'function' && window.FATE_USE_CANVAS_CHALLENGER_DECK_LIST === true) {
-    list.innerHTML = '';
-    const canvasEntries = entries.map(([id,n])=>{
-      const c = CARDS.find(x=>x.id===id);
-      if(!c) return null;
-      return {
-        id,
-        card:c,
-        count:n,
-        subtitle:`${c.type}${c.cost>0?` (${c.xCost?'X':c.cost})`:''}`,
-        title:'Click to view details'
-      };
-    }).filter(Boolean);
-    if(renderCanvasDeckList(list, canvasEntries, {
-      compact:true,
-      removeLabel:'Remove',
-      onOpen:(card)=>openChallengerDeckBuilderCardDetail(card),
-      onRemove:(id)=>cdbRemove(id)
-    })) return;
-  }
-  const existingRows = Array.from(list.children);
-  const existingById = new Map();
-  existingRows.forEach(row=>{
-    const rowId = row._deckCardId || row.dataset?.deckCardId || '';
-    if(rowId) existingById.set(rowId, row);
-    else row.remove();
-  });
-  const newIds = new Set(entries.map(e=>e[0]));
-  for(const [id, row] of existingById){
-    if(!newIds.has(id)) row.remove();
-  }
-  entries.forEach(([id,n])=>{
-    const c = CARDS.find(x=>x.id===id);
-    if(!c) return;
-    const existing = existingById.get(id);
-    if(existing){
-      const badge = existing.querySelector('.db-row-qty') || existing.querySelector('.rm')?.previousElementSibling;
-      if(badge && badge.textContent !== 'x'+n) badge.textContent = 'x'+n;
-      if(!list.contains(existing)) list.appendChild(existing);
-      return;
-    }
-    const row = document.createElement('div');
-    row.className='cdb-deck-entry';
-    row._deckCardId = id;
-    row.dataset.deckCardId = id;
-    row.innerHTML=`
-      <div class="cdb-deck-thumb">
-        ${c.img?`<img src="${c.img}" alt="${escapeHtml(c.name)}" decoding="async" loading="eager" onerror="this.style.display='none'">`:''}
-      </div>
-      <div class="cdb-deck-meta">
-        <div class="cdb-deck-name">${escapeHtml(c.name)}</div>
-        <div class="cdb-deck-sub">${escapeHtml(c.type)}${c.cost>0?` (${c.xCost?'X':c.cost})`:''}</div>
-      </div>
-      <span class="db-row-actions">
-        <span class="db-row-qty">x${n}</span>
-        <span class="rm" onclick="event.stopPropagation();cdbRemove('${id}')" title="Remove">Remove</span>
-      </span>`;
-    row.onclick = ()=>openChallengerDeckBuilderCardDetail(c);
-    list.appendChild(row);
-  });
+  challengerDeckGallery?.refresh();
 }
 
-function setCdbFilter(f) {
-  _cdbFilter = f;
-  document.querySelectorAll('.ch-filter-bar .db-filter').forEach(btn=>{
-    btn.classList.toggle('active', btn.getAttribute('onclick')===`setCdbFilter('${f}')`);
-  });
-  renderCdbCollection();
+function setCdbFilter(filter) {
+  challengerDeckGallery?.setFilter(filter);
 }
 
 function cdbNewDeck() {
@@ -4845,7 +4421,7 @@ function cdbNewDeck() {
   _cdbCurrentName = 'New Deck';
   _cdbCurrentDesc = '';
   _cdbCurrentTheme = 'Hybrid';
-  _cdbFilter = 'all';
+  challengerDeckGallery?.reset();
   renderChDeckBuilderTab(document.getElementById('ch-content'));
 }
 
@@ -4909,8 +4485,7 @@ function importIdsToChallengerDeckBuilder(ids, meta = {}) {
   _cdbCurrentName = importName;
   _cdbCurrentDesc = meta.description || '';
   _cdbCurrentTheme = normalizeDeckTheme(meta.theme || 'Hybrid');
-  _cdbFilter = 'all';
-  _cdbSearch = '';
+  challengerDeckGallery?.reset();
   if(typeof closeModal === 'function') closeModal();
   CURRENT_MODE = 'challenger';
   if(typeof seedBuiltInPresets === 'function') seedBuiltInPresets();
@@ -4955,7 +4530,6 @@ function cdbAdd(id) {
   const wasComplete = _cdbCurrentDeckIds.length === 39;
   _cdbCurrentDeckIds.push(id);
   if(typeof playSfx==='function') playSfx('deckAdd');
-  refreshCdbCollectionCounts();
   renderCdbDecklist();
   if(wasComplete && _cdbCurrentDeckIds.length === 40 && typeof playSfx==='function') playSfx('deckComplete');
 }
@@ -5012,19 +4586,16 @@ function cdbRemove(id) {
   const idx = _cdbCurrentDeckIds.lastIndexOf(id);
   if(idx>-1) _cdbCurrentDeckIds.splice(idx,1);
   if(typeof playSfx==='function') playSfx('deckRemove');
-  refreshCdbCollectionCounts();
   renderCdbDecklist();
 }
 
 function cdbClear() {
-  if(_cdbCurrentDeckIds.length===0) return;
+  if(!_cdbCurrentDeckId && !_cdbCurrentDeckIds.length) return;
   _cdbCurrentDeckIds = [];
   _cdbCurrentDeckId = null;
   _cdbCurrentName = 'Unsaved Deck';
   _cdbCurrentDesc = '';
   _cdbCurrentTheme = 'Hybrid';
-  renderCdbCollection();
-  renderCdbDecklist();
   renderChDeckBuilderTab(document.getElementById('ch-content'));
 }
 
@@ -5192,10 +4763,7 @@ function cdbOverwriteDeck() {
   const existing = USER_PROFILE.challengerPresets?.[_cdbCurrentDeckId] || {};
   const name = (_cdbCurrentName || existing.name || '').trim();
   const desc = (_cdbCurrentDesc || existing.description || '').trim();
-  if(isChallengerStarterPreset(existing, _cdbCurrentDeckId)){
-    showChallengerStarterDeckWarning(existing.name || name || 'Starter deck');
-    return;
-  }
+  if(window.FateChallengerAccess && !window.FateChallengerAccess.requireDeck(_cdbCurrentDeckIds))return;
   const theme = normalizeDeckTheme(_cdbCurrentTheme || existing.theme || 'Hybrid');
   if(!name){toast('Please enter a deck name');return;}
   if(_cdbCurrentDeckIds.length !== 40){toast(`Deck must be exactly 40 cards (currently ${_cdbCurrentDeckIds.length})`);return;}
@@ -5276,7 +4844,6 @@ function syncAIOpponentLeaderboardEntries() {
   saveLeaderboard();
 }
 
-let _leaderboardPage = 0;
 function isStaleSeededLeaderboardEntry(entry){
   if(!entry || !(entry.isAI || entry.aiId || /^monthly_|^preset_/i.test(String(entry.uid || entry.username || entry.name || '')))) return false;
   if(entry.source === 'fly-authority') return false;
@@ -5298,7 +4865,6 @@ function getLeaderboardRecordLosses(entry){
   return Math.max(0, Number(entry?.losses || 0) || 0);
 }
 function getProfileCropStyleForEntry(entry, fallback='center 22%'){
-  if(entry && entry.username === USER_PROFILE?.username && typeof getProfileCropStyle === 'function') return getProfileCropStyle();
   const profile = Object.assign({}, entry || {}, {profileImg:entry?.profileImg || entry?.photoURL || entry?.img || null});
   if(window.FateOnline?.profilePhotoCropStyle) return window.FateOnline.profilePhotoCropStyle(profile, fallback);
   return `width:100%;height:100%;object-fit:cover;object-position:${fallback};`;
@@ -5421,104 +4987,176 @@ function getMergedChallengerLeaderboardEntries() {
   return [...merged.values()].filter(entry=>!isInternalLeaderboardEntry(entry));
 }
 
-showLeaderboard = async function(page=0, opts={}) {
-  const modalAlreadyOpen = !!document.getElementById('modal')?.classList.contains('on');
-  if(!(opts && opts.skipFresh) && !modalAlreadyOpen) {
-    const refreshes = [];
-    if(typeof window.FateOnlineReady === 'function') refreshes.push(Promise.resolve(window.FateOnlineReady()).catch(()=>{}));
-    if(window.FateOnline && typeof window.FateOnline.syncSharedAIRoster === 'function') refreshes.push(Promise.resolve(window.FateOnline.syncSharedAIRoster()).catch(()=>{}));
-    if(window.FateOnline && typeof window.FateOnline.refreshFlyLeaderboard === 'function') refreshes.push(Promise.resolve(window.FateOnline.refreshFlyLeaderboard({force:true})).catch(()=>{}));
-    if(refreshes.length) Promise.all(refreshes).then(function(){
-      const title = document.querySelector('#modal .modal-title, #modal-title');
-      if(document.getElementById('modal')?.classList.contains('on') && /leaderboard/i.test((window.FateI18n ? window.FateI18n.sourceText(title) : title?.textContent) || '')) showLeaderboard(page, {skipFresh:true});
-    });
-  }
-  if(typeof resetModalChrome === 'function') resetModalChrome();
-  const sorted = getMergedChallengerLeaderboardEntries().sort((a,b)=>b.elo-a.elo);
-  const pageSize = 5;
-  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
-  _leaderboardPage = Math.max(0, Math.min(page, totalPages-1));
-  const start = _leaderboardPage * pageSize;
-  const pageEntries = sorted.slice(start, start + pageSize);
-  const getFrameColor = entry=>{
-    const rankName = getRank(entry.elo).name;
-    return ({
-      'High Marshall':'#9b59b6',
-      'Commander-General':'#e74c3c',
-      'Sergeant of the Guard':'#2ec4a6',
-      'Lieutenant at Arms':'#4a8ad4',
-      'Captain-Officer':'#c0c0c0',
-      'Footman':'#b98954'
-    })[rankName] || getRank(entry.elo).color;
+function challengerStandingsIcon(global) {
+  return global
+    ? '<svg class="cf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v4c0 4-2 8-6 8s-6-4-6-8zM6 5H2q0 6 5.5 7M18 5h4q0 6-5.5 7M12 15v4m-4 2h8M9 19h6"/><path fill="currentColor" stroke="none" d="m12 5 1 2 2 .3-1.5 1.5.4 2L12 10l-1.9.8.4-2L9 7.3l2-.3z"/></svg>'
+    : '<svg class="cf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 19.5 6 12 10.5 4.5 6zM3.5 10l8.5 5 8.5-5M3.5 15l8.5 5 8.5-5"/><path d="m12 4-3 2 3 2 3-2z" fill="currentColor" stroke="none"/></svg>';
+}
+
+// These two windows share the same ordered entries. A division filter must never
+// change the viewer's own positions, even when another division is being browsed.
+function challengerStandingFor(entries) {
+  const uid = window.FATE_ONLINE?.user?.uid || '';
+  const viewer = entries.find(entry => {
+    if (entry.isAI || entry.aiId) return false;
+    if (uid) return entry.uid === uid;
+    return !entry.isOnline && entry.username === USER_PROFILE.username;
+  });
+  const elo = Number(viewer?.elo ?? USER_PROFILE.challengerElo ?? 600);
+  const progress = getRankProgressInfo(elo);
+  const members = entries.filter(entry => getRank(entry.elo) === progress.currentRank);
+  return {
+    viewer, elo, progress, members,
+    globalPosition: entries.indexOf(viewer) + 1,
+    divisionPosition: members.indexOf(viewer) + 1
   };
-  const body = document.createElement('div');
-  if(sorted.length===0){
-    body.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--dim);font-style:italic;">Leaderboard is empty.</div>`;
-  } else {
-    let html = `<div style="display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin-bottom:.8rem;">
-      <button class="btn sm" ${_leaderboardPage<=0?'disabled':''} onclick="showLeaderboard(${_leaderboardPage-1})">Prev</button>
-      <div style="text-align:center;color:var(--dim);font-size:.82rem;font-style:italic;">Page ${_leaderboardPage+1} / ${totalPages}</div>
-      <button class="btn sm" ${_leaderboardPage>=totalPages-1?'disabled':''} onclick="showLeaderboard(${_leaderboardPage+1})">Next</button>
-    </div>`;
-    html += '<div class="lb-list" style="padding-right:0;max-height:none;overflow:visible;">';
-    for(let i = 0; i < pageSize; i++){
-      const entry = pageEntries[i];
-      const overallIndex = start + i;
-      if(!entry){
-        html += `<div class="lb-row lb-row-empty" style="display:flex;align-items:center;gap:1rem;padding:1rem 1.1rem;border:1px solid var(--border);border-radius:10px;margin-bottom:0;background:rgba(0,0,0,.22);">
-          <div style="width:52px;text-align:center;font-weight:700;flex-shrink:0;font-size:1.15rem;">#${overallIndex+1}</div>
-          <div style="width:78px;height:78px;border-radius:10px;overflow:hidden;background:#0a0a0f;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:1px solid rgba(218,185,82,.26);">
-            <img src="blank.png" style="width:100%;height:100%;object-fit:cover;object-position:center center;opacity:.42;" onerror="this.style.display='none'">
-          </div>
-          <div style="flex:1;min-width:0;"></div>
-          <div style="width:74px;flex-shrink:0;"></div>
-        </div>`;
-        continue;
-      }
-      const viewerUid = window.FATE_ONLINE?.user?.uid || '';
-      const isMe = (!!viewerUid && entry.uid===viewerUid) || entry.username===USER_PROFILE.username;
-      const rankSym = overallIndex===0?'&#129351;':overallIndex===1?'&#129352;':overallIndex===2?'&#129353;':`#${overallIndex+1}`;
-      const rankCls = overallIndex===0?' top1':overallIndex===1?' top2':overallIndex===2?' top3':'';
-      const imgSrc = resolveProfileImgSrc(entry.profileImg || entry.photoURL, 'square') || (typeof getDefaultProfileImgSrc === 'function' ? getDefaultProfileImgSrc() : 'blank.png');
-      const imgCrop = getProfileCropStyleForEntry(entry, 'center center');
-      const frameColor = getFrameColor(entry);
-      html += `<div class="lb-row" style="display:flex;align-items:center;gap:1rem;padding:1rem 1.1rem;border:1px solid var(--border);border-radius:10px;margin-bottom:0;background:${isMe?'rgba(201,168,76,.08)':'rgba(0,0,0,.35)'};">
-        <div class="lb-rank${rankCls}" style="width:52px;text-align:center;font-weight:700;flex-shrink:0;font-size:1.15rem;">${rankSym}</div>
-        <div style="width:78px;height:78px;border-radius:10px;overflow:hidden;background:#0a0a0f;flex-shrink:0;display:flex;align-items:center;justify-content:center;${typeof getRankFrameStyle === 'function' ? getRankFrameStyle(entry.elo,'icon') : `border:2px solid ${frameColor};box-shadow:0 0 18px ${frameColor}33;`}">
-          ${imgSrc?`<img src="${imgSrc}" decoding="async" loading="eager" fetchpriority="high" style="${imgCrop}">`:'<span style="font-size:1.8rem;color:var(--dim);">P</span>'}
-        </div>
-        <div style="flex:1;min-width:0;">
-          <div style="font-family:'Cinzel',serif;font-size:1rem;color:${isMe?'var(--gold)':'var(--text)'};font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(entry.username)}${isMe?' <span style="color:var(--gold);font-size:.72rem;">(YOU)</span>':''}</div>
-          <div style="margin-top:.35rem;">${renderRankBadge(entry.elo,'md')}</div>
-        </div>
-        <div style="text-align:right;flex-shrink:0;font-family:'Cinzel',serif;">
-          <div style="font-size:.86rem;color:var(--dim);margin-bottom:.2rem;">${getLeaderboardRecordWins(entry)}W / ${getLeaderboardRecordLosses(entry)}L</div>
-          <div style="font-size:1.15rem;color:${getRank(entry.elo).color};font-weight:700;">${entry.elo}</div>
-        </div>
-      </div>`;
-    }
-    html += '</div>';
-    html += '<div class="leaderboard-inline-footer"><button class="btn sm leaderboard-close-btn" onclick="closeModal()">Close</button></div>';
-    body.innerHTML = html;
-  }
-  document.getElementById('modal-body').innerHTML='';
-  document.getElementById('modal-body').appendChild(body);
-  document.getElementById('modal-title').textContent = 'Global Leaderboard';
-  const leaderboardActs = document.getElementById('modal-acts');
-  leaderboardActs.innerHTML='';
-  leaderboardActs.style.setProperty('display', 'none', 'important');
-  leaderboardActs.style.setProperty('height', '0', 'important');
-  leaderboardActs.style.setProperty('min-height', '0', 'important');
-  leaderboardActs.style.setProperty('padding', '0', 'important');
-  leaderboardActs.style.setProperty('margin', '0', 'important');
-  leaderboardActs.style.setProperty('box-sizing', 'border-box', 'important');
-  const modalBox = document.querySelector('#modal .modal');
-  if(modalBox) {
-    modalBox.classList.add('leaderboard-modal');
-    modalBox.style.setProperty('padding-bottom', '1.85rem', 'important');
-  }
-  document.getElementById('modal').classList.add('on');
+}
+
+function standingPortrait(entry, own = false) {
+  const src = own && USER_PROFILE.profileImg ? getProfileImgSrc('square')
+    : resolveProfileImgSrc(entry?.profileImg || entry?.photoURL, 'square') || getDefaultProfileImgSrc();
+  const crop = own && USER_PROFILE.profileImg ? getProfileCropStyle() : getProfileCropStyleForEntry(entry, 'center center');
+  return `<div class="cs-portrait"><img alt="" src="${escapeHtml(src)}" style="${escapeHtml(crop)}" onerror="this.onerror=null;this.src='blank.png'"></div>`;
+}
+
+function standingName(name) {
+  const safe = escapeHtml(String(name || 'Player'));
+  return `<span class="cs-name" translate="no" title="${safe}">${safe}</span>`;
+}
+
+function standingPosition(number, global) {
+  if (!global || number > 3) return `<div class="cs-position">#${number}</div>`;
+  return `<div class="cs-position cs-medal">
+    <svg viewBox="0 0 44 52" aria-hidden="true">
+      <path d="M7 3h10l5 9 5-9h10L26 19h-8Z" stroke="currentColor" stroke-width="1.4" fill="currentColor" fill-opacity=".28"/>
+      <circle cx="22" cy="30" r="16" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.7"/>
+      <circle cx="22" cy="30" r="12.6" fill="none" stroke="currentColor" opacity=".42"/>
+    </svg><b>${number}</b></div>`;
+}
+
+function standingRow(entry, number, global, own) {
+  const wins = getLeaderboardRecordWins(entry);
+  const losses = getLeaderboardRecordLosses(entry);
+  const rate = wins + losses ? Math.round(100 * wins / (wins + losses)) : 0;
+  return `<div class="cs-row${own ? ' cs-self' : ''}" style="--cs-tier:${getRank(entry.elo).color}">
+    ${standingPosition(number, global)}
+    ${standingPortrait(entry, own)}
+    <div class="cs-identity">
+      <div>${standingName(entry.username)}${own ? '<span class="cs-you">You</span>' : ''}</div>
+      ${global ? renderRankBadge(entry.elo, 'md') : ''}
+    </div>
+    <div class="cs-stats"><span>${wins}W / ${losses}L</span><span>${rate}% wins</span></div>
+    <strong>${Number(entry.elo).toLocaleString('en-US')}<small>ELO</small></strong>
+  </div>`;
+}
+
+function standingPanel({viewer, elo, progress, divisionPosition, globalPosition}) {
+  const next = progress.nextRank ? `${progress.pointsToNext} ELO to ${progress.nextRank.name}` : 'Top rank reached';
+  return `<aside class="cs-panel">
+    <div class="cs-cover"><h3>Your Standing</h3>${standingPortrait(viewer, true)}</div>
+    ${standingName(USER_PROFILE.username || viewer?.username)}
+    ${renderRankBadge(elo,'md')}
+    <div class="cs-rating">${elo.toLocaleString('en-US')} <small>ELO</small></div>
+    <div class="cs-places">
+      <div>Division<b>${divisionPosition ? '#' + divisionPosition : '—'}</b></div>
+      <div>Global<b>${globalPosition ? '#' + globalPosition : '—'}</b></div>
+    </div>
+    <div class="cs-progress">
+      <div>Division Progress<b>${progress.progressPct}%</b></div>
+      <div class="cs-rail"><span style="width:${progress.progressPct}%"></span></div>
+      <p>${next}</p>
+    </div>
+  </aside>`;
+}
+
+function standingNav(previous, next, canGoBack, canGoForward, center) {
+  const arrow = '<svg class="cf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+  return `<button type="button" onclick="${previous}" ${canGoBack?'':'disabled'}>${arrow}Prev</button>
+    ${center}
+    <button type="button" onclick="${next}" ${canGoForward?'':'disabled'}>Next${arrow}</button>`;
+}
+
+function standingDivisionPicker(index, count) {
+  const rank = RANKS[RANKS.length - 1 - index];
+  const higher = RANKS[RANKS.length - index];
+  const range = higher ? `${rank.minElo}–${higher.minElo - 1}` : `${rank.minElo}+`;
+  const center = `<div class="cs-division">
+    ${renderRankIconMark(rank)}
+    <div><h2>${rank.name}</h2><p>${range} ELO &nbsp; · &nbsp; <span>${count} ${count === 1 ? 'player' : 'players'}</span></p></div>
+  </div>`;
+  return `<div class="cs-picker">${standingNav(
+    `showDivisionPage(${index-1})`, `showDivisionPage(${index+1})`,
+    index > 0, index < RANKS.length-1, center
+  )}</div>`;
+}
+
+function renderChallengerStandings(page, divisionIndex, silentOpen) {
+  const sorted = getMergedChallengerLeaderboardEntries().sort((a,b) => b.elo - a.elo);
+  const standing = challengerStandingFor(sorted);
+  const global = divisionIndex === undefined;
+  const ownDivision = RANKS.length - 1 - RANKS.indexOf(standing.progress.currentRank);
+  const index = Number.isInteger(divisionIndex) ? Math.max(0, Math.min(divisionIndex, RANKS.length - 1)) : ownDivision;
+  const rank = RANKS[RANKS.length - 1 - index];
+  const list = global ? sorted : index === ownDivision ? standing.members : sorted.filter(e => getRank(e.elo) === rank);
+  const size = global ? 5 : 8;
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const current = Math.max(0, Math.min(Number.isInteger(page) ? page : 0, pages - 1));
+  const start = current * size;
+  const title = global ? 'Global Leaderboard' : 'ELO Divisions';
+  const rows = list.slice(start, start + size).map((entry,i) =>
+    standingRow(entry, start + i + 1, global, entry === standing.viewer)
+  ).join('');
+  const goTo = n => global ? `showLeaderboard(${n})` : `showDivisionPage(${index},${n})`;
+  const buttons = standingNav(goTo(current-1), goTo(current+1), current > 0, current+1 < pages,
+    `<span>Page ${current+1} / ${pages}</span>`);
+  const html = `<div class="cs-window${global ? ' cs-global' : ''}" data-page="${current}" data-division="${global ? '' : divisionIndex == null ? 'own' : index}">
+    <header><h1>${challengerStandingsIcon(global)}<span>${title}</span></h1>
+      <button type="button" onclick="${global ? 'showDivisionPage()' : 'showLeaderboard()'}">
+        ${challengerStandingsIcon(!global)}<span>${global ? 'Divisions' : 'Leaderboard'}</span>
+      </button>
+    </header>
+    <div class="cs-split">
+      <div class="cs-roster">
+        ${global ? '' : standingDivisionPicker(index, list.length)}
+        <div class="cs-list">${rows || `<p class="cs-empty">${global ? 'Leaderboard is empty.' : 'No players in this division.'}</p>`}</div>
+      </div>
+      ${standingPanel(standing)}
+    </div>
+    <footer><div>${buttons}</div><button type="button" onclick="closeModal()">Close</button></footer>
+  </div>`;
+  showModal(title, html, [], {
+    immediate:true, silentOpen, skipDecorate:true,
+    onOpen:()=>document.querySelector('#modal .modal').classList.add('cs-modal')
+  });
+}
+
+// Paint cached standings first. A refresh follows navigation within this visit,
+// but cannot reopen the dialog or overwrite another visit after it closes.
+let standingVisit = 0;
+showLeaderboard = async function(page=0, opts={}) {
+  const alreadyOpen = !!document.querySelector('#modal.on .cs-modal');
+  const visit = alreadyOpen ? standingVisit : ++standingVisit;
+  renderChallengerStandings(page, opts.division, alreadyOpen || !!opts.skipFresh);
+  if (opts.skipFresh || alreadyOpen) return;
+  const refreshes = [];
+  if (typeof window.FateOnlineReady === 'function') refreshes.push(Promise.resolve(window.FateOnlineReady()).catch(()=>{}));
+  if (window.FateOnline?.syncSharedAIRoster) refreshes.push(Promise.resolve(window.FateOnline.syncSharedAIRoster()).catch(()=>{}));
+  if (window.FateOnline?.refreshFlyLeaderboard) refreshes.push(Promise.resolve(window.FateOnline.refreshFlyLeaderboard({force:true})).catch(()=>{}));
+  if (refreshes.length) Promise.all(refreshes).then(() => {
+    const open = document.querySelector('#modal.on .cs-modal .cs-window');
+    if (!open || visit !== standingVisit) return;
+    const page = Number(open.dataset.page);
+    const division = open.dataset.division;
+    if (!division) showLeaderboard(page, {skipFresh:true});
+    else showLeaderboard(page, {skipFresh:true, division:division === 'own' ? null : Number(division)});
+  });
 };
+
+function showDivisionPage(page, memberPage=0) {
+  // Page zero is High Marshall. Opening without a page starts in the viewer's division.
+  return showLeaderboard(memberPage, {division:page ?? null});
+}
+window.showDivisionPage = showDivisionPage;
 
 
 // --- MATCHMAKING WAITING SCREEN ---
@@ -5537,6 +5175,8 @@ function clearMatchmakingTimers() {
 
 function chStartMatchmaking() {
   CURRENT_MODE = 'challenger';
+  G._pickDeckAfterAi = false;
+  G._selectedAI = null;
   const presets = USER_PROFILE.challengerPresets || {};
   const keys = Object.keys(presets);
   if(keys.length === 0){
@@ -6198,7 +5838,7 @@ function createParty() {
   };
   saveSocial();
   toast('Party created! Invite friends to join.');
-  showPartyPanel();
+  if(!document.querySelector('#s-social.active [data-owner="local"]')) showPartyPanel();
 }
 
 function inviteToParty(username) {
@@ -6223,6 +5863,7 @@ function inviteToParty(username) {
       saveSocial();
       toast(`${username} is ready!`);
       if(document.getElementById('social-party-panel')) showPartyPanel();
+      if(document.querySelector('#s-social.active [data-owner="local"]')) renderSocialPage();
     }
   }, 2000 + Math.random() * 3000);
 }
@@ -6273,7 +5914,7 @@ let _socialMenuWarmupPromise = null;
 
 function warmSocialMenuAssets() {
   if(_socialMenuWarmupPromise) return _socialMenuWarmupPromise;
-  const sources = new Set(['blank.png']);
+  const sources = new Set(['blank.png', 'ingamebackgrouds/igb23.png', 'assets/ui/challenger-war-map-v3.png']);
   try {
     (SOCIAL?.friends || []).forEach(p => { if(p && p.profileImg) sources.add(p.profileImg); });
     (SOCIAL?.party?.members || []).forEach(p => { if(p && p.profileImg) sources.add(p.profileImg); });
@@ -6335,136 +5976,45 @@ function isInternalOnlinePlayerProfile(player){
 function renderSocialPage() {
   const content = document.getElementById('social-content');
   if(!content) return;
-
-  const friends = SOCIAL.friends;
-  const statusColors = {online:'#7fffa0', 'in-game':'#ffd700', offline:'#888'};
-
-  // Randomize online player statuses slightly
-  SIMULATED_ONLINE_PLAYERS.forEach(p => {
-    if(Math.random() < 0.1) p.status = p.status === 'online' ? 'in-game' : 'online';
+  const {friends, party} = SOCIAL;
+  const order = {online:0, 'in-game':1, offline:2};
+  const sorted = [...friends].sort((a,b) => (order[a.status] ?? 2) - (order[b.status] ?? 2));
+  const pages = Math.max(1, Math.ceil(sorted.length / 8));
+  const page = window._socialFriendPage = Math.max(0, Math.min(window._socialFriendPage || 0, pages - 1));
+  const players = SIMULATED_ONLINE_PLAYERS.filter(p => p.status !== 'offline' && !isInternalOnlinePlayerProfile(p));
+  function person(p) {
+    const elo = Number(p.elo) || 600;
+    return {
+      key:p.username, name:p.username, elo, presence:p.status,
+      photo:typeof window.resolveProfileImgSrc === 'function' ? resolveProfileImgSrc(p.profileImg, 'circle') : p.profileImg,
+      frame:window.getRankFrameStyle?.(elo, 'icon'),
+      friend:friends.some(f => f.username === p.username),
+      inParty:party?.members.some(m => m.username === p.username)
+    };
+  }
+  const members = (party?.members || []).map(m => ({
+    ...person(m), leader:m.username === party.leader, status:m.ready ? 'Ready' : 'Waiting', showElo:true
+  }));
+  const html = FateSocialPage.directory({
+    account:{name:USER_PROFILE.username, photo:getProfileImgSrc(), crop:getProfileCropStyle()},
+    friends:sorted.slice(page * 8, (page + 1) * 8).map(person),
+    friendCount:friends.length, friendPage:page, friendPages:pages,
+    players:players.map(person), onlineCount:players.length,
+    members, canStart:members.length === 2 && party.members.every(m => m.ready)
   });
-  const onlinePlayers = SIMULATED_ONLINE_PLAYERS.filter(p => p.status !== 'offline' && !isInternalOnlinePlayerProfile(p));
-
-  // Sort friends: online first
-  const sortedFriends = [...friends].sort((a,b) => {
-    const order = {online:0, 'in-game':1, offline:2};
-    return (order[a.status]||2) - (order[b.status]||2);
-  });
-
-  // Paginate friends (8 per page)
-  const FRIENDS_PER_PAGE = 8;
-  if(typeof window._socialFriendPage === 'undefined') window._socialFriendPage = 0;
-  const totalFriendPages = Math.max(1, Math.ceil(sortedFriends.length / FRIENDS_PER_PAGE));
-  window._socialFriendPage = Math.max(0, Math.min(window._socialFriendPage, totalFriendPages - 1));
-  const pageFriends = sortedFriends.slice(window._socialFriendPage * FRIENDS_PER_PAGE, (window._socialFriendPage + 1) * FRIENDS_PER_PAGE);
-
-  // Party info
-  const party = SOCIAL.party;
-  const partyHtml = party ? party.members.map(m => {
-    const isLeader = m.username === party.leader;
-    const readyColor = m.ready ? '#7fffa0' : '#ff6b6b';
-    return `<div class="social-party-member">
-      <div class="social-party-pic">
-        ${m.profileImg ? `<img src="${m.profileImg}" loading="eager" decoding="async" draggable="false" style="width:100%;height:100%;object-fit:cover;">` : `<span style="font-size:1rem;color:var(--dim);">${m.username.charAt(0).toUpperCase()}</span>`}
-      </div>
-      <div style="flex:1;min-width:0;">
-        <div style="font-family:'Cinzel',serif;font-size:.82rem;color:${isLeader?'var(--gold)':'var(--text)'};">${escapeHtml(m.username)} ${isLeader?'<span style="font-size:.55rem;color:var(--gold);">?</span>':''}</div>
-        <div style="font-size:.65rem;color:var(--dim);">${m.elo} ELO � <span style="color:${readyColor};">${m.ready?'Ready':'Waiting'}</span></div>
-      </div>
-    </div>`;
-  }).join('') : '';
-
-  const allReady = party && party.members.every(m => m.ready) && party.members.length === 2;
-
-  content.innerHTML = `
-    <div class="social-live-matches-banner" onclick="if(typeof fateOpenLiveMatches==='function')fateOpenLiveMatches();else if(typeof toast==='function')toast('Online not ready');">
-      <div class="slm-icon" aria-hidden="true">LIVE</div>
-      <div class="slm-copy">
-        <div class="slm-label">LIVE MATCHES</div>
-        <div class="slm-desc">Watch ongoing human vs human games in real-time</div>
-      </div>
-      <div class="slm-arrow" aria-hidden="true">�</div>
-    </div>
-    <div class="social-merged-layout">
-      <!-- LEFT: Main area (add friend + friend list) -->
-      <div class="social-main-col">
-        <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.8rem;flex-wrap:wrap;">
-          <input type="text" id="social-add-input" placeholder="Add friend by username..." maxlength="24"
-            style="flex:1;min-width:160px;background:#0a0a0f;border:1px solid var(--border);color:var(--text);padding:.45rem .65rem;font-family:'Crimson Pro',serif;font-size:.88rem;border-radius:6px;">
-          <button class="btn sm pri" onclick="socialAddFriendFromInput()">Add Friend</button>
-        </div>
-        <div class="social-section-header">FRIENDS (${friends.length})</div>
-        ${friends.length === 0
-          ? `<div style="text-align:center;padding:2.5rem 1.5rem;color:#c8ccd8;font-size:1.3rem;line-height:1.6;font-family:Cinzel,serif;">No friends yet.<br><span style="font-size:1rem;color:#a0a8b8;">Add someone or browse online players.</span></div>`
-          : `<div class="social-friend-list" style="overflow:hidden;">${pageFriends.map(f => `
-            <div class="social-friend-row" onclick='inspectProfile(${jsString(f.username)})'>
-              <div class="social-friend-pic">
-                ${f.profileImg ? `<img src="${f.profileImg}" loading="eager" decoding="async" draggable="false" style="width:100%;height:100%;object-fit:cover;">` : `<span style="font-size:1rem;color:var(--dim);">${f.username.charAt(0).toUpperCase()}</span>`}
-                <span class="social-status-dot" style="background:${statusColors[f.status]||'#888'};"></span>
-              </div>
-              <div class="social-friend-info">
-                <div class="social-friend-name">${escapeHtml(f.username)}</div>
-                <div class="social-friend-meta">${f.elo} ELO � <span style="color:${statusColors[f.status]||'#888'};text-transform:capitalize;">${f.status||'offline'}</span></div>
-              </div>
-              <div class="social-friend-actions">
-                <button class="btn sm" onclick='event.stopPropagation();openDirectMessage(${jsString(f.username)})' title="Message">??</button>
-                <button class="btn sm" onclick='event.stopPropagation();inviteToParty(${jsString(f.username)})' title="Invite to Party">??</button>
-              </div>
-            </div>`).join('')}</div>
-            ${totalFriendPages > 1 ? `<div style="display:flex;justify-content:center;align-items:center;gap:.6rem;margin-top:.5rem;">
-              <button class="btn sm" onclick="window._socialFriendPage--;renderSocialPage();" ${window._socialFriendPage<=0?'disabled':''}>� Prev</button>
-              <span style="font-family:'Cinzel',serif;font-size:.68rem;color:var(--dim);letter-spacing:.06em;">Page ${window._socialFriendPage+1} / ${totalFriendPages}</span>
-              <button class="btn sm" onclick="window._socialFriendPage++;renderSocialPage();" ${window._socialFriendPage>=totalFriendPages-1?'disabled':''}>Next �</button>
-            </div>` : ''}`}
-      </div>
-
-      <!-- RIGHT: Online players (top) + Party (bottom) -->
-      <div class="social-side-col">
-        <!-- Online Players -->
-        <div class="social-side-panel social-online-window">
-          <div class="social-section-header" style="display:flex;align-items:center;gap:.4rem;">
-            <span style="width:7px;height:7px;border-radius:50%;background:#7fffa0;display:inline-block;"></span>
-            ONLINE (${onlinePlayers.length})
-          </div>
-          <div class="social-online-list">
-            ${onlinePlayers.slice(0,10).map(p => {
-              const isFriend = SOCIAL.friends.some(f => f.username === p.username);
-              return `<div class="social-online-row" onclick='inspectProfile(${jsString(p.username)})'>
-                <div class="social-online-pic">
-                  <span>${p.username.charAt(0).toUpperCase()}</span>
-                  <span class="social-status-dot" style="background:${statusColors[p.status]};width:7px;height:7px;"></span>
-                </div>
-                <div class="social-online-info">
-                  <div style="font-size:.78rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.username)}</div>
-                  <div style="font-size:.6rem;color:var(--dim);">${p.elo} ELO</div>
-                </div>
-                ${isFriend
-                  ? '<span style="font-size:.6rem;color:var(--gold);">?</span>'
-                  : `<button class="btn sm" style="font-size:.6rem;padding:.2rem .4rem;" onclick='event.stopPropagation();addFriend(${jsString(p.username)});renderSocialPage();'>+</button>`}
-              </div>`;
-            }).join('')}
-            ${onlinePlayers.length > 10 ? `<div style="font-size:.65rem;color:var(--dim);text-align:center;padding:.3rem;">+${onlinePlayers.length - 10} more</div>` : ''}
-          </div>
-        </div>
-
-        <!-- Party -->
-        <div class="social-side-panel social-party-window">
-          <div class="social-section-header">PARTY</div>
-          ${!party
-            ? `<div style="text-align:center;padding:.8rem;">
-                <div style="font-size:.78rem;color:var(--dim);margin-bottom:.5rem;">No active party</div>
-                <button class="btn sm pri" onclick="createParty();renderSocialPage();">Create Party</button>
-              </div>`
-            : `<div style="display:flex;flex-direction:column;gap:.3rem;margin-bottom:.5rem;">${partyHtml}</div>
-               ${party.members.length < 2 ? '<div style="font-size:.68rem;color:var(--dim);text-align:center;padding:.3rem;border:1px dashed var(--border);border-radius:4px;">Waiting for 2nd player...</div>' : ''}
-               ${allReady ? '<button class="btn sm pri" onclick="toast(\'Matchmaking starting...\')" style="width:100%;margin-top:.3rem;">Start Match</button>' : ''}
-               <button class="btn sm danger" onclick="leaveParty();renderSocialPage();" style="margin-top:.4rem;width:100%;">Leave Party</button>`}
-        </div>
-      </div>
-    </div>`;
-
-  const inp = document.getElementById('social-add-input');
-  if(inp) inp.onkeydown = (e) => { if(e.key === 'Enter') socialAddFriendFromInput(); };
+  FateSocialPage.mount(content, html, {
+    profile:inspectProfile, message:openDirectMessage, addPlayer:addFriend, remove:removeFriend,
+    create:() => { createParty(); renderSocialPage(); },
+    partyChoices:() => sorted.map(person),
+    invite:username => { inviteToParty(username); renderSocialPage(); },
+    leave:() => { leaveParty(); renderSocialPage(); },
+    start:() => toast('Matchmaking starting...'),
+    friendsPage:delta => {
+      window._socialFriendPage += Number(delta);
+      content.querySelector('.fs-friends .fs-list').scrollTop = 0;
+      renderSocialPage();
+    }
+  }, 'local');
 }
 
 function socialAddFriendFromInput() {
@@ -6472,8 +6022,8 @@ function socialAddFriendFromInput() {
   if(!inp) return;
   const name = inp.value.trim();
   if(!name) { toast('Enter a username'); return; }
-  addFriend(name);
   inp.value = '';
+  addFriend(name);
   renderSocialPage();
 }
 
@@ -7332,8 +6882,8 @@ function updatePendingBadge() {
   const localCount = (SOCIAL.pendingIncoming||[]).length;
   const count = window.FATE_ONLINE?.user ? onlineCount : localCount;
   if(badge) {
-    badge.textContent = '';
-    badge.style.display = 'none';
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.style.display = count > 0 ? '' : 'none';
     const btn = badge.closest('button');
     if(btn) {
       btn.classList.toggle('pending-has-requests', count > 0);
@@ -7348,23 +6898,18 @@ function showPendingFriends() {
     updatePendingBadge();
     return;
   }
-  const pending = SOCIAL.pendingIncoming || [];
-  if(pending.length === 0) { toast('No pending friend requests'); return; }
-  const body = pending.map(r => `
-    <div class="social-friend-row" style="margin-bottom:.4rem;">
-      <div class="social-friend-pic">
-        ${r.profileImg ? `<img src="${r.profileImg}" style="width:100%;height:100%;object-fit:cover;">` : `<span style="font-size:1rem;color:var(--dim);">${r.username.charAt(0).toUpperCase()}</span>`}
-      </div>
-      <div class="social-friend-info">
-        <div class="social-friend-name">${escapeHtml(r.username)}</div>
-        <div class="social-friend-meta">${r.elo} ELO</div>
-      </div>
-      <div class="social-friend-actions">
-        <button class="btn sm pri" onclick='acceptFriendRequest(${jsString(r.username)});closeModal();'>Accept</button>
-        <button class="btn sm danger" onclick='declineFriendRequest(${jsString(r.username)});closeModal();'>Decline</button>
-      </div>
-    </div>`).join('');
-  showModal('Pending Friend Requests', body, [{label:'Close', action:closeModal}]);
+  function pendingPeople() {
+    return (SOCIAL.pendingIncoming || []).map(request => {
+      const player = SIMULATED_ONLINE_PLAYERS.find(p => p.username === request.username);
+      const photo = request.profileImg || player?.profileImg;
+      return {
+        key:request.username, name:request.username, code:request.baseCode || player?.baseCode,
+        elo:Number(request.elo || player?.elo) || 600, presence:player?.status || request.status || 'offline',
+        photo:window.resolveProfileImgSrc?.(photo, 'circle') || photo
+      };
+    });
+  }
+  FateSocialPage.openRequests(pendingPeople, {accept:acceptFriendRequest, decline:declineFriendRequest});
 }
 window.showPendingFriends = showPendingFriends;
 window.updatePendingBadge = updatePendingBadge;
@@ -7440,17 +6985,9 @@ function showMatchHistory(page) {
   let html = '';
   if(history.length === 0) {
     html += '<div style="text-align:center;padding:2rem;color:var(--dim);">No matches recorded yet.</div>';
-    html += `<div class="recent-matches-inline-footer is-empty">
-      <button class="btn sm recent-matches-close" onclick="closeModal()">Close</button>
-    </div>`;
   } else {
-    html += '<div style="display:flex;flex-direction:column;gap:.55rem;">';
     pageItems.forEach(function(m){
       var p1Won = m.winner === m.p1;
-      var p1Arrow = m.p1Change > 0 ? '+' : m.p1Change < 0 ? '-' : '';
-      var p2Arrow = m.p2Change > 0 ? '+' : m.p2Change < 0 ? '-' : '';
-      var p1EloColor = m.p1Change > 0 ? '#7fffa0' : m.p1Change < 0 ? '#ff6b6b' : 'var(--dim)';
-      var p2EloColor = m.p2Change > 0 ? '#7fffa0' : m.p2Change < 0 ? '#ff6b6b' : 'var(--dim)';
       var historyAiList = typeof getRandomMatchAIOpponents === 'function' ? getRandomMatchAIOpponents() : AI_OPPONENTS;
       var p1Ai = historyAiList.find(function(ai){ return ai.name === m.p1; });
       var p2Ai = historyAiList.find(function(ai){ return ai.name === m.p2; });
@@ -7463,170 +7000,31 @@ function showMatchHistory(page) {
       var p1Img = p1Ai && typeof getAIProfileImg === 'function' ? getAIProfileImg(p1Ai, 'square') : (m.p1Img || (m.p1 === USER_PROFILE?.username && typeof getProfileImgSrc === 'function' ? getProfileImgSrc('square') : null));
       var p2Img = p2Ai && typeof getAIProfileImg === 'function' ? getAIProfileImg(p2Ai, 'square') : (m.p2Img || (m.p2 === USER_PROFILE?.username && typeof getProfileImgSrc === 'function' ? getProfileImgSrc('square') : null));
       var timeStr = _fmtMatchTime(m.timestamp);
-      html += '<div style="display:flex;align-items:center;gap:.8rem;padding:.75rem 1rem;border:1px solid var(--border);border-radius:10px;background:rgba(0,0,0,.3);">'
-        // P1
-        + '<div style="width:46px;height:46px;border-radius:10px;overflow:hidden;background:#0a0a0f;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:1.5px solid '+(p1Won?'#7fffa050':'#ff6b6b40')+'">'
-        + (p1Img?'<img src="'+p1Img+'" style="width:100%;height:100%;object-fit:cover;">':'<span style="font-size:.85rem;color:var(--dim);">'+(m.p1||'?').charAt(0)+'</span>')
-        + '</div>'
-        + '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:.15rem;">'
-        + '<div style="display:flex;align-items:baseline;gap:.35rem;min-width:0;">'
-        + '<span style="font-family:Cinzel,serif;font-size:.92rem;color:'+(p1Won?'#7fffa0':'#ff6b6b')+';font-weight:'+(p1Won?'700':'600')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:clamp(80px,12vw,180px);">'+escapeHtml(m.p1)+'</span>'
-        + '<span class="match-history-elo-change" style="font-family:Cinzel,serif;font-size:.72rem;line-height:1;color:'+p1EloColor+';font-weight:800;flex-shrink:0;text-shadow:0 0 8px rgba(0,0,0,.6);">'+p1Arrow+Math.abs(m.p1Change||0)+'</span>'
-        + '<span style="font-family:Cinzel,serif;font-size:1.05rem;color:#5fb5ff;font-weight:900;line-height:1;flex-shrink:0;margin-left:.42rem;">'+m.p1Elo+'</span>'
-        + '</div>'
-        + '</div>'
-        // VS
-        + '<div style="font-family:Cinzel,serif;font-size:1.1rem;color:var(--gold);letter-spacing:.08em;flex-shrink:0;font-weight:700;padding:0 .35rem;">VS</div>'
-        // P2
-        + '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:.15rem;align-items:flex-end;">'
-        + '<div style="display:flex;align-items:baseline;gap:.35rem;flex-direction:row-reverse;min-width:0;">'
-        + '<span style="font-family:Cinzel,serif;font-size:.92rem;color:'+(!p1Won?'#7fffa0':'#ff6b6b')+';font-weight:'+(!p1Won?'700':'600')+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:clamp(80px,12vw,180px);">'+escapeHtml(m.p2)+'</span>'
-        + '<span class="match-history-elo-change" style="font-family:Cinzel,serif;font-size:.72rem;line-height:1;color:'+p2EloColor+';font-weight:800;flex-shrink:0;text-shadow:0 0 8px rgba(0,0,0,.6);">'+p2Arrow+Math.abs(m.p2Change||0)+'</span>'
-        + '<span style="font-family:Cinzel,serif;font-size:1.05rem;color:#5fb5ff;font-weight:900;line-height:1;flex-shrink:0;margin-right:.42rem;">'+m.p2Elo+'</span>'
-        + '</div>'
-        + '</div>'
-        + '<div style="width:46px;height:46px;border-radius:10px;overflow:hidden;background:#0a0a0f;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:1.5px solid '+(!p1Won?'#7fffa050':'#ff6b6b40')+'">'
-        + (p2Img?'<img src="'+p2Img+'" style="width:100%;height:100%;object-fit:cover;">':'<span style="font-size:.85rem;color:var(--dim);">'+(m.p2||'?').charAt(0)+'</span>')
-        + '</div>'
-        // Timestamp + simulated tag
-        + '<div style="flex-shrink:0;text-align:right;min-width:58px;">'
-        + (m.simulated?'<div style="font-size:.5rem;color:rgba(255,255,255,.25);letter-spacing:.06em;">SIM</div>':'')
-        + '<div style="font-size:.55rem;color:rgba(255,255,255,.3);">'+timeStr+'</div>'
-        + '</div>'
-        + '</div>';
+      function player(name,img,elo,change,won){
+        const safe=escapeHtml(String(name||'?'));
+        const delta=Number(change)||0;
+        return `<div class="rn-player">
+          ${img?`<img src="${escapeHtml(img)}" alt="">`:`<span>${escapeHtml(String(name||'?').charAt(0))}</span>`}
+          <div><b title="${safe}">${safe}</b><small>${Number(elo)||0} &nbsp; <em class="${won?'rn-win':'rn-loss'}">${delta>0?'▲ +':delta<0?'▼ ':''}${delta}</em></small></div>
+        </div>`;
+      }
+      html+=`<div class="rn-row rn-match">
+        ${player(m.p1,p1Img,m.p1Elo,m.p1Change,p1Won)}
+        <div>VS<small>${m.simulated?'SIM · ':''}${timeStr}</small></div>
+        ${player(m.p2,p2Img,m.p2Elo,m.p2Change,!p1Won)}
+      </div>`;
     });
-    html += '</div>';
-    html += `<div class="recent-matches-inline-footer">
-      <div class="recent-matches-pager">
-      <button class="btn sm" onclick="showMatchHistory(${_matchHistPage-1})" ${_matchHistPage<=0?'disabled':''}>Prev</button>
-      <span style="font-family:Cinzel,serif;font-size:.7rem;color:var(--dim);">Page ${_matchHistPage+1} / ${totalPages}</span>
-      <button class="btn sm" onclick="showMatchHistory(${_matchHistPage+1})" ${_matchHistPage>=totalPages-1?'disabled':''}>Next</button>
-      </div>
-      <button class="btn sm recent-matches-close" onclick="closeModal()">Close</button>
+    html+=`<div class="rn-pager">
+      <button onclick="showMatchHistory(${_matchHistPage-1})" ${_matchHistPage<=0?'disabled':''}>Prev</button>
+      <span>${_matchHistPage+1} / ${totalPages}</span>
+      <button onclick="showMatchHistory(${_matchHistPage+1})" ${_matchHistPage>=totalPages-1?'disabled':''}>Next</button>
     </div>`;
   }
-  showModal('Recent Matches', html, [], {silentOpen:!!document.getElementById('modal')?.classList.contains('on')});
-  const matchModal = document.querySelector('#modal .modal');
-  if(matchModal) matchModal.classList.add('recent-matches-modal');
+  showModal('Recent Matches',`<div class="rn rn-history"><button class="rn-x" aria-label="Close" onclick="closeModal()">×</button>${html}</div>`,[],{silentOpen:modalAlreadyOpen,skipDecorate:true});
 }
+
 window.showMatchHistory = showMatchHistory;
 
-// --- DIVISION PAGE ---
-const DIVISION_DESCRIPTIONS = {
-  'Footman': 'New recruits learning the basics of fate and strategy. Every journey begins here.',
-  'Captain-Officer': 'Competent strategists who understand zone control and supporter placement.',
-  'Lieutenant at Arms': 'Skilled tacticians who can read the board and plan consolidations effectively.',
-  'Sergeant of the Guard': 'Elite players who combine deck synergy with precise timing and positioning.',
-  'Commander-General': 'Masters of the game who dominate through disruption, denial, and superior strategy.',
-  'High Marshall': 'The pinnacle of competitive play. Legends who shape the meta itself.'
-};
-
-let _divisionPageIdx = 0;
-let _divisionMemberPageIdx = 0;
-function showDivisionPage(page, memberPage) {
-  const modalAlreadyOpen = !!document.getElementById('modal')?.classList.contains('on');
-  if(typeof page === 'number'){
-    if(page !== _divisionPageIdx) _divisionMemberPageIdx = 0;
-    _divisionPageIdx = page;
-  }
-  const reversedRanks = [...RANKS].reverse();
-  _divisionPageIdx = Math.max(0, Math.min(_divisionPageIdx, reversedRanks.length - 1));
-  const rank = reversedRanks[_divisionPageIdx];
-  const desc = DIVISION_DESCRIPTIONS[rank.name] || '';
-  const divisionSource = typeof getMergedChallengerLeaderboardEntries === 'function' ? getMergedChallengerLeaderboardEntries() : LEADERBOARD;
-  const members = divisionSource.filter(e => getRank(e.elo).name === rank.name).sort((a,b) => b.elo - a.elo);
-  const memberPageSize = 8;
-  const memberPages = Math.max(1, Math.ceil(members.length / memberPageSize));
-  if(typeof memberPage === 'number') _divisionMemberPageIdx = memberPage;
-  _divisionMemberPageIdx = Math.max(0, Math.min(_divisionMemberPageIdx, memberPages - 1));
-  const memberStart = _divisionMemberPageIdx * memberPageSize;
-  const pageMembers = members.slice(memberStart, memberStart + memberPageSize);
-  const myRank = getRank(USER_PROFILE.challengerElo || 600);
-  const isMyDiv = myRank.name === rank.name;
-  const rankIconId = getRankIconIdByName(rank.name);
-
-  let html = '';
-
-  // Division header with nav
-  html += `<div class="division-pro-head" style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.6rem;">
-    <button class="btn sm" onclick="showDivisionPage(${_divisionPageIdx-1})" ${_divisionPageIdx<=0?'disabled':''}>Prev</button>
-    <div class="division-pro-rank" style="--division-rank-color:${rank.color};--division-rank-bg:${rank.bg};flex:0 1 344px;text-align:center;padding:.35rem .6rem;border:1px solid ${rank.color}55;border-radius:12px;background:${rank.bg};margin:0 auto;">
-      <div style="display:flex;align-items:center;justify-content:center;gap:.4rem;">
-        ${rankIconId ? `<img src="rankicons/${rankIconId}.png" style="width:24px;height:24px;object-fit:contain;" onerror="this.style.display='none'">` : `<div style="width:22px;height:22px;">${rank.icon}</div>`}
-        <span class="division-pro-rank-name" style="font-family:Cinzel,serif;font-size:1rem;color:${rank.color};font-weight:700;">${rank.name}</span>
-        ${isMyDiv?'<span style="font-size:.55rem;color:var(--gold);">? YOU</span>':''}
-      </div>
-      <div class="division-pro-rank-meta">${rank.minElo}+ ELO - ${members.length} player${members.length!==1?'s':''}</div>
-    </div>
-    <button class="btn sm" onclick="showDivisionPage(${_divisionPageIdx+1})" ${_divisionPageIdx>=reversedRanks.length-1?'disabled':''}>Next</button>
-  </div>`;
-
-  // Description
-  html += `<div class="division-pro-desc" style="font-size:.78rem;color:var(--dim);line-height:1.5;margin-bottom:.7rem;text-align:center;font-style:italic;">${desc}</div>`;
-
-  // Member list: fixed eight-slot page so sparse division pages keep the same shape.
-  html += '<div class="division-pro-list" style="display:flex;flex-direction:column;gap:.5rem;max-height:45vh;overflow-y:auto;padding-right:.3rem;">';
-  for(let i = 0; i < memberPageSize; i++) {
-    const entry = pageMembers[i];
-    const rowRank = memberStart + i + 1;
-    if(entry) {
-      const isMe = entry.username === USER_PROFILE.username;
-      const imgSrc = (typeof resolveProfileImgSrc === 'function' ? resolveProfileImgSrc(entry.profileImg || entry.photoURL, 'square') : null)
-        || (entry.profileImg ? (typeof entry.profileImg==='string'?entry.profileImg:(entry.profileImg.dataUrl||entry.profileImg.cardImg)) : null);
-      const imgCrop = getProfileCropStyleForEntry(entry, 'center 22%');
-      const wins = getLeaderboardRecordWins(entry);
-      const losses = getLeaderboardRecordLosses(entry);
-      const wr = wins + losses > 0 ? Math.round(wins * 100 / (wins + losses)) : 0;
-      html += `<div class="division-pro-row ${isMe?'is-me':''}" style="display:flex;align-items:center;gap:.8rem;padding:.7rem .9rem;border:1.5px solid ${isMe?'var(--gold)':'var(--border)'};border-radius:10px;background:${isMe?'rgba(201,168,76,.08)':'rgba(0,0,0,.3)'};">
-        <div style="width:24px;text-align:center;font-family:Cinzel,serif;font-size:.75rem;color:var(--dim);flex-shrink:0;">#${rowRank}</div>
-        <div style="width:52px;height:52px;border-radius:10px;overflow:hidden;background:#0a0a0f;flex-shrink:0;display:flex;align-items:center;justify-content:center;${typeof getRankFrameStyle==='function'?getRankFrameStyle(entry.elo,'icon'):'border:1.5px solid '+rank.color+';'}">
-          ${imgSrc?`<img src="${imgSrc}" decoding="async" loading="eager" fetchpriority="high" style="${imgCrop}">`:(entry.isAI?'<span style="font-size:1.3rem;">AI</span>':'<span style="font-size:1.2rem;color:var(--dim);">P</span>')}
-        </div>
-        <div style="flex:1;min-width:0;">
-          <div style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;">
-            <span style="font-family:Cinzel,serif;font-size:.9rem;color:${isMe?'var(--gold)':'var(--text)'};font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(entry.username)}${isMe?' <span style="font-size:.55rem;color:var(--gold);">(YOU)</span>':''}</span>
-            <span style="font-family:Cinzel,serif;font-size:.6rem;color:${rank.color};background:${rank.bg};padding:.12rem .4rem;border-radius:999px;border:1px solid ${rank.color}40;">${entry.elo} ELO</span>
-          </div>
-          <div style="font-size:.72rem;color:var(--dim);margin-top:.2rem;">${getRank(entry.elo).name}</div>
-        </div>
-        <div class="division-record" style="text-align:right;flex:0 0 118px;font-family:Cinzel,serif;">
-          <div style="font-size:.8rem;color:var(--dim);">${wins}W / ${losses}L</div>
-          <div style="font-size:.68rem;color:${rank.color};margin-top:.12rem;">${wr}% WR</div>
-        </div>
-      </div>`;
-    } else {
-      html += `<div class="division-pro-row is-empty" style="display:flex;align-items:center;gap:.8rem;padding:.7rem .9rem;border:1.5px solid var(--border);border-radius:10px;background:rgba(0,0,0,.3);">
-        <div style="width:24px;text-align:center;font-family:Cinzel,serif;font-size:.75rem;color:var(--dim);flex-shrink:0;">#${rowRank}</div>
-        <div class="division-empty-avatar" style="width:52px;height:52px;border-radius:10px;overflow:hidden;background:#0a0a0f;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:1.5px solid ${rank.color}35;">
-          <img src="blank.png" style="width:100%;height:100%;object-fit:cover;opacity:.45;" onerror="this.style.display='none'">
-        </div>
-        <div style="flex:1;min-width:0;">
-          <div style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;">
-            <span style="font-family:Cinzel,serif;font-size:.9rem;color:var(--dim);font-weight:700;">Open Seat</span>
-            <span style="font-family:Cinzel,serif;font-size:.6rem;color:${rank.color};background:${rank.bg};padding:.12rem .4rem;border-radius:999px;border:1px solid ${rank.color}30;">0 ELO</span>
-          </div>
-          <div style="font-size:.72rem;color:var(--dim);margin-top:.2rem;">${rank.name}</div>
-        </div>
-        <div class="division-record" style="text-align:right;flex:0 0 118px;font-family:Cinzel,serif;">
-          <div style="font-size:.8rem;color:var(--dim);">0W / 0L</div>
-          <div style="font-size:.68rem;color:${rank.color};margin-top:.12rem;">0% WR</div>
-        </div>
-      </div>`;
-    }
-  }
-  html += '</div>';
-  html += `<div class="division-member-footer" style="display:flex;align-items:center;justify-content:flex-start;gap:.55rem;margin-top:.65rem;">
-    <button class="btn sm" onclick="showDivisionPage(${_divisionPageIdx}, ${_divisionMemberPageIdx-1})" ${_divisionMemberPageIdx<=0?'disabled':''}>Prev Members</button>
-    <button class="btn sm" onclick="showDivisionPage(${_divisionPageIdx}, ${_divisionMemberPageIdx+1})" ${_divisionMemberPageIdx>=memberPages-1?'disabled':''}>Next Members</button>
-    <button class="btn sm division-member-close" onclick="closeModal()">Close</button>
-  </div>`;
-
-  const titleHtml = 'ELO Divisions';
-  showModal(titleHtml, `<div class="division-pro-shell">${html}</div>`, [], {silentOpen:!!document.getElementById('modal')?.classList.contains('on')});
-  const divisionModal = document.querySelector('#modal .modal');
-  if(divisionModal) divisionModal.classList.add('division-pro-modal');
-}
-window.showDivisionPage = showDivisionPage;
 
 // --- DIVISION REWARDS (first-time achievement) ---
 function checkDivisionReward(elo) {

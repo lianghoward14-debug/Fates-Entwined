@@ -929,7 +929,55 @@ function playLandscapeEventCue(event,state){
   }
 }
 
+// Capture before panels redraw or stop propagation. Each click owns its fallback,
+// so rapid presses stay independent and a dedicated cue can replace the click.
+const menuClickEvents = new WeakMap();
+let previousMenuCue = '';
+function menuClickChoices(button) {
+  const label = [button.id, button.getAttribute('class'), button.getAttribute('aria-label'),
+    button.title, button.dataset.action, button.dataset.market,
+    (button.textContent || '').trim().slice(0,48)].join(' ').toLowerCase().replace(/[-_]/g,' ');
+  if (/\b(danger|delete|forfeit|destroy)\b/.test(label)) return ['danger'];
+  if (/\b(back|return|leave)\b/.test(label)) return ['backBtn','menuClose'];
+  if (/\b(cancel|close|dismiss)\b/.test(label)) return ['modalCancel','menuClose'];
+  if (/\b(play vs|start game|start match|battle now)\b/.test(label)) return ['playBtn'];
+  if (/\b(confirm|save|accept|apply|buy|purchase|list card)\b/.test(label)) return ['modalConfirm'];
+  if (button.matches('[data-step], [data-page]') || /\b(prev|previous|next|page|pager|refresh)\b/.test(label))
+    return ['navClick','tabSwitch','filterClick'];
+  if (button.matches('[role="option"],[role="switch"],input,select') || /\b(filter|sort|toggle|reset|clear)\b/.test(label))
+    return ['filterClick','uiClick','tabSwitch'];
+  if (button.matches('[role="tab"],[data-panel],[data-pick]') || /\b(tab|category|panel)\b/.test(label))
+    return ['categorySwitch','tabSwitch','navClick'];
+  if (button.matches('.db-mc,.mc,.coll-card,.pack-card-wrap,.db-deck-row,.entry,[data-lore-open]'))
+    return ['cardPreview','filterClick','uiClick'];
+  if (button.matches('.title-btn,[data-open],[data-market]') || /\b(open|view|biography|details|menu)\b/.test(label))
+    return ['menuOpen','navClick','categorySwitch'];
+  return ['uiClick','filterClick','navClick','tabSwitch'];
+}
+function installMenuClickAudio() {
+  window.addEventListener('click',event=>{
+    // Shadow DOM retargets clicks to the host outside the archive.
+    const origin = event.composedPath?.()[0] || event.target;
+    const button = origin.closest?.('button,a[href],input[type="button"],input[type="submit"],input[type="checkbox"],input[type="radio"],select,[role="button"],[role="tab"],[role="option"],[role="switch"],[role="menuitem"],.btn,.btn-buy,.db-filter,.ch-tab,.db-mc,.mc,.coll-card,.pack-card-wrap,.db-deck-row');
+    if (!button || button.closest(':disabled,[aria-disabled="true"],.disabled,[inert],[data-ui-sound="off"]')) return;
+    const choices = menuClickChoices(button);
+    menuClickEvents.set(event,choices);
+    // A microtask can run between capture and target listeners on native clicks.
+    setTimeout(()=>{
+      if (!menuClickEvents.delete(event)) return;
+      const other = choices.filter(cue=>cue!==previousMenuCue);
+      const pool = other.length ? other : choices;
+      previousMenuCue = pool[Math.floor(Math.random()*pool.length)];
+      playSfx(previousMenuCue);
+    },0);
+  },true);
+}
 function playSfx(type) {
+  const click = typeof window !== 'undefined' && window.event;
+  if (click && menuClickEvents.has(click)) {
+    if (type==='uiClick' || type==='navClick' || type==='tabSwitch' || type==='categorySwitch' || type==='filterClick') return;
+    if (!/hover/i.test(type)) menuClickEvents.delete(click);
+  }
   if(_masterVol<=0) return;
   if(type === 'effectNegated' || type === 'negateImpact'){
     const nowMs = Date.now();
@@ -2607,7 +2655,7 @@ const CARD_SOUNDS = {
   '84': '../new voices/84set', '85': '../new voices/85set', '86': '../new voices/86set',
   '87': '../new voices/87set', '88': '../new voices/88set', '89': '../new voices/89set',
   '90': '../new voices/90set', '99': '../new voices/99set', '100': '../new voices/100set',
-  '131':'131', '132':'tanaka', '136':'fua', '137':'sorcerer', '138':'mikanchan',
+  '131':'131', '132':'tanaka', '134':'meromero', '136':'fua', '137':'sorcerer', '138':'mikanchan',
   '121': '121set', '122':'122set', '123':'123set', '124':'124set', '125':'125set', '126':'126set', '127':'127set', '128':'128', '130':'130set',
   'bh01': 'bh-anicka-20261127', 'bh02': 'bh2', 'bh03': 'bh3', 'bh04': 'selva-anicka-20261127', 'bh05': 'bh5', 'bh06': 'bh6', 'bh07': 'bh7', 'bh08': 'bh8', 'bh09': 'bh9', 'bh10': 'bh10', 'bh11': 'bh11', 'bh12': 'bh12', 'bh13': 'bh13', 'bh14': 'bh14', 'bh15': 'bh15', 'bh16': 'bh16', 'bh17': 'bh17', 'bh18': 'bh18', 'bh19': 'bh19', 'bh20': 'bh20', 'bh25': 'bh25set'
 };
@@ -2623,7 +2671,7 @@ const IGB17_BACKGROUND_FILES = Object.freeze([
   'igb17/9.png','igb17/10.png'
 ]);
 const AVAILABLE_CARD_SOUND_FILES = new Set([
-  '131','tanaka','fua','sorcerer','mikanchan',
+  '131','tanaka','meromero','fua','sorcerer','mikanchan',
   '121set','122set','123set','124set','125set','126set','127set','128','130set',
   '110',
   '109',
@@ -2944,7 +2992,7 @@ window.transitionGameLandscape = transitionGameLandscape;
 // Quiet cinematic recordings need extra gain before playback. Keep voice/master
 // volume on the audio element and limit peaks without using the SFX/reverb bus.
 function applyCardVoiceGain(audio, cardId) {
-  const gainLevel = ({'17':2.5,'83':2.2,'124':1.8,'127':2.2,'132':2.2})[String(cardId)];
+  const gainLevel = ({'17':2.5,'83':2.2,'124':1.8,'127':2.2,'132':2.2,'134':3.5})[String(cardId)];
   if(!gainLevel) return;
   try {
     const ctx = getAudioCtx();
@@ -2968,7 +3016,7 @@ function applyCardVoiceGain(audio, cardId) {
 window.applyCardVoiceGain = applyCardVoiceGain;
 
 function playCardSound(cardId) {
-  if(String(cardId || '') === 'whisper17') {
+  if(['whisper17','tok14'].includes(String(cardId || ''))) {
     if(typeof playSfx === 'function') playSfx('whisperConsolidation');
     return;
   }
@@ -2976,7 +3024,7 @@ function playCardSound(cardId) {
   if(!soundFile) return;
   if(AVAILABLE_CARD_SOUND_FILES && !AVAILABLE_CARD_SOUND_FILES.has(soundFile)) return;
   try {
-    let src = ['138','137','136','131'].includes(String(cardId)) ? 'Voice%20Folder/'+soundFile+'.mp3' : String(cardId)==='132'?'tanaka.mp3':SET_VOICELINE_PATH(soundFile);
+    let src = ['138','137','136','134','131'].includes(String(cardId)) ? 'Voice%20Folder/'+soundFile+'.mp3' : String(cardId)==='132'?'tanaka.mp3':SET_VOICELINE_PATH(soundFile);
     const updatedSetVoices = new Set(['2set','11set','14set','15set','17set','alexander-consolidation-20261107','40set','61set','bh8']);
     if(updatedSetVoices.has(soundFile)) src += (src.indexOf('?') >= 0 ? '&' : '?') + (soundFile === '2set' ? 'v=20261008-anicka-replacement' : soundFile === 'bh8' ? 'v=20260723a' : 'v=20260615a');
     const audio = new Audio(src);
@@ -3279,6 +3327,12 @@ function playExpeditionCue(kind,step=0){
 function expeditionMenu(screen){
   return ['s-win','s-title','s-challenger','s-matchmaking'].includes(screen) && ((typeof G!=='undefined' && G?._expedition)||window.expeditionMatchActive);
 }
+// Re-select the background track only when entering or leaving First Match.
+window.refreshPracticeMusic = function(){
+  stopAllMusic();
+  startMusic();
+};
+
 function playBgMusic() {
   if(!_musicEnabled) return;
   if(menuMusicBlocked()) return;
@@ -3286,7 +3340,9 @@ function playBgMusic() {
   if(_gameMusic){ _gameMusic.pause(); _gameMusic.currentTime=0; _gameMusic=null; }
   try {
     const runId = ++_musicRunId;
-    const src = (_currentScreen==='s-expedition'||expeditionMenu(_currentScreen)) ? 'Voice%20Folder/expedition.mp3' : SET_VOICELINE_PATH('bgsong1');
+    const src = document.getElementById('first-match-course')?.open
+      ? 'Voice%20Folder/Hearts%20of%20Iron%20III%20United%20Nations.mp3'
+      : (_currentScreen==='s-expedition'||expeditionMenu(_currentScreen)) ? 'Voice%20Folder/expedition.mp3' : SET_VOICELINE_PATH('bgsong1');
     if(isBadMusicSource(src)) return;
     const audio = new Audio(src);
     audio.loop = true;
@@ -3984,7 +4040,7 @@ function stopProfilePickerObserver() {
 
 function profilePickerThumbSrc(pfpId) {
   const id = Math.max(1, parseInt(pfpId, 10) || 1);
-  if(id >= 126 && id <= 166) return PFP_PATH(id, 'square');
+  if(id >= 126 && id <= PFP_CATALOG_SIZE) return PFP_PATH(id, 'square');
   // Lydia's full portrait was replaced after the thumbnail sheet was built.
   // Use the versioned source so the picker and cropper always show the same art.
   if(id === 56 || id === 121) return PFP_PATH(id, 'square');
@@ -4763,17 +4819,17 @@ window.editPreset = function(pid){
         window.renderCanvasSelectableCardGrid(faceGrid, deckCards, {
           isSelected: c=>c.id===currentFace,
           selectedLabel:'FACE',
-          onSelect: c=>{ currentFace=c.id; renderPickers(); }
+          onSelect: c=>{ currentFace = c.id; window.playSfx?.('cardPreview'); renderPickers(); }
         });
         window.renderCanvasSelectableCardGrid(displayGrid, deckCards, {
           isSelected: c=>currentDisplay.includes(c.id),
           selectedLabel: c=>'#'+(currentDisplay.indexOf(c.id)+1),
           onSelect: c=>{
             const idx=currentDisplay.indexOf(c.id);
-            if(idx>=0) currentDisplay.splice(idx,1);
+            if(idx>=0) { currentDisplay.splice(idx,1); window.playSfx?.('deckRemove'); }
             else {
               if(currentDisplay.length>=5){toast('Max 5 display cards');return;}
-              currentDisplay.push(c.id);
+              currentDisplay.push(c.id); window.playSfx?.('deckAdd');
             }
             const countEl = document.getElementById('display-count');
             if(countEl) countEl.textContent=currentDisplay.length+'/5';
@@ -4823,7 +4879,7 @@ window.editPreset = function(pid){
         el.dataset.cardId = c.id;
         el.innerHTML = `${c.img?`<img src="${c.img}" alt="${escapeHtml(c.name)}">`:''}`;
         el.title=c.name;
-        el.onclick=()=>{ currentFace=c.id; syncPickerState(); };
+        el.onclick=()=>{ currentFace = c.id; window.playSfx?.('cardPreview'); syncPickerState(); };
         faceGrid.appendChild(el);
 
         const el2=document.createElement('div');
@@ -4833,10 +4889,10 @@ window.editPreset = function(pid){
         el2.title=c.name;
         el2.onclick=()=>{
           const idx=currentDisplay.indexOf(c.id);
-          if(idx>=0) currentDisplay.splice(idx,1);
+          if(idx>=0) { currentDisplay.splice(idx,1); window.playSfx?.('deckRemove'); }
           else {
             if(currentDisplay.length>=5){toast('Max 5 display cards');return;}
-              currentDisplay.push(c.id);
+              currentDisplay.push(c.id); window.playSfx?.('deckAdd');
             }
           syncPickerState();
         };

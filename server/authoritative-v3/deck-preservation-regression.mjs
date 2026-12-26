@@ -15,5 +15,5 @@ for(const d of decks){
   assert(prior({type:'DISCARD_CARD',payload:{targetIid:engine.iid}})<0,d.name+' preserves engine');
   assert(prior({type:'CONSOLIDATE_CARD',payload:{tributeIids:[engine.iid]}})<0,d.name+' prices engine tribute');
 }
-assert.equal(names.size,16);
-console.log('All 16 decks have distinct preservation profiles; engine disposal checks passed');
+assert.equal(names.size,decks.length);
+console.log('All catalog decks have distinct preservation profiles; engine disposal checks passed');

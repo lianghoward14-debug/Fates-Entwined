@@ -2554,13 +2554,15 @@ function resolveReaction(state, ctx, frame, prompt, payload){
     throw Object.assign(new Error('reaction choice is invalid'), {code:'INVALID_CHOICE'});
   }
   const option = findReactionOption(prompt, payload.reactionIid);
-  if(!option || !option.modes.includes(choice)){
+  // Havano prompts use either spelling for the same permanent suppression.
+  const legacyHavano = option?.kind==='HAVANO' && option.modes.includes(choice==='NEGATE'?'SUPPRESS':'NEGATE');
+  if(!option || (!legacyHavano && !option.modes.includes(choice))){
     throw Object.assign(new Error('reaction card or mode is not eligible'), {code:'INVALID_REACTION'});
   }
   const reactionEntry = findCard(state, option.reactionIid);
   if(!reactionEntry) throw Object.assign(new Error('reaction card no longer exists'), {code:'REACTION_NOT_FOUND'});
     if(option.kind !== 'HAVANO') consumeReaction(reactionEntry.card,state);
-  // Lydia suppresses the source; Havano only negates this resolution.
+  // Both Havano response labels apply the same permanent suppression.
   const reactedSourceIid = frame.activeReactionSourceIid || frame.sourceIid;
   if(option.kind === 'HAVANO' || choice === 'SUPPRESS' || option.kind === 'LYDIA' || frame.reactionPhase === 'PASSIVE_TARGET') addSuppression(state, reactedSourceIid);
   emitRuleEvent(ctx, {
@@ -3010,7 +3012,7 @@ function performCommand(state, ctx, command, actorIndex, options){
         ability:'Concrete Roads',
         effect:String(source.card.effect || 'Copied Coordinator effect.') + ' This copied effect applies to your whole field.',
         flavor:'Tomorrow, I’ll be the same old me.',
-        img:'whisper.png',
+        img:'tok14.png',
         type:'Coordinator',
         affiliation:'expanded_worlds',
         rarity:'star',
@@ -3590,6 +3592,16 @@ function performCommand(state, ctx, command, actorIndex, options){
 }
 
 export function reduceCommand(currentState, rawCommand, options = {}){
+  return transition(currentState,rawCommand,options,false);
+}
+
+// AI branches use the same validation and rules but never need a network
+// receipt, canonical hash or redacted presentation events.
+export function simulateCommand(currentState,rawCommand,options={}){
+  return transition(currentState,rawCommand,options,true);
+}
+
+function transition(currentState, rawCommand, options, simulation){
   const validation = validateCommand(rawCommand);
   if(!validation.ok) return validation;
   const command = validation.command;
@@ -3610,7 +3622,7 @@ export function reduceCommand(currentState, rawCommand, options = {}){
   }
   const actorIndex = options.playerIndex ?? playerIndexById(currentState, options.playerId);
   if(actorIndex !== 0 && actorIndex !== 1) return reject('UNAUTHORIZED_PLAYER', 'command actor is not a match player');
-  const state = cloneState(currentState);
+  const state = simulation && typeof structuredClone==='function' ? structuredClone(currentState) : cloneState(currentState);
   const ctx = {state, events:[], ruleEvents:[]};
   try{
     performCommand(state, ctx, command, actorIndex, options);
@@ -3681,6 +3693,7 @@ export function reduceCommand(currentState, rawCommand, options = {}){
     for(const status of state.statuses){
       if(hiddenSources.has(String(status.sourceIid))){ status.hiddenSource = true; status.sourceController = hiddenSources.get(String(status.sourceIid)); }
     }
+    if(simulation)return {ok:true,state};
     for(const event of ctx.events){
       // The completed Call to Arms is public even when its Improvisor stays hidden.
       // Publish the category animation without identifying the hidden source.

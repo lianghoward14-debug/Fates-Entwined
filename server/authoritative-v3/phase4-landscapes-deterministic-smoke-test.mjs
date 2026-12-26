@@ -11,6 +11,7 @@ import {
 import {command} from './test-helpers.mjs';
 
 const DEFINITIONS = [
+  {id:'20', name:'South Wind Spearman', type:'Supporter', aff:'eventide', fate:1, cost:0},
   {id:'03', name:'Alpine Field Medic', type:'Supporter', aff:'third_great_war', fate:1, cost:0},
   {id:'05', name:'3rd Marine Regiment', type:'Supporter', aff:'third_great_war', fate:1, cost:0},
   {id:'26', name:'UCPD', type:'Supporter', aff:'reality', fate:1, cost:0},
@@ -184,14 +185,14 @@ assert(result.events.some(event=>event.type === 'DRAW_PHASE_SKIPPED' && event.pl
 // Snow on the Carpathians permits exactly one resolved Supporter effect per player turn.
 state = makeState('igb15', {
   matchId:'P4LAND-IGB15',
-  player0:['26', '26'],
+  player0:['20', '20'],
   player1:['27']
 });
-const firstUcpd = takeToBoard(state, 0, '26', {z:0, r:2, c:0});
-const secondUcpd = takeToBoard(state, 0, '26', {z:1, r:2, c:0});
+const firstSpearman = takeToBoard(state, 0, '20', {z:0, r:2, c:0});
+const secondSpearman = takeToBoard(state, 0, '20', {z:1, r:2, c:0});
 result = reduceCommand(
   state,
-  command(state, 'p0', 1, 'ACTIVATE_EFFECT', {sourceIid:firstUcpd.iid}),
+  command(state, 'p0', 1, 'ACTIVATE_EFFECT', {userActivated:true,sourceIid:firstSpearman.iid}),
   {playerId:'p0'}
 );
 assert.equal(result.ok, true);
@@ -199,7 +200,7 @@ assert.equal(result.state.landscapeState.supporterEffectsThisTurn[0], 1);
 state = result.state;
 result = reduceCommand(
   state,
-  command(state, 'p0', 2, 'ACTIVATE_EFFECT', {sourceIid:secondUcpd.iid}),
+  command(state, 'p0', 2, 'ACTIVATE_EFFECT', {userActivated:true,sourceIid:secondSpearman.iid}),
   {playerId:'p0'}
 );
 assert.equal(result.ok, false);

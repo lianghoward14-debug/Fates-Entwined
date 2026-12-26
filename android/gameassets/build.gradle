@@ -1,0 +1,5 @@
+apply plugin: 'com.android.asset-pack'
+assetPack {
+    packName = "gameassets"
+    dynamicDelivery { deliveryType = "install-time" }
+}

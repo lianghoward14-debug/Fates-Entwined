@@ -112,9 +112,12 @@ const splitDrawEvent = {
 };
 queueLandscapeRuleEventFrame(state, splitDrawEvent);
 assert.equal(state.effectStack.length, 1);
-queueLandscapeRuleEventFrame(state, {...splitDrawEvent, effectActivationId:'split-draw-frame-2'});
-queueLandscapeRuleEventFrame(state, {...splitDrawEvent, effectActivationId:'split-draw-frame-3'});
+queueLandscapeRuleEventFrame(state, {...splitDrawEvent, cardIid:'draw-2'});
+queueLandscapeRuleEventFrame(state, {...splitDrawEvent, cardIid:'draw-3'});
 assert.equal(state.effectStack.length, 1, 'one effect activation must queue exactly one West Coast frame');
+
+queueLandscapeRuleEventFrame(state, {...splitDrawEvent, effectActivationId:'split-draw-frame-2'});
+assert.equal(state.effectStack.length, 2, 'a distinct activation must earn its own West Coast frame');
 
 // An ordinary draw-phase draw does not invoke West Coast Dreaming.
 state = stateFor('igb9', 'P4LAND-IGB9-NORMAL');

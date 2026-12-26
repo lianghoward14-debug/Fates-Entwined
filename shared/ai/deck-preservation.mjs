@@ -21,7 +21,36 @@ export const PRESERVATION_PROFILES=[
   {name:'sea',signature:['bh16','bh04','74','30'],engines:['bh16','53'],recover:['74','33','79'],fuel:['28']},
   {name:'maja',signature:['bh08','67','bh23'],engines:['bh08','56','67'],recover:['18','bh23'],fuel:['06','27']}
   ,{name:'pierogi',signature:['81','62','bh07','bh06'],engines:['bh07','bh01'],recover:['16','18','62'],fuel:['06','68','60']}
-  ,{name:'perez',signature:['22','44','95','bh24'],engines:['22','44','95'],recover:['60','74','80'],fuel:['28','05','13','27']}
+  ,{name:'perez',signature:['22','44','95','bh24'],engines:['22','44','95'],recover:['60','74','80'],fuel:['28','05','13','27']},
+  {"name":"assault","signature":["11","40","63","59"],"engines":["11","40"],"recover":[],"fuel":[]},
+  {"name":"bronze","signature":["35","34","63","98"],"engines":["35","34","63"],"recover":[],"fuel":[]},
+  {"name":"lantern","signature":["138","110","48"],"engines":["138","110"],"recover":[],"fuel":[]},
+  {"name":"ash","signature":["121","35","120"],"engines":["121","35"],"recover":[],"fuel":[]},
+  {"name":"sunrise","signature":["122","126","124"],"engines":["122","124"],"recover":[],"fuel":[]},
+  {"name":"painted","signature":["130","98","19"],"engines":["130","19"],"recover":[],"fuel":[]},
+  {"name":"silent","signature":["137","126","71"],"engines":["137","71"],"recover":[],"fuel":[]},
+  {"name":"empty","signature":["136","33","124"],"engines":["136","124"],"recover":[],"fuel":[]},
+  {"name":"bell","signature":["127","124","141"],"engines":["127","124"],"recover":[],"fuel":[]},
+  {"name":"paper","signature":["125","131","75"],"engines":["125","131"],"recover":[],"fuel":[]},
+  {"name":"storm","signature":["134","109","23"],"engines":["134","109"],"recover":[],"fuel":[]},
+  {"name":"orchard","signature":["46","106","bh25"],"engines":["46","106"],"recover":[],"fuel":[]},
+  {"name":"copper","signature":["38","124","110"],"engines":["38","110"],"recover":[],"fuel":[]},
+  {"name":"winter-signal","signature":["01","44","19"],"engines":["01","19"],"recover":[],"fuel":[]},
+  {"name":"harbor","signature":["30","39","31"],"engines":["30","39"],"recover":[],"fuel":[]},
+  {"name":"ink","signature":["40","46","bh25"],"engines":["40","46"],"recover":[],"fuel":[]},
+  {"name":"island","signature":["86","120","bh01"],"engines":["86","bh01"],"recover":[],"fuel":[]},
+  {"name":"hollow","signature":["34","35","47","15"],"engines":["34","35","15"],"recover":[],"fuel":[]},
+  {"name":"glass","signature":["124","128","141"],"engines":["124","128"],"recover":[],"fuel":[]},
+  {"name":"border","signature":["109","30","36"],"engines":["109","36"],"recover":[],"fuel":[]},
+  {"name":"highland","signature":["57","19","bh05"],"engines":["57","19"],"recover":[],"fuel":[]},
+  {"name":"elite","signature":["36","113","119"],"engines":["36","113"],"recover":[],"fuel":[]},
+  {"name":"bubble","signature":["bh19","bh13","94"],"engines":["bh13","94"],"recover":[],"fuel":[]},
+  {"name":"infantry","signature":["114","37","66"],"engines":["114","37"],"recover":[],"fuel":[]},
+  {"name":"viaje","signature":["101","bh22","bh20"],"engines":["101","bh22"],"recover":[],"fuel":[]},
+  {"name":"oaf","signature":["21","bh24","38"],"engines":["21","38"],"recover":[],"fuel":[]},
+  {"name":"revolution","signature":["102","104","105"],"engines":["102","104"],"recover":[],"fuel":[]},
+  {"name":"sunset","signature":["45","40","bh22"],"engines":["45","40"],"recover":[],"fuel":[]},
+  {"name":"sad-tale","signature":["82","91","bh17"],"engines":["91","bh17"],"recover":[],"fuel":[]}
 ];
 export function preservationProfile(cards){
   const ids=new Set(cards.map(c=>c.id));

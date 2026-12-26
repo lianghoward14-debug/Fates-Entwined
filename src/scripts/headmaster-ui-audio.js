@@ -37,7 +37,7 @@
   const modal=button.closest('#modal');
   const headmaster=button.closest('#fourplayer-lobby,.four-seat-target')||modal?.querySelector('.company-office,.four-lobby-browser,.headmaster-match')||(modal&&/headmaster[’']s challenge/i.test(modal.textContent));
   if(!headmaster)return;
-  lastClick=performance.now();window.playHeadmasterUiSound(button.textContent.trim()||button.getAttribute('aria-label'));
+  menuClickEvents.delete(event);lastClick=performance.now();window.playHeadmasterUiSound(button.textContent.trim()||button.getAttribute('aria-label'));
  },true);
 })();
 

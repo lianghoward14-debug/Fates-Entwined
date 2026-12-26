@@ -6,7 +6,7 @@ import {spectatorSnapshotResponse} from './spectator-sync.mjs';
 import {AuthoritativeRoomActor} from './room-actor.mjs';
 import {testState} from './test-helpers.mjs';
 
-const actor=new AuthoritativeRoomActor({state:testState(),store:{}});
+const actor=new AuthoritativeRoomActor({state:testState({matchId:'SPECTATOR_TEST'}),store:{}});
 const seat={perspective:0,handSeat:0};
 let projections=0;
 const original=actor.snapshotForSpectator.bind(actor);
@@ -38,7 +38,8 @@ const context=vm.createContext({
   spectatorGeneration:0,spectatingMatchId:'',spectatorPerspective:0,playerIndex:0,spectatorPollTimer:null,
   document:{hidden:false},state:null,console,clone:structuredClone,
   disconnect:()=>{},stopSpectating:()=>{},enforceWarfrontSpectatorState:()=>{},
-  mountGameScreen:async()=>{},activeScreen:null,networkAdapter:{view:()=>({})},
+  mountGameScreen:async()=>({}),activeScreen:null,networkAdapter:{view:()=>({})},
+  turnClock:null,monotonicNow:()=>123,
   setTimeout:callback=>{pending=callback;return 1;},
   matchmakingRequest:async route=>{routes.push(route);return response;},
   applyServerMessage:message=>applied.push(message)
@@ -46,8 +47,11 @@ const context=vm.createContext({
 vm.runInContext(fn,context);
 await context.startSpectating({matchId:'SPECTATOR_TEST'});
 assert.equal(applied.length,1);
-response=unchanged;
+assert.equal(applied[0].state.players[1].hand,undefined);
+assert.equal(applied[0].state.players[1].handCount,actor.state.players[1].hand.length);
+response={...unchanged,turnClock:{matchId:'SPECTATOR_TEST',remainingMs:43000}};
 await pending();
+assert.equal(context.turnClock.remainingMs,43000,'unchanged boards still synchronize the clock');
 assert(routes[1].includes('since='+first.syncToken));
 assert.equal(applied.length,1,'unchanged response preserves rendered board');
 context.document.hidden=true;
@@ -60,6 +64,7 @@ assert.equal(applied.length,2,'visible window resumes and applies new revision')
 response={...revoked,state:{...revoked.state,outcome:{winner:0}}};
 const finalPoll=pending;pending=null;
 await finalPoll();
+assert.equal(applied.at(-1).state.players[0].hand,undefined,'revocation hides the previously visible hand');
 assert.equal(pending,null,'completed match stops polling');
 await context.startSpectating({matchId:'SPECTATOR_TEST'});
 assert(!routes.at(-1).includes('since='),'new session cannot reuse previous state token');

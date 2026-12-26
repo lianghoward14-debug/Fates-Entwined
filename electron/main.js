@@ -348,11 +348,11 @@ ipcMain.handle('fate:get-performance-info', (event) => {
       hardwareAccelerationDisabled: GPU_ACCELERATION_DISABLED,
       hardwareAccelerationMode: GPU_ACCELERATION_MODE,
       forceDeviceScaleFactor: '1',
-      disableBackgroundTimerThrottling: true,
-      disableRendererBackgrounding: true,
-      disableBackgroundingOccludedWindows: true,
+      disableBackgroundTimerThrottling: PHASE7_E2E_BACKGROUND_RUN,
+      disableRendererBackgrounding: PHASE7_E2E_BACKGROUND_RUN,
+      disableBackgroundingOccludedWindows: PHASE7_E2E_BACKGROUND_RUN,
       disabledFeatures: [
-        'CalculateNativeWinOcclusion',
+        ...(PHASE7_E2E_BACKGROUND_RUN ? ['CalculateNativeWinOcclusion'] : []),
         'ThirdPartyStoragePartitioning',
         'TrackingProtection3pcd',
         'BlockThirdPartyCookies'
@@ -604,7 +604,7 @@ function applyPerformanceSwitches() {
   }
   app.userAgentFallback = GOOGLE_FRIENDLY_USER_AGENT;
   const disabledFeatures = [
-    'CalculateNativeWinOcclusion',
+    ...(PHASE7_E2E_BACKGROUND_RUN ? ['CalculateNativeWinOcclusion'] : []),
     'ThirdPartyStoragePartitioning',
     'TrackingProtection3pcd',
     'BlockThirdPartyCookies'
@@ -621,9 +621,12 @@ function applyPerformanceSwitches() {
     disabledFeatures.push('DirectCompositionVideoOverlays');
   }
   app.commandLine.appendSwitch('force-device-scale-factor', '1');
-  app.commandLine.appendSwitch('disable-background-timer-throttling');
-  app.commandLine.appendSwitch('disable-renderer-backgrounding');
-  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+  // Only the minimized test harness needs foreground rendering while hidden.
+  if (PHASE7_E2E_BACKGROUND_RUN) {
+    app.commandLine.appendSwitch('disable-background-timer-throttling');
+    app.commandLine.appendSwitch('disable-renderer-backgrounding');
+    app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+  }
   app.commandLine.appendSwitch('disable-features', disabledFeatures.join(','));
   writeStartupLog('performance-switches-applied', {
     safeMode: SAFE_MODE_ENABLED,
@@ -659,7 +662,7 @@ async function createWindow(options = {}) {
   const startUrl = await startStaticServer();
   const sessionName = sanitizeProfileName(options.sessionName || sessionNameFromArgv(process.argv));
   const webPrefs = {
-    backgroundThrottling: false,
+    backgroundThrottling: !PHASE7_E2E_BACKGROUND_RUN,
     contextIsolation: true,
     nodeIntegration: false,
     nativeWindowOpen: true,
@@ -737,7 +740,7 @@ async function createWindow(options = {}) {
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isAllowedAuthPopupUrl(url)) {
       const popupWebPreferences = {
-        backgroundThrottling: false,
+        backgroundThrottling: !PHASE7_E2E_BACKGROUND_RUN,
         contextIsolation: true,
         nodeIntegration: false,
         nativeWindowOpen: true,

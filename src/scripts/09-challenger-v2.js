@@ -964,22 +964,22 @@ function renderChPlayTab(content) {
           </div>
         </div>
         <div class="ch-v5-match-grid">
-          <button class="ch-v5-match ch-v5-human" type="button" onclick="chStartMatchmaking()">
+          <div class="ch-v5-match ch-v5-human">
             <span class="ch-v5-match-art"><img src="play2.png" alt="" onerror="this.style.display='none'"></span>
             <span class="ch-v5-match-copy">
               <b>Ranked Human</b>
               <em>Random human queue with ELO, rewards, and ladder movement.</em>
             </span>
-            <span class="ch-v5-match-cta">Find Match</span>
-          </button>
-          <button class="ch-v5-match ch-v5-ai" type="button" onclick="chStartVsAI()">
+            <button type="button" class="ch-v5-match-cta" onclick="chStartMatchmaking()">Find Match</button>
+          </div>
+          <div class="ch-v5-match ch-v5-ai">
             <span class="ch-v5-match-art"><img src="play1.png" alt="" onerror="this.style.display='none'"></span>
             <span class="ch-v5-match-copy">
               <b>AI Challenge</b>
               <em>Roll straight into a random AI fight for Challenger progress.</em>
             </span>
-            <span class="ch-v5-match-cta">Random AI</span>
-          </button>
+            <button type="button" class="ch-v5-match-cta" onclick="chStartVsAI()">Random AI</button>
+          </div>
         </div>
       </section>
       <section class="ch-v5-intel">

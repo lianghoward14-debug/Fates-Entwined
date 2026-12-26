@@ -197,6 +197,7 @@ export function createInitialState(input = {}){
       rarity:String(definition.rarity || ''),
       fate:Number(definition.fate || 0),
       cost:Number(definition.cost || 0),
+      ...(definition.deckToken ? {token:true,deckToken:true} : {}),
       retired:!!definition.retired,
       temporarilyDisabled:!!definition.temporarilyDisabled
     })),

@@ -24,7 +24,7 @@
     return { regex:new RegExp('^' + pattern + '$', 'i'), ids, ja, weight:literal.length };
   }).filter(t => t.weight >= 5).sort((a, b) => b.weight - a.weight);
   let templates = makeTemplates(pairs);
-  const baseProtectedSelector = '[translate="no"],[data-no-translate],[contenteditable],#title-language-btn,#title-chinese-btn,.tp-name,.pb-name,.profile-name,.social-friend-name,.social-online-card-name,.social-dm-name,.social-dm-text,.social-dm-header-name,.ingame-chat-name,.wc-msg-text,.wc-msg-name,.party-member-copy > strong,.social-online-info > div:first-child';
+  const baseProtectedSelector = '[translate="no"],[data-no-translate],[contenteditable],#title-language-btn,#title-chinese-btn,.war2-player-identity>b,.tp-name,.pb-name,.profile-name,.social-friend-name,.social-online-card-name,.social-dm-name,.social-dm-text,.social-dm-header-name,.ingame-chat-name,.wc-msg-text,.wc-msg-name,.party-member-copy > strong,.social-online-info > div:first-child';
   let protectedSelector = baseProtectedSelector;
   let excluded;
 
@@ -198,7 +198,30 @@
       if (websiteJapanesePrivacyActive()) applyWebsiteJapanesePrivacy();
     } finally { observe(); }
   });
+  // Observe only opted-in screens. Closed dialogs must be collectible.
+  const screens = new Set();
+  function visitScreens(){
+    for(const ref of screens){
+      const root = ref.deref();
+      if(!root?.host.isConnected){ screens.delete(ref); continue; }
+      for(const child of root.children)visit(child);
+    }
+  }
+  function watchScreen(root){
+    const ref = new WeakRef(root);
+    screens.add(ref);
+    if(language !== 'en'){
+      for(const child of root.children)visit(child);
+      observer.observe(root, screenOptions);
+    }
+  }
+  const screenOptions = {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:attributeNames};
   function observe() {
+    for(const ref of screens){
+      const root = ref.deref();
+      if(!root?.host.isConnected){ screens.delete(ref); continue; }
+      if(language !== 'en')observer.observe(root,screenOptions);
+    }
     if (language !== 'en') observer.observe(document.body, { subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:attributeNames });
   }
   // Translated headings can wrap differently. Fit the shared store column
@@ -255,6 +278,7 @@
     protectedSelector = baseProtectedSelector;
     excluded = 'script,style,textarea,input,' + protectedSelector;
     visit(document.body);
+    visitScreens();
     language = nextLanguage;
     protectedSelector = baseProtectedSelector + (language === 'ja' ? ',.card-flavor,.card-info-flavor,#s-campaign-intro' : '');
     excluded = 'script,style,textarea,input,' + protectedSelector;
@@ -263,6 +287,7 @@
     templates = makeTemplates(pairs);
     document.documentElement.lang = language;
     visit(document.body);
+    visitScreens();
     const button = document.getElementById('title-language-btn');
     if (button) {
       button.textContent = language === 'ja' ? 'English' : '日本語'; button.lang = language === 'ja' ? 'en' : 'ja';
@@ -284,7 +309,7 @@
     window.dispatchEvent(new Event('resize'));
   }
   window.FateI18n = Object.freeze({
-    t:translate, sourceText,
+    t:translate, sourceText, watchScreen,
     getLanguage:() => language,
     report:() => ({language, messages:catalog.size, templates:templates.length, missing:Array.from(missing)}),
     setLanguage(next) { if (!['en', 'ja', 'zh-CN'].includes(next)) return; language = next; try { localStorage.setItem(storageKey, language); } catch (_) {} apply(); },

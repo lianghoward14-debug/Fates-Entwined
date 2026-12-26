@@ -6092,6 +6092,9 @@
     return Promise.resolve(false);
   }
 
+  // Only the director paints the particle and top canvases. Clear each once
+  // after its last effect, and conservatively clear unknown canvases.
+  const emptyVfxLayers = new WeakSet();
   function drawVfxLayers(layers, cssW, cssH, dpr, options){
     const opts = options || {};
     const director = window.FateVfxDirector;
@@ -6110,27 +6113,40 @@
     }
     if(particleCtx){
       particleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if(opts.clearParticles !== false) {
+      if(opts.clearParticles !== false && !emptyVfxLayers.has(particles)) {
         particleCtx.clearRect(0, 0, particles.width / dpr, particles.height / dpr);
         renderCounters.particleLayerRedraws++;
       }
     }
     if(topEffectsCtx){
       topEffectsCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if(opts.clearTopEffects !== false) {
+      if(opts.clearTopEffects !== false && !emptyVfxLayers.has(topEffects)) {
         topEffectsCtx.clearRect(0, 0, topEffects.width / dpr, topEffects.height / dpr);
       }
     }
-    const effectBounds = layers.cards?.getBoundingClientRect?.();
+    // Invalidate before drawing so a failed frame is cleaned up on retry.
+    if(particles) emptyVfxLayers.delete(particles);
+    if(topEffects) emptyVfxLayers.delete(topEffects);
+    let viewport;
     const result = director && typeof director.draw === 'function' ? director.draw({
       effectsCtx,
       particleCtx,
       topEffectsCtx,
-      boardViewport:effectBounds ? {x:effectBounds.left,y:effectBounds.top,sx:effectBounds.width/cssW,sy:effectBounds.height/cssH} : null,
+      skipReport:true,
+      // Only effects drawn above the board need a viewport conversion.
+      get boardViewport(){
+        if(viewport === undefined){
+          const b=layers.cards?.getBoundingClientRect?.();
+          viewport=b ? {x:b.left,y:b.top,sx:b.width/cssW,sy:b.height/cssH} : null;
+        }
+        return viewport;
+      },
       cssW,
       cssH,
       dpr
     }) : null;
+    if(result && particleCtx && opts.clearParticles !== false && result.drewParticles === false) emptyVfxLayers.add(particles);
+    if(result && topEffectsCtx && opts.clearTopEffects !== false && result.drewTop === false) emptyVfxLayers.add(topEffects);
     if(effectsCtx) {
       drawActivationFlashes(effectsCtx);
       drawActivationCinematics(effectsCtx);
@@ -6901,7 +6917,7 @@
     }
     if(dedicatedVfxRaf || dedicatedVfxWatchdog) return true;
     dedicatedVfxRaf = requestAnimationFrame(flushDedicatedVfxFrame);
-    dedicatedVfxWatchdog = setTimeout(flushDedicatedVfxFrame, 40);
+    if(!document.hidden) dedicatedVfxWatchdog = setTimeout(flushDedicatedVfxFrame, 40);
     return true;
   }
 

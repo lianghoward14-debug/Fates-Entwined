@@ -34,7 +34,7 @@ const a=window.FateLandscapeAmbience,tick=()=>new Promise(setImmediate);
  for(const i of [6,8,18])assert.ok(a.profiles[i][3].some(s=>s.variants?.length===3),'Coastal gulls use varied actual calls');
  assert.ok(a.profiles[16][2].some(s=>s.key==='tokyo'),'Tama uses a Japanese city recording');
  assert.ok(a.profiles[10][2].every(s=>s.key!=='conversation'),'No conversation at Sather');
- assert.ok(a.profiles[20][2].some(s=>s.key==='conversation'&&s.volume<=.3),'Study conversation stays restrained');
+ assert.ok(a.profiles[20][2].some(s=>s.key==='moffittRecording'&&s.volume<=.7),'Study uses its dedicated recording');
  await a.volume(0);assert.equal(a.getState().volume,0);await a.volume(5);assert.equal(a.getState().volume,1);
  document.hidden=true;events.visibilitychange();await tick();assert.equal(a.getState().playing,null);
  document.hidden=false;events.visibilitychange();await tick();assert.equal(a.getState().playing,'igb24');

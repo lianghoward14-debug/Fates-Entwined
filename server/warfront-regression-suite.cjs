@@ -5,6 +5,7 @@ const tests=[
   'authoritative-v3/warfront-landscape-rotation-test.mjs',
   'warfront-navigation-regression-test.cjs',
   'authoritative-v3/warfront-spectator-perspective-test.mjs',
+  'authoritative-v3/spectator-sync-regression-test.mjs',
   'authoritative-v3/warfront-commendation-stats-regression-test.mjs',
   'warfront-contribution-profile-regression.mjs',
   'authoritative-v3/warfront-human-only-regression-test.mjs',

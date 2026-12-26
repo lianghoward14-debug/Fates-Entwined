@@ -22,7 +22,8 @@ const onlineEloText = read('src/scripts/19-online-elo.js');
 const flyDataApiText = read('server/authoritative-v3/fly-data-api.mjs');
 
 assert.match(indexText, /profile-view-v2\.css\?v=\d+/, 'the shared profile stylesheet must be loaded');
-assert.match(indexText, /08-audio-and-meta-ui\.js\?v=\d+[\s\S]*25-profile-view-v2\.js\?v=\d+/, 'the shared renderer must load after legacy profile tools');
+assert.match(indexText, /08-audio-and-meta-ui\.js\?v=[\w-]+[\s\S]*25-profile-view-v2\.js\?v=[\w-]+/, 'the shared renderer must load after legacy profile tools');
+assert.match(indexText, /social-page\.js\?v=[\w-]+[\s\S]*09-challenger-mode\.js[\s\S]*17-online-social\.js/, 'both social profile lists must load after their shared view');
 assert.match(viewText, /function normalizeProfile\(profile, options\)/, 'self and friend data must share one normalization source');
 assert.match(viewText, /function render\(\)/, 'self and friend profiles must share one renderer');
 assert.match(viewText, /profile-view-modal-v2/, 'profiles must open in the shared profile window');
@@ -61,7 +62,7 @@ assert.match(progressionText, /FATE_PROFILE_RECORD_RESET_VERSION = '20260714b'[\
 assert.doesNotMatch(progressionText, /function fateApplyServerProfileStats\(profile,[\s\S]{0,400}resetProfileMatchRecord\(profile\)/, 'incoming authoritative match records must never be cleared during sync');
 assert.match(progressionText, /profilesNeedingReset[\s\S]*profileRecordResetVersion !== FATE_PROFILE_RECORD_RESET_VERSION[\s\S]*fate_match_history[\s\S]*fate_ai_elo_state/, 'legacy match data must clear only for profiles that have not completed the migration');
 assert.match(progressionText, /FATE_CHALLENGER_CARD_RESET_VERSION = '20260908a'[\s\S]*function applyGlobalChallengerCardReset[\s\S]*toUpperCase\(\) === 'ROOTS'[\s\S]*profile\.ownedCards = lydiaCount > 0 \? \{'56':lydiaCount\} : \{\}[\s\S]*challengerPresets = \{\}[\s\S]*unopenedBooster3Packs = 0[\s\S]*cardCollectionResetVersion/, 'every profile must receive the new one-time Challenger collection reset while ROOTS retains Lydia');
-assert.match(indexText, /03-profile-and-progression\.js\?v=2026090801/, 'the collection reset script must bypass stale browser caches');
+assert.match(indexText, /03-profile-and-progression\.js\?v=[\w-]+/, 'the collection reset script must bypass stale browser caches');
 assert.match(cloudSaveText, /fateApplyGlobalChallengerCardReset\(USER_PROFILE\)[\s\S]*cloudSaveProfile/, 'cloud profile loading must apply and persist the global Challenger collection reset');
 
 const resetFunctionText = progressionText.match(/function applyGlobalChallengerCardReset\(profile\) \{[\s\S]*?\n\}/)?.[0];

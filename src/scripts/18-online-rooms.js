@@ -1848,6 +1848,13 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     if(!isSupporter && !isCharacter) return false;
     setTimeout(function(){
       try{
+        if(isSupporter){
+          if(!card.fishCounter && !card.counters?.fishCounter && card.id!=='token-fish'){
+            window.FateSquareFeedbackFx?.playSet({z:entry.z,r:entry.r,c:entry.c},card);
+          }
+          playOnlineRemotePlacementAudio(card, 0);
+          return;
+        }
         const targetRect = onlineBoardCellRect(entry.z, entry.r, entry.c);
         const placementShown = emitOnlineAcceptedPresentation('PLAY_CARD', {
           iid:card.iid || '',
@@ -1864,10 +1871,6 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
           suppressMotionAudio:true
         }, action, 'automatic-placement');
         const followDelay = placementShown ? 440 : 0;
-        if(isSupporter){
-          playOnlineRemotePlacementAudio(card, followDelay);
-          return;
-        }
         if(typeof window.requestCharacterSetCinematic === 'function'){
           window.requestCharacterSetCinematic(card, {
             z:entry.z,
@@ -3421,7 +3424,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       next._phase7RozsiYouthCharacterCount = projectedCharacterCount;
     }
     if(card.counters?.fishCounter === true || card.fishCounter === true || String(card.id) === 'token-fish'){
-      Object.assign(next,{fishCounter:true,token:true,img:'fishtoken.png?v=20261122-new-art',type:'Counter',cost:0,ability:'The Daily Catch',effect:'This card counts as a token. This card counts as 1 Reinforcement and can be set for free.'});
+      Object.assign(next,{fishCounter:true,token:true,img:'tok6.png',type:'Counter',cost:0,ability:'The Daily Catch',effect:'This card counts as a token. This card counts as 1 Reinforcement and can be set for free.'});
     }
     if(card.counters?.whisperLandscapeToken === true || String(card.id || '') === 'whisper17'){
       // Concrete Roads stores the copied rule in authoritative counters. The
@@ -6013,8 +6016,8 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
   }
   function phase7SyncInteractionUi(){
     if(!phase7CurrentUiActive()) return;
-    // Recorded choices arrive in snapshots; replay must never open live pickers.
-    if(gameState()?._warReplayMode) return;
+    // Both spectators and replays receive the players' choices in snapshots.
+    if(gameState()?._warReplayMode || gameState()?._isSpectator) return;
     if(phase7CurrentUiSession.presentationBusy){
       setTimeout(phase7SyncInteractionUi, 80);
       return;
@@ -7714,8 +7717,9 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
   }
   function phase7RenderAuthoritativeOutcome(view, outcome){
     if(!view?.state || !outcome) return false;
+    const spectator = /spectator/.test(String(view.mode || ''));
     let warfrontCompletion = null;
-    try { if(!gameState()?._warReplayMode) warfrontCompletion = window.fateCompleteWarfrontMatch?.(view, outcome) || null; } catch(error) { console.warn('Warfront match reporting failed', error); }
+    try { if(!spectator && !gameState()?._warReplayMode) warfrontCompletion = window.fateCompleteWarfrontMatch?.(view, outcome) || null; } catch(error) { console.warn('Warfront match reporting failed', error); }
     const localIndex = Number(view.playerIndex) === 1 ? 1 : 0;
     const winner = Number.isInteger(Number(outcome.winner)) ? Number(outcome.winner) : null;
     const isDraw = String(outcome.type || '').toUpperCase() === 'DRAW' || winner === null;
@@ -7752,7 +7756,10 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     if(sub){
       const outcomeType = String(outcome.type || '').toUpperCase();
       const outcomeReason = String(outcome.reason || '').toUpperCase();
-      if(outcomeType === 'WARFRONT_FORFEIT') sub.textContent = won
+      if(spectator && ['CONCEDED','WARFRONT_FORFEIT'].includes(outcomeType)){
+        sub.textContent = outcomeType === 'CONCEDED' ? 'Match ended by concession' : 'Match ended by forfeit';
+      }
+      else if(outcomeType === 'WARFRONT_FORFEIT') sub.textContent = won
         ? (outcome.commendationsEligible ? 'Match won by forfeit · AI continuation completed' : 'Match win retained · no commendation credit for leaving the AI continuation')
         : 'Match lost by forfeit';
       else if(outcomeType === 'CONCEDED') sub.textContent = won ? 'Your opponent conceded the match' : 'You conceded the match';
@@ -7847,7 +7854,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     return true;
   }
   function phase7PresentAuthoritativeOutcome(view, outcome){
-    const replayGame=gameState()?._warReplayMode?gameState():null;
+    const replayGame=gameState()?._warReplayMode || /spectator/.test(String(view.mode || '')) ? gameState() : null;
     const generation=phase7CurrentUiSession.presentationGeneration;
     const current=()=>!replayGame||(gameState()===replayGame&&phase7CurrentUiSession.mounted&&generation===phase7CurrentUiSession.presentationGeneration);
     const zoneResults = phase7OutcomeZoneResults(outcome);
@@ -8000,7 +8007,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     g._phase7PendingHandLimit = cloneOnlinePlain(view.state.pendingHandLimit || null);
     if(!g._phase7PendingHandLimit) delete g._authoritativeHandLimitModalCloseAllowedUntil;
     g._phase7Outcome = cloneOnlinePlain(view.state.outcome || null);
-    const ownsMandatoryHandLimit = !g._warReplayMode && g._phase7PendingHandLimit && !g._phase7PendingHandLimit.waitingForOpponent
+    const ownsMandatoryHandLimit = !g._isSpectator && g._phase7PendingHandLimit && !g._phase7PendingHandLimit.waitingForOpponent
       && Number(g._phase7PendingHandLimit.playerIndex) === localIndex;
     if(ownsMandatoryHandLimit){
       const handLimitMatchId = String(view.state.matchId || '');
@@ -8017,7 +8024,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
         else phase7EnsureHandLimitPickerVisible();
       }, 0);
     }
-    if(String(view.state.phase || '') === 'coin'){
+    if(!g._isSpectator && String(view.state.phase || '') === 'coin'){
       phase7EnsureCoinPresentation(view);
     }
     if(typeof window.updatePlayerBanners === 'function') window.updatePlayerBanners();
@@ -8041,6 +8048,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
     setTimeout(resyncStatusBanners, 600);
     phase7ResyncStatusBannersWhenGameReady(statusMatchId, statusRevision, 0);
     if(previousPhase === 'coin' && String(view.state.phase || '') === 'main'){
+      if(g._isSpectator && !g._warReplayMode) return applied;
       if(g._warReplayMode){
         // The recorded snapshot already contains the opening state.
         // chooseTurn would re-run local setup and start a live turn timer.
@@ -18461,10 +18469,12 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       if(!view?.state) throw new Error('Phase 7 server snapshot is not ready');
       const song = 'board' + phase7LandscapeNumber(view.state.landscapeId);
       const localIndex = Number(view.playerIndex);
+      const spectator = /spectator/.test(String(view.mode || ''));
       const g = gameState();
       if(!g) throw new Error('The current game state bridge is unavailable');
       g._onlineRoomCode = String(view.state.matchId || 'PHASE7');
-      g._onlineRole = localIndex === 0 ? 'host' : 'guest';
+      g._isSpectator = spectator;
+      g._onlineRole = spectator ? 'spectator' : (localIndex === 0 ? 'host' : 'guest');
       g._onlinePlayerIndex = localIndex;
       g.localPlayerIndex = localIndex;
       g.viewerPlayerIndex = localIndex;
@@ -18476,13 +18486,17 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       if(typeof window.startOnlineServerBootstrappedGame === 'function'){
         window.startOnlineServerBootstrappedGame({
           song,
+          spectator,
           forceCoinChoice:String(view.state.phase || '') === 'coin',
           applyServerState:applyInitial,
           afterEnter:function(){
             phase7SyncInteractionUi();
-            if(window.toast) toast('Authoritative multiplayer match ready.');
+            if(!spectator && window.toast) toast('Authoritative multiplayer match ready.');
           },
-          onError:function(error){ console.error('[Fate Phase 7 Beta] current UI bootstrap failed', error); }
+          onError:function(error){
+            console.error('[Fate Phase 7 Beta] current UI bootstrap failed', error);
+            opts.onError?.(error);
+          }
         });
       }else{
         if(typeof window.showScreen === 'function') window.showScreen('s-game');

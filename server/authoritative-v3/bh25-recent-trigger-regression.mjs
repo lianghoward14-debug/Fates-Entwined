@@ -20,7 +20,7 @@ const result=reduceCommand(state,command(state,'p0',1,'SET_CARD',
 assert.equal(result.ok,true,JSON.stringify(result.rejection));
 const board=result.state.board;
 assert.equal(board[0][2][0].currentFate,nytress.currentFate+1);
-assert.equal(board[0][0][0].currentFate,opponent.currentFate+1,'Elemental Mastery affects both sides of its zone');
+assert.equal(board[0][0][0].currentFate,opponent.currentFate,'Elemental Mastery affects only controlled cards');
 assert.equal(board[0][2][1].currentFate,engineer.currentFate+1);
 assert.equal(board[1][2][0].currentFate,voyager.currentFate+1);
 assert.equal(board[1][2][0].counters.braveHorizonsCounters,1);

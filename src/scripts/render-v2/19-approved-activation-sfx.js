@@ -154,6 +154,8 @@
   delete motion['bh04'];
   const sampleBuffers = new Map();
   const approvedMediaFiles={
+    '29':'dylan_open_sky.wav',
+    '29-short':'dylan_open_sky_short.wav',
     '122':'ellie_ghost_breath_rise.wav',
     '07':'maja_armored_advance.wav',
     '43':'mark_kemper_projector_and_paper.wav',
@@ -617,8 +619,9 @@ if(String(id)==='bh17'){const gain=ac.createGain();gain.gain.value=Math.min(1,vo
     try{
       const master=typeof _masterVol==='number'?_masterVol:1,sfx=typeof _sfxVol==='number'?_sfxVol:.8;
       if(master<=0||sfx<=0||document.hidden||typeof getAudioCtx!=='function'||typeof getSfxBus!=='function')return null;
-      const media=approvedMedia[String(id)];
-      if(media?.readyState>=2){
+      const dylan=String(id)==='29';
+      const media=approvedMedia[dylan && window.FateCutTiming?.ms===2000 ? '29-short' : String(id)];
+      if(media && (dylan || media.readyState>=2)){
         const audio=media.cloneNode();
         audio.volume=Math.min(1,master*sfx*.92);
         audio.currentTime=0;

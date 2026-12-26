@@ -949,61 +949,239 @@ In both Polish and international media, the Second Polish-Lithuanian Army was re
       };
     });
   }
+  const archiveState = {query:'', selected:''};
+  if(!customElements.get('royal-archive')){
+    customElements.define('royal-archive', class extends HTMLElement {
+      connectedCallback(){
+        this.observer = new ResizeObserver(()=>{
+          const design=this.shadowRoot?.querySelector('.design');
+          if(design) design.style.transform='translate(-50%,-50%) scale('+Math.min(this.clientWidth/1920,this.clientHeight/951)+')';
+        });
+        this.observer.observe(this);
+      }
+      disconnectedCallback(){ this.observer.disconnect(); }
+    });
+  }
+  const archiveCSS = `:host{all:initial;position:absolute;display:block;inset:0;overflow:hidden;background:#080e18}
+*{box-sizing:border-box;padding:0;margin:0}
+.design{position:absolute;top:50%;left:50%;width:1920px;height:951px;overflow:hidden;--ink:#080f1b;--gold:#efcf8c;--accent:var(--gold);--paper:#fff4d9;--line:#e3c27c5e;--pale:#d5dfeb;--roman:'Cinzel',serif;--body:'Crimson Pro',serif;--cond:'LoreLabel',sans-serif;color:var(--paper);font:400 24px/1.3 var(--body);isolation:isolate;background:#090f1b}
+img,svg{display:block;pointer-events:none;flex:none}
+button,input{border:none;background:transparent;color:inherit;font:inherit;min-width:0}
+button{display:flex;align-items:center;justify-content:center;gap:14px;cursor:pointer}
+button:hover{filter:brightness(1.16)}
+button:disabled{opacity:.43}
+h1,h2,h3,b,.turn,.go,.index,.all,.filter,.order,.explore{font-family:var(--roman);line-height:1.18;font-weight:600}
+h1{font-size:49px;letter-spacing:1.7px;color:var(--paper)}
+h2{font-size:54px}
+small,.world{font:600 19px/1.15 var(--cond);letter-spacing:2.1px;text-transform:uppercase;color:var(--gold)}
+.scene,.design:after,.royal:after,.land:before{content:'';position:absolute;inset:0;width:100%;height:100%;z-index:-2;object-fit:cover}
+.design:after,.royal:after,.land:before{z-index:-1;pointer-events:none}
+.svg{width:25px;height:25px}
+.sun{fill:currentColor;stroke:none}
+main{position:relative;width:1744px;margin:0 auto}
+header,footer,.pager,.find,nav,.turn,.rule,.world,.facts,.mast,.notes,.strap,.chapter,.examples,.explore{display:flex;align-items:center}
+header{height:134px;gap:24px}
+.space{flex:1}
+.vbar{width:1px;height:39px;background:var(--line);margin:0 8px}
+.world{gap:10px;letter-spacing:2px;color:var(--w)}
+.world img{height:26px;width:26px;object-fit:contain}
+.find,.filter,.order,.index,.all{height:55px;padding:0 21px;gap:15px;justify-content:flex-start;background:#080f1dc2;border:1px solid var(--line);border-radius:3px}
+.find{width:583px;color:var(--gold)}
+.find input{font-size:23px;width:100%}
+.find input::placeholder{color:#d5dae1}
+.filter,.order,.index,.all{font-size:19px;letter-spacing:.35px;color:var(--paper)}
+.filter .svg,.index .svg,.all .svg{color:var(--gold)}
+.down{width:19px;height:19px}
+.pager{gap:24px;font:600 22px var(--body);font-variant-numeric:lining-nums}
+.pager button,.turn button{width:42px;height:42px;color:var(--gold);border:1px solid var(--line);background:#091324ad}
+.pager .svg,.turn .svg{width:20px;height:20px}
+.pager em,.turn em{opacity:.55;font-style:normal;padding:0 5px}
+.rule{gap:13px;color:var(--accent);justify-content:center}
+.rule .sun{width:19px;height:19px}
+.rule:before,.rule:after{content:'';height:1px;flex:1;background:linear-gradient(90deg,transparent,currentColor)}
+.rule:after{transform:rotate(180deg)}
+.go{height:66px;padding:0 32px;gap:17px;min-width:309px;background:linear-gradient(120deg,#ffe9ab,#ebc77f 68%,#c69654);color:#291d0e;font-size:22px;font-weight:750;letter-spacing:.45px;box-shadow:inset 0 0 0 1px #ffe6a0,inset 0 0 0 5px #e1bb7428,inset 0 0 0 6px #613c1865,0 5px 28px #0004}
+.go .arrow{margin-left:8px}
+.field{display:flex;flex-direction:column;gap:7px}
+.field span{font-size:26px;line-height:1.2;font-variant-numeric:lining-nums}
+.inset{position:absolute;inset:12px;pointer-events:none;border:1px solid color-mix(in srgb,var(--accent) 44%,transparent);clip-path:polygon(0 0,100% 0,100% 51%,0 51%);color:var(--accent)}
+.inset:before,.inset:after{content:'';position:absolute;top:-1px;left:-1px;width:54px;height:54px;background:linear-gradient(currentColor,currentColor) top left/100% 3px no-repeat,linear-gradient(currentColor,currentColor) top left/3px 100% no-repeat,linear-gradient(135deg,transparent 25%,currentColor 26%,currentColor 28%,transparent 29%),linear-gradient(135deg,currentColor 12%,transparent 13%)}
+.inset:after{left:auto;right:-1px;transform:scaleX(-1)}
+.flip{transform:rotate(180deg)}
+.d1:after{background:linear-gradient(105deg,#080d16ed,#101829cb 48%,#0a101cd6),linear-gradient(transparent 40%,#0b1524)}
+.columns{display:grid;grid-template-columns:544px 1fr;gap:35px;height:759px}
+.roster,.royal{background:#09101eef;border:1px solid var(--line);box-shadow:0 12px 57px #02071160}
+.roster{display:flex;flex-direction:column;padding:9px}
+.entry{height:94px;justify-content:flex-start;padding:0 18px 0 15px;gap:21px;text-align:left;border-bottom:1px solid #b5c6df24}
+.entry .face{width:70px;height:70px;border:1px solid #debd8777;object-fit:cover;border-radius:4px}
+.entry b{display:block;font-size:22px;letter-spacing:.2px}
+.entry .world{margin-top:6px;font-size:15px;gap:8px;letter-spacing:1.7px}
+.entry .world img{width:18px;height:18px}
+.entry .svg{width:20px;height:20px;margin-left:auto;color:var(--gold);opacity:.55}
+.entry.on{background:linear-gradient(105deg,#90403868,#4f28264d);border:1px solid #e4b781a6;box-shadow:inset 4px 0 0 var(--gold)}
+.entry.on .svg{opacity:1}
+.roster footer{flex:1;justify-content:center}
+.royal{position:relative;isolation:isolate;padding:63px 76px 56px}
+.royal .scene{height:62%;object-position:center 31%}
+.royal:after{background:linear-gradient(90deg,#070e1a48,#08111b12 27%,#08111b81),linear-gradient(#0a122030 6%,#0a182992 31%,#0a1422 58%,#0b1523 100%)}
+.mast{gap:54px;text-shadow:0 3px 16px #0009}
+.painting{width:280px;height:300px;flex:none;padding:7px;background:#111b26;border:2px solid var(--gold);outline:1px solid #f9e8be91;outline-offset:5px;box-shadow:0 16px 39px #0209159c}
+.painting img{width:100%;height:100%;object-fit:cover}
+.mast .world{font-size:21px;letter-spacing:3px;color:#ffdfaa}
+.mast .world img{height:32px;width:32px}
+.mast h2{font-size:52px;letter-spacing:1px;margin:16px 0 10px}
+.mast p{font:italic 29px var(--body);color:#faf4e4}
+.royal .facts{margin-top:47px;padding:24px 0;border-block:1px solid var(--line);gap:10px}
+.royal .field{flex:1}
+.royal .field+.field{padding-left:45px;border-left:1px solid var(--line)}
+.royal .lead{font:400 25px/1.34 var(--body);margin-top:25px;color:var(--pale)}
+.royal footer{position:absolute;bottom:58px;left:76px;gap:46px}
+
+.mast h2{line-height:1.26;font-size:clamp(35px,var(--size),52px)}
+.mast p,.lead,.field span,.entry b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.royal .lead{margin-top:20px}
+.royal .facts{height:110px}
+.field{min-width:0}
+.field span{font-size:24px}
+.entry{flex:none}
+.entry:hover{background:#ffffff14}
+.empty{padding:60px;color:var(--pale)}
+`;
+  function mountArchive(content){
+    content.innerHTML='<style>@font-face{font-family:LoreLabel;src:url(assets/fonts/rajdhani-medium.ttf)} #s-challenger #ch-content:has(royal-archive),#s-challenger #ch-content>.ch-tab-pane.active:has(royal-archive){padding:0!important;overflow:hidden!important}royal-archive{position:absolute;inset:0;z-index:2}</style><royal-archive></royal-archive>';
+    const root=content.querySelector('royal-archive').attachShadow({mode:'open'});
+    return root;
+  }
   function renderArchive(content){
-    currentPageId = '';
+    currentPageId='';
     document.getElementById('s-challenger')?.classList.remove('ch-lore-reading');
-    const pages = characterPages();
-    const pageState = loreArchivePageState(pages, currentLoreArchivePage);
-    currentLoreArchivePage = pageState.pageIndex;
-    content.innerHTML = `
-      <div class="ch-lore-shell ch-lore-archive-shell">
-        <div class="ch-lore-command">
-          <div>
-            <div class="ch-lore-kicker">${esc(loreStatusText())}</div>
-            <h2>Character Lore</h2>
-            <p>Information dossiers for the people and legends of Fates Entwined.</p>
-          </div>
-          <div class="ch-lore-command-actions">
-            ${renderLorePager(pageState, 'fateLoreArchivePage')}
-          </div>
-        </div>
-        ${pages.length ? `<div class="ch-lore-character-grid">${pageState.items.map(renderCharacterCard).join('')}</div>` : `
-          <div class="ch-lore-empty"><b>No lore entries yet</b><span>Published dossiers will appear here.</span></div>`}
-      </div>`;
-    bindLoreCards(content, id=>window.openLorePage(id));
+    const pages=characterPages().map(p=>({...p,photo:portraitFor(p),aff:affById(p.section),info:characterInfo(p)}));
+    const root=mountArchive(content);
+     const glyph={
+  next:'M9 5l7 7-7 7',prev:'M15 5l-7 7 7 7',arrow:'M2 12h19m-7-7 7 7-7 7',
+  search:'M16 16l6 6 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+  book:'M12 6Q7 2 2 4v15q5-2 10 1 5-3 10-1V4q-5-2-10 2v14M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1',
+  link:'M9 8h-2a4 4 0 0 0 0 8h2m6 0h2a4 4 0 0 0 0-8h-2M8 12h8',
+  filter:'M3 5h11m4 0h3M3 12h3m4 0h11M3 19h8m4 0h6M14 3h4v4h-4zM6 10h4v4H6zM11 17h4v4h-4z',
+  down:'M5 9l7 7 7-7',left:'M21 12H3m7-7-7 7 7 7',
+ };
+ const ico=k=>'<svg class="svg '+(k==='book'||k==='filter'?'symbol-'+k:k)+'" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+glyph[k]+'"/></svg>';
+ const img=(file,cls='')=>'<img class="'+cls+'" src="'+esc(file)+'" alt="" draggable="false">';
+ const bg=i=>img('ingamebackgrouds/igb'+i+'.png','scene');
+ const portrait=i=>img(pages[i].photo,'face');
+ const world=i=>'<span class="world" style="--w:'+tint(i)+'">'+img(pages[i].aff.img)+esc(pages[i].aff.title)+'</span>';
+ const title=i=>esc(pages[i].title);
+ const desc=i=>esc(pages[i].subtitle);
+ const tint=i=>({'third-great-war':'#ffa294','eventide':'#8ee4ff','expanded-worlds':'#8ce6ac','reality':'#ffdb8d'})[pages[i].section];
+
+     const corner='<i class="inset"></i><i class="inset flip"></i>';
+
+     const search='<label class="find">'+ico('search')+'<input placeholder="Search characters" aria-label="Search characters"></label>';
+
+     const cta=(i,text='Read biography')=>'<button class="go" data-id="'+i+'">'+ico('book')+text+ico('arrow')+'</button>';
+ const field=(k,v)=>'<div class="field"><small>'+k+'</small><span>'+esc(v||'—')+'</span></div>';
+ const facts=i=>field('Affiliation',pages[i].info.Affiliation)+field('Born',pages[i].info['Date of birth'])+field('Birthplace',pages[i].info['Place of Birth']);
+
+    const state=archiveState;
+    root.innerHTML='<style>'+archiveCSS+'</style><div class="design d1">'+bg(15)+'<main><header><h1>Character Lore</h1><div class="vbar"></div><small></small><div class="space"></div>'+search+'</header><div class="columns"></div></main></div>';
+    const find=s=>root.querySelector(s);
+    const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    find('input').value=state.query;
+    function draw(delta=0){
+      const ids=pages.map((p,i)=>i).filter(i=>normalize(pages[i].title).includes(normalize(state.query)));
+      find('header small').textContent=ids.length+(ids.length===1?' entry':' entries');
+      if(!ids.length){
+        find('.columns').innerHTML='<section class="empty">No matching characters.<button class="go reset">Clear search</button></section>';
+        return;
+      }
+      const pos=Math.max(0,ids.findIndex(i=>pages[i].id===state.selected));
+      const page=Math.floor(pos/7)+delta;
+      const selected=ids[delta?page*7:pos], p=pages[selected];
+      state.selected=p.id;
+      const body=(p.body||p.summary||'').trim();
+      const intro=esc((p.subtitle&&body.startsWith(p.subtitle)?body.slice(p.subtitle.length):body).trim().match(/^[^.!?]+[.!?]?/)?.[0]||p.summary||'');
+      const total=Math.ceil(ids.length/7);
+      const pager='<div class="pager"><button aria-label="Previous page" data-step="-1" '+(page?'':'disabled')+'>'+ico('prev')+'</button><span>'+(page+1)+' <em>/</em> '+total+'</span><button aria-label="Next page" data-step="1" '+(page+1===total?'disabled':'')+'>'+ico('next')+'</button></div>';
+      find('.columns').innerHTML='<section class="roster">'+ids.slice(page*7,page*7+7).map(i=>'<button class="entry '+(i===selected?'on':'')+'" data-id="'+i+'">'+portrait(i)+'<span><b>'+title(i)+'</b>'+world(i)+'</span>'+ico('next')+'</button>').join('')+'<footer>'+pager+'</footer></section>'+
+        '<section class="royal">'+bg(15)+corner+'<div class="mast"><div class="painting">'+portrait(selected)+'</div><div>'+world(selected)+'<h2 style="--size:'+(930/pages[selected].title.length)+'px">'+title(selected)+'</h2><p>'+desc(selected)+'</p></div></div>'+
+ '<div class="facts">'+facts(selected)+'</div><p class="lead">'+intro+'</p><footer>'+cta(selected)+'</footer></section>';
+    }
+    function filter(){
+      state.query=find('input').value;
+      state.selected='';
+      draw();
+    }
+    find('input').onfocus=()=>window.playSfx?.('filterClick');
+    find('input').oninput=filter;
+    root.addEventListener('click',ev=>{
+      const b=ev.target.closest('button');
+      if(!b||b.disabled)return;
+      if(b.matches('.go:not(.reset)')){
+        window.playSfx?.('dossierOpen');
+        return window.openLorePage(state.selected);
+      }
+      if(b.matches('.reset')){
+        find('input').value=state.query='';
+        state.selected='';
+      }
+      if(b.matches('.entry'))state.selected=pages[b.dataset.id].id;
+      draw(Number(b.dataset.step||0));
+    });
+    draw();
   }
   function renderPage(content){
     const page = lorePages.find(p=>p.id === currentPageId);
     if(!page){ renderArchive(content); return; }
     document.getElementById('s-challenger')?.classList.add('ch-lore-reading');
     const aff = affById(page.section);
-    content.innerHTML = `
-      <div class="ch-lore-shell ch-lore-reading-shell">
-        <div class="ch-lore-page-top" style="--lore-accent:${esc(aff.color)};">
-          <button class="btn sm" onclick="event.stopPropagation(); backToLoreArchive()">Back</button>
-          <div><div class="ch-lore-kicker">${esc(aff.title)}</div><h2>${esc(page.title)}</h2></div>
-          <div class="ch-lore-page-actions"></div>
-        </div>
-        <div class="ch-lore-dossier" style="--lore-accent:${esc(aff.color)};">
-          <aside class="ch-lore-infobox">
-            <div class="ch-lore-info-img"><img src="${esc(portraitFor(page))}" alt="" onerror="this.src='${esc(aff.img)}'"></div>
-            <div class="ch-lore-info-title">
-              <img src="${esc(aff.img)}" alt="">
-              <div><h3>${esc(page.title)}</h3><p>${esc(loreTaglineText(page.subtitle) || aff.title)}</p></div>
-            </div>
+    const root=mountArchive(content);
+    root.innerHTML=`<style>${archiveCSS}
+      .return{font:600 22px var(--roman);color:var(--gold);padding:14px 22px;border:1px solid var(--line);background:#091322}
+      .return:hover{background:#223047}
+      .reader{display:grid;grid-template-columns:510px 1fr;gap:34px;height:760px}
+      aside,.paper{min-height:0;min-width:0;background:#091220ed;border:1px solid var(--line);box-shadow:0 12px 45px #03061070}
+      aside,article{overflow:auto;scrollbar-color:#ab905b #0b1626;scrollbar-width:thin;overscroll-behavior:contain;overflow-wrap:anywhere}
+      aside{padding:32px 36px;background:linear-gradient(#19283acc,#091220 52%)}
+      .painting{width:252px;height:252px;margin:6px auto 32px}
+      dl{display:grid;grid-template-columns:144px 1fr;row-gap:17px;padding-top:24px;border-top:1px solid var(--line)}
+      dt{font:600 18px/1.5 var(--cond);text-transform:uppercase;letter-spacing:1px;color:var(--gold)}
+      dd{font-size:23px;line-height:1.18}
+      .paper{position:relative;padding:48px 60px}
+      article{height:100%;padding-right:28px;margin-right:-28px;font-size:26px;line-height:1.46;color:#e4eaf1}
+      article h1{font-size:46px;letter-spacing:1px;margin:14px 0;color:var(--paper)}
+      .subtitle{font:italic 28px/1.25 var(--body);color:#f1d9ac}
+      .story{margin-top:27px;padding-top:26px;border-top:1px solid var(--line)}
+      .story p{margin-bottom:23px;white-space:pre-line}
+      .story p:first-child:first-letter{float:left;color:var(--gold);font:600 70px/.96 var(--roman);margin:7px 10px 0 0}
+      .tags{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+      .tags span{font-size:20px;color:var(--gold);border:1px solid var(--line);padding:3px 14px;border-radius:20px}
+      .credit{font:italic 20px var(--body);color:#aab9d0}
+    </style>
+    <div class="design d1"><img class="scene" src="ingamebackgrouds/igb15.png" alt="">
+      <main><header><button class="return"><svg width="25" height="25" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6"><path d="M21 12H3m7-7-7 7 7 7"/></svg>Royal Archive</button>
+        <div class="vbar"></div><small>Character Biography</small></header>
+        <div class="reader">
+          <aside tabindex="0" aria-label="Character details">
+            <div class="painting"><img src="${esc(portraitFor(page))}" alt="${esc(page.title)}"></div>
             <dl>${factRows(page)}</dl>
           </aside>
-          <article class="ch-lore-article">
-            ${page.summary ? `<p class="ch-lore-summary">${esc(page.summary)}</p>` : ''}
-            <div class="ch-lore-article-scroll">
-              ${paragraphHtml(page.body || 'No article text yet.')}
-            </div>
-            ${page.tags.length ? `<div class="ch-lore-tags">${page.tags.map(tag=>`<span>${esc(tag)}</span>`).join('')}</div>` : ''}
-            <p class="ch-lore-updated">Last Edited by Howard Liang</p>
-          </article>
+          <section class="paper"><i class="inset"></i><i class="inset flip"></i>
+            <article tabindex="0" aria-label="Biography">
+              <div class="world" style="--w:var(--gold)"><img src="${esc(aff.img)}" alt="">${esc(aff.title)}</div>
+              <h1>${esc(page.title)}</h1>
+              <p class="subtitle">${esc(loreTaglineText(page.subtitle))}</p>
+              <div class="story">${page.summary ? paragraphHtml(page.summary) : ''}${paragraphHtml(page.body || 'No article text yet.')}</div>
+              <div class="tags">${page.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>
+              <p class="credit">Last Edited by Howard Liang</p>
+            </article>
+          </section>
         </div>
-      </div>`;
+      </main>
+    </div>`;
+    root.querySelector('.return').onclick=()=>window.backToLoreArchive();
+    root.querySelector('.painting img').onerror=function(){ this.onerror=null; this.src=aff.img; };
   }
+
   function rerenderLore(){
     const root = loreRoot();
     if(root) window.renderChLoreTab(root, {pageId:currentPageId});

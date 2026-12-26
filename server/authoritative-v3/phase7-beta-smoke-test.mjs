@@ -298,10 +298,12 @@ try{
     p0.waitFor(message=>message.kind === 'snapshot'),
     p1.waitFor(message=>message.kind === 'snapshot')
   ]);
-  const consumedDelivery = await fetch(`http://127.0.0.1:${port}/v3/beta/matchmaking/status`, {
+  const reconnectDelivery = await fetch(`http://127.0.0.1:${port}/v3/beta/matchmaking/status`, {
     headers:identityHeaders('p0')
   });
-  assert.equal((await consumedDelivery.json()).status, 'idle', 'connected match delivery must be one-time');
+  const connected = await reconnectDelivery.json();
+  assert.equal(connected.status,'matched');
+  assert.deepEqual(connected.credential,credentials.get('p0'),'a reconnect must recover the same player and match');
   assert.equal(Object.hasOwn(snapshot0.state.players[1], 'hand'), false);
   assert.equal(Object.hasOwn(snapshot1.state.players[0], 'hand'), false);
   assert.equal(snapshot0.state.phase, 'coin');
@@ -320,6 +322,13 @@ try{
   assert.equal(Object.hasOwn(spectatorSnapshot.state.players[0], 'hand'), false);
   assert.equal(Object.hasOwn(spectatorSnapshot.state.players[1], 'hand'), false);
   assert.equal(Object.hasOwn(spectatorSnapshot, 'legalCommands'), false, 'spectator projection must be read-only');
+  assert.equal(spectatorSnapshot.turnClock.matchId,matchId);
+  const nextSpectator = await fetch(spectatorResponse.url+'?since='+encodeURIComponent(spectatorSnapshot.syncToken),{
+    headers:identityHeaders('warfront-teammate')
+  }).then(response=>response.json());
+  assert.equal(nextSpectator.unchanged,true);
+  assert.equal(nextSpectator.state,undefined);
+  assert.equal(nextSpectator.turnClock.kind,'turn-clock');
   const incompatibleSpectator = await fetch(`http://127.0.0.1:${port}/v3/beta/matches/${encodeURIComponent(matchId)}/spectator-snapshot`, {
     headers:identityHeaders('warfront-teammate-old'),
     method:'GET'

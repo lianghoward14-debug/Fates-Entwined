@@ -903,6 +903,7 @@
   }
 
   function setSpectatorPerspective(playerIndex, announce=true){
+    if(window.fateAuthorityV3Beta?.report?.().spectatingMatchId) return false;
     const next = Number(playerIndex);
     const g = typeof window.getFateGameState === 'function' ? window.getFateGameState() : window.FATE_GAME_STATE;
     if(!g || !g._isSpectator || g._onlineRole !== 'spectator' || (next !== 0 && next !== 1)) return false;

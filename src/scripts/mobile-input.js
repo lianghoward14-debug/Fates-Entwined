@@ -32,7 +32,7 @@
     fittedHeight = fit.height;
     document.documentElement.style.setProperty('--fate-mobile-game-height',fit.height+'px');
     document.documentElement.style.setProperty('--fate-mobile-bottom-gap',(32/fit.scale)+'px');
-    viewport.setAttribute('content','width='+fit.width+', initial-scale='+fit.scale.toFixed(6));
+    viewport.setAttribute('content','width='+fit.width+', initial-scale='+fit.scale.toFixed(6)+', minimum-scale='+fit.scale.toFixed(6)+', maximum-scale=6, user-scalable=yes');
     document.documentElement.classList.add('fate-mobile-fit');
     window.FateMatchRendererAdapter?.scheduleRender?.('mobile-fit-resize');
   }
@@ -116,7 +116,56 @@
     sync();
   }
   const touchSlop = (pixels=12)=>pixels/Math.max(.1,window.visualViewport?.scale || 1);
-  window.FateMobileInput = {uiPoint,uiRectToClient,installZoomControls,fitDimensions,fitViewport,touchSlop,gameHeight,setZoom,isTouchLayout};
+
+  // Use the same event path as a mouse, including shadow DOM and canvas hit tests.
+  const touchEvent = e=>e.pointerType==='touch' || !!e.sourceCapabilities?.firesTouchEvents;
+  let press, consumed, lastTouch = -Infinity;
+  function cancelPress(){
+    if(press) window.clearTimeout(press.timer);
+    press = null;
+  }
+  function hold(){
+    const p = press;
+    cancelPress();
+    if(!p?.target.isConnected) return;
+    const init = {bubbles:true, composed:true, cancelable:true, pointerId:p.id,
+      pointerType:'touch', isPrimary:true, clientX:p.x, clientY:p.y};
+    const menu = new PointerEvent('contextmenu',{...init,button:2});
+    if(!p.target.dispatchEvent(menu)){
+      consumed = p.id;
+      p.target.dispatchEvent(new PointerEvent('pointercancel',init));
+    }
+  }
+  window.addEventListener('pointerdown', e=>{
+    cancelPress();
+    consumed = null;
+    if(e.pointerType!=='touch') return;
+    lastTouch = Date.now();
+    const target = e.composedPath()[0];
+    if(!e.isPrimary || target.closest?.('input,textarea,select,[contenteditable],a[href]')) return;
+    press = {target,id:e.pointerId,x:e.clientX,y:e.clientY,timer:window.setTimeout(hold,460)};
+  },true);
+  window.addEventListener('pointermove', e=>{
+    if(press && Math.hypot(e.clientX-press.x,e.clientY-press.y)>touchSlop(10)) cancelPress();
+  },true);
+  window.addEventListener('contextmenu', e=>{
+    if(!e.isTrusted || (!touchEvent(e) && (e.pointerType==='mouse' || Date.now()-lastTouch>1200))) return;
+    if(e.composedPath()[0].closest?.('input,textarea,select,[contenteditable],a[href]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(press) hold();
+  },true);
+  window.addEventListener('pointercancel',cancelPress,true);
+  window.addEventListener('blur',cancelPress);
+  for(const type of ['pointerup','click']) window.addEventListener(type,e=>{
+    if(type==='pointerup') cancelPress();
+    if(consumed!=null && (e.pointerId===consumed || touchEvent(e))){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if(type==='click') consumed=null;
+    }
+  },true);
+  window.FateMobileInput = {touchEvent,uiPoint,uiRectToClient,installZoomControls,fitDimensions,fitViewport,touchSlop,gameHeight,setZoom,isTouchLayout};
   if(isTouchLayout()){
     let fitTimer;
     const scheduleFit = ()=>{

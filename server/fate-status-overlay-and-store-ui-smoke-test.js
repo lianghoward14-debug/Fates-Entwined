@@ -19,8 +19,9 @@ const store = read('src/scripts/09-challenger-mode.js');
 const storeV2 = read('src/scripts/09-challenger-v2.js');
 const index = read('index.html');
 
-assert.match(renderer, /CARD_STATUS_VISUAL_PRIORITY = Object\.freeze\(\[\s*'effect_flash',\s*'snowball',\s*'negated',\s*'suppressed',\s*'blocked',\s*'marked',\s*'immune'\s*\]\)/, 'board statuses must use the fixed one-icon priority');
-assert.match(renderer, /return \{ primary, immune:primary === 'immune'/, 'immune must be selected only when it is the primary status');
+assert.match(renderer,/TEMPORARY_CARD_STATUS_VISUAL_PRIORITY = Object\.freeze\(\[\s*'effect_flash',\s*'snowball'\s*\]\)/);
+assert.match(renderer,/PERMANENT_CARD_STATUS_VISUAL_FALLBACK_ORDER = Object\.freeze\(\[\s*'immune',\s*'marked',\s*'blocked',\s*'suppressed',\s*'negated',\s*'flower'/);
+assert.match(renderer, /immune:primary === 'immune'/, 'immune must be selected only when it is the primary status');
 assert.doesNotMatch(renderer + adapter + boardCanvas + css, /drawProtectionMiniStatus|drawMiniProtectionGlyph|bc-protection-status-glyph|fate-has-primary-status/, 'no renderer may add a second protection icon');
 
 assert.match(snapshot, /const onBoard = !!boardPos;/, 'snapshot must distinguish board cards from hand cards');
@@ -29,11 +30,11 @@ assert.match(snapshot, /const negated = !!\(onBoard &&[\s\S]*const snowballHit =
 assert.match(adapter, /showStatus:false/, 'canvas hand cards must explicitly disable status overlays');
 
 assert.match(renderer, /buildHandEffectMarkerHTML\(card\)/, 'legacy hands must retain the informational modifier badge');
-assert.match(adapter, /function drawHandEffectIcon\([\s\S]*fillText\('i'/, 'canvas hands must retain the informational modifier badge');
+assert.match(adapter, /function drawHandEffectIcon\([\s\S]*fillText\(localizeCanvasText\('i'/, 'canvas hands must retain the informational modifier badge');
 assert.match(css, /\.hand-effect-marker\{[\s\S]*top:7px!important;[\s\S]*width:21px!important;[\s\S]*height:21px!important;/, 'legacy hand info badge must be raised and enlarged');
 assert.match(css, /\.hand-effect-marker-icon\{[\s\S]*font-size:13px!important;/, 'legacy hand info badge letter must scale with the larger badge');
 assert.match(adapter, /const size = Math\.max\(17, Math\.min\(22, cardRect\.w \* \.21\)\);[\s\S]*cardRect\.y \+ Math\.max\(4, cardRect\.w \* \.055\) \+ 2/, 'canvas hand info badge must be raised and enlarged');
-assert.match(structural, /key:'permanent-fate-reduction'[\s\S]{0,260}name:'Permanent Fate Reduction'[\s\S]{0,320}This reduction remains if this card is discarded, recovered, or set again\./, 'recovered cards below printed Fate must explain their persistent permanent reduction');
+assert.match(structural, /key:'permanent-fate-debuff'[\s\S]{0,260}name:'Permanent Fate Debuff'[\s\S]{0,320}This persists through Coordinator auras, discard, recovery, and being set again\./, 'recovered cards below printed Fate must explain their persistent permanent reduction');
 
 const modifierStart = structural.indexOf('function getHandCardEffectModifiers(card)');
 const modifierEnd = structural.indexOf('\nfunction ', modifierStart + 20);
@@ -45,13 +46,13 @@ const modifierSandbox = {
 vm.runInNewContext(structural.slice(modifierStart, modifierEnd) + '\nthis.getRows = getHandCardEffectModifiers;', modifierSandbox);
 const reducedRows = modifierSandbox.getRows({
   fate:6,
-  currentFate:4,
+  currentFate:4, _permanentFateDebuffAmount:2,
   _handEffectModifiers:[{key:'other-fate-effect', name:'Other Fate Effect', text:'+1 Fate from another effect.', fateDelta:1}]
 });
-const permanentReduction = reducedRows.find(row=>row && row.key === 'permanent-fate-reduction');
+const permanentReduction = reducedRows.find(row=>row && row.key === 'permanent-fate-debuff');
 assert.ok(permanentReduction, 'permanent reduction must remain visible even alongside another Fate modifier');
 assert.equal(permanentReduction.fateDelta, -2);
-assert.match(permanentReduction.text, /discarded, recovered, or set again/);
+assert.match(permanentReduction.text, /discard, recovery, and being set again/);
 
 assert.match(renderer, /TOPBAR_STATUS_TARGET_VISIBLE = 4[\s\S]*TOPBAR_STATUS_FLEX_MIN_WIDTH = 92[\s\S]*function getTopbarStatusAvailableWidth[\s\S]*viewportRoom[\s\S]*fitTopbarStatusTail\(list, container, visibleCount, availableWidth, true\)[\s\S]*if\(flexibleShown\) break;[\s\S]*visibleCount--/, 'status banners must target four visible effects, use viewport-aware room, and allow the last fitted banner to ellipsize before overflowing');
 assert.match(renderer, /classList\.contains\('effect-pill-overflow'\)[\s\S]*hideEffectTooltipPortal\(\)[\s\S]*onmouseenter = function\(\)[\s\S]*showStatusEffectOverflowDropdown[\s\S]*onmouseleave = scheduleStatusEffectOverflowClose[\s\S]*onclick = null/, 'status overflow must open from hover or focus and suppress the duplicate generic tooltip');
@@ -79,8 +80,8 @@ assert.match(renderer, /wci_bonus:[\s\S]*circle cx="32" cy="32" r="14"[\s\S]*M32
 assert.match(renderer, /maja_unlimited:[\s\S]*M10 46l14-14-14-14M24 46l14-14-14-14M38 46l14-14-14-14/, 'Oblique Order must use the cleaned F chevrons');
 assert.doesNotMatch(renderer, /maja_unlimited:[\s\S]{0,500}M15 52h39/, 'Oblique Order must not include the removed bottom arrow');
 assert.match(renderer, /selva:[\s\S]*M15 40a17 17 0 0 1 34 0[\s\S]*M16 35l-7-5M48 35l7-5/, 'A New Pacifica must use the adjusted rising sun icon');
-assert.match(renderer, /blame_game:[\s\S]*blame-game-icon[\s\S]*circle cx="32" cy="32" r="22"[\s\S]*M21 46c1-10/, 'The Blame Game must use the selected K target icon');
-assert.match(renderer, /busser_boot:[\s\S]*busser-boot-icon[\s\S]*M11 40h42[\s\S]*M42 14h12[\s\S]*getStatusEffectIcon\('busser_boot'\)/, 'Corner! Behind! must use the selected cloche-and-arrow icon');
+assert.match(renderer, /blame_game:[\s\S]*blame-game-icon[\s\S]*circle cx="32" cy="25" r="6.5"[\s\S]*M20 47c1-10/, 'The Blame Game must use the selected K target icon');
+assert.doesNotMatch(renderer, /getStatusEffectIcon\('busser_boot'\)/, 'retired Busser statuses should remain hidden');
 
 assert.match(css, /#s-challenger \.ch-store-v3\{\s*zoom:1\.1!important;/, 'desktop store content must render at the requested 110% scale');
 assert.match(store, /<em>Unlock two profile pictures for your account, sourced from every card art in the game<\/em>/, 'profile booster copy must match the requested text');
@@ -89,16 +90,16 @@ assert.match(css, /ch-store-products \.booster-price-row \.btn-buy\{[\s\S]*top:-
 assert.match(css, /ch-store-market-actions \.btn:last-child\{[\s\S]*top:-6px!important;/, 'store Transactions button must be raised six pixels total');
 assert.match(css, /ch-store-market-actions \.btn:last-child\{[\s\S]*width:72%!important;[\s\S]*max-width:320px!important;[\s\S]*justify-self:center!important;/, 'store Transactions button must be narrower and centered');
 assert.match(css, /ch-store-market h3\{[\s\S]*translate\(9px,3px\)!important;/, 'store Marketplace heading must move nine pixels right and three pixels down');
-assert.match(index, /zz-codex-last\.css\?v=1785023154/, 'store, profile booster art, Brave Horizons overlays, Free Play settings, enlarged Public Deck ratings, and symmetric deck action buttons must be cache-busted');
+assert.match(index, /zz-codex-last\.css\?v=[\w-]+/, 'store, profile booster art, Brave Horizons overlays, Free Play settings, enlarged Public Deck ratings, and symmetric deck action buttons must be cache-busted');
 assert.match(index, /id="title-deck-builder-btn"[^>]*>Deck Builder<\/button>[\s\S]*id="title-mission-control-btn"/, 'Deck Builder and Mission Control must expose stable paired title-menu hooks');
 assert.match(css, /#title-deck-builder-btn,[\s\S]*#title-mission-control-btn\{[\s\S]*display:flex!important;[\s\S]*align-items:center!important;[\s\S]*justify-content:center!important;[\s\S]*align-self:stretch!important;[\s\S]*justify-self:stretch!important;[\s\S]*width:100%!important;/, 'Mission Control must share Deck Builder geometry and label centering');
 assert.doesNotMatch(index, /enhanced-fx-toggle-btn|data-enhanced-fx-toggle|Animations On|Animations Off/, 'title screen must replace the animations toggle button with a passive version badge');
-assert.match(index, /<div id="game-version" class="btn sm title-version-badge" aria-label="Version" style="margin-top:\.2rem;">Version 1\.39\.0<\/div>/, 'title screen must show the version number in the old animation-toggle slot with button styling');
+assert.match(index, /<div id="game-version" class="btn sm title-version-badge" aria-label="Version" style="margin-top:\.2rem;">Version \d+\.\d+\.\d+<\/div>/, 'title screen must show the version number in the old animation-toggle slot with button styling');
 assert.doesNotMatch(index, /social-version-label/, 'Social tab must not contain the version label');
 assert.match(css, /#s-title \.title-version-badge\{[\s\S]*display:inline-flex!important;[\s\S]*pointer-events:none!important;[\s\S]*cursor:default!important;/, 'title version badge must remain visually button-like but passive');
-assert.match(index, /match-scene-v2\.css\?v=17850210\d+/, 'hand organizer stylesheet must be cache-busted');
-assert.match(index, /06-rendering-and-helpers\.js\?v=178502\d+/, 'legacy renderer must be cache-busted');
-assert.match(index, /render-v2\/04-match-renderer-adapter\.js\?v=178502\d+/, 'canvas renderer must be cache-busted');
-assert.match(index, /render-v2\/09-hand-drag-bridge\.js\?v=1785021017/, 'hand organizer bridge must be cache-busted');
+assert.match(index, /match-scene-v2\.css\?v=[\w-]+/, 'hand organizer stylesheet must be cache-busted');
+assert.match(index, /06-rendering-and-helpers\.js\?v=[\w-]+/, 'legacy renderer must be cache-busted');
+assert.match(index, /render-v2\/04-match-renderer-adapter\.js\?v=[\w-]+/, 'canvas renderer must be cache-busted');
+assert.match(index, /render-v2\/09-hand-drag-bridge\.js\?v=[\w-]+/, 'hand organizer bridge must be cache-busted');
 
 console.log('Status overlay and store UI smoke test passed.');

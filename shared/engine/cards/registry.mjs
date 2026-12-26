@@ -1,5 +1,7 @@
 import {TEMPORARILY_RETIRED_CARD_IDS as retiredCardIds} from '../../card-availability.mjs';
 const REGISTRY = Object.freeze({
+  // Deck tokens have no triggered or activated ability.
+  ...Object.fromEntries(["tok1","tok2","tok3","tok4","tok5","tok6","parakeet1","parakeet2","parakeet3","parakeet4","parakeet5","parakeet6","tok13","tok14"].map(id=>[id,{timings:[],operations:[],prompts:[]} ])),
   '129':{timings:['WHEN_SET'],havanoTargeting:'OPPONENT',operations:['CREATE_MATCH_STATUS'],prompts:[],program:[{kind:'YACHIMATA_STATUS',statusType:'POISON_POISON_FRUIT'}]},
   '131':{timings:['WHEN_SET'],operations:['MODIFY_FATE'],prompts:[],program:[{kind:'SANDOMAN_CHARGE'}]},
   '132':{timings:['WHEN_SET'],operations:['REMOVE_STATUS','MODIFY_MORALE'],prompts:['MODAL_CHOICE'],program:[{kind:'CHOOSE_OPTION',statusChoices:true,local:'clearedStatus',title:'Magic Steak',prompt:'Choose an active status effect to clear.'},{kind:'TANAKA_CLEAR'}]},

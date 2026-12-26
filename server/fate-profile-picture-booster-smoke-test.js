@@ -23,7 +23,7 @@ const challengerV2Source = read('src/scripts/09-challenger-v2.js');
 const indexSource = read('index.html');
 const finalCss = read('src/styles/zz-codex-last.css');
 
-assert.match(profileSource, /const PFP_CATALOG_SIZE = 166;/, 'profile booster catalog must include the new card portraits');
+assert.match(profileSource, /const PFP_CATALOG_SIZE = 180;/, 'profile booster catalog must include the new card portraits');
 assert.match(profileSource, /length:PFP_CATALOG_SIZE/, 'profile booster pool must use the full profile-picture catalog');
 assert.match(profileSource, /n<=PFP_CATALOG_SIZE/, 'owned profile normalization must retain every catalog ID');
 assert.match(challengerSource, /generateProfilePack\(\)[\s\S]*grantProfilePictures\(pack\)/, 'store booster must draw and grant from the shared profile pool');
@@ -42,7 +42,7 @@ for(const [cardId,pfpId] of [[121,146],[122,147],[123,148],[124,149],[125,150],[
   assert.deepStrictEqual(pngDimensions('pfp/pfp'+pfpId+'.png'),{width:591,height:453});
   assert(fs.existsSync(path.join(root,'pfp/card-'+cardId+'-portrait.png')));
 }
-assert.match(profilePickerSource, /id >= 126 && id <= 166/, 'new card portraits must use their direct art in the profile picker');
+assert.match(profilePickerSource, /id >= 126 && id <= PFP_CATALOG_SIZE/, 'new card portraits must use their direct art in the profile picker');
 
 assert.deepStrictEqual(pngDimensions('pfp/pfp161.png'),{width:591,height:453});
 assert.match(cardSource,/"id":"137","pfpId":161/);
@@ -75,4 +75,20 @@ assert.match(profileSource, /id >= 126 && id <= 128[\s\S]*card-\$\{id-25\}-portr
 assert.match(profileSource, /id >= 129 && id <= 131[\s\S]*card-\$\{id-25\}-portrait\.png/);
 
 for(let id=133;id<=145;id++){assert.deepStrictEqual(pngDimensions('pfp/pfp'+id+'.png'),{width:591,height:453});assert(fs.existsSync(path.join(root,'optimized/pfp-thumbs/pfp'+id+'.jpg')));}
-console.log('fate profile picture booster smoke passed (pfp1-pfp166)');
+assert.match(profileSource,/if\(id === 167\) return 'pfp\/pfp-shizuku.png'/);
+assert(fs.existsSync(path.join(root,'pfp/pfp-shizuku.png')));
+const tokens = cardSource.split('\n').filter(line=>line.includes('"deckToken":true')).map(line=>JSON.parse(line.trim().replace(/,$/,'')));
+assert.strictEqual(tokens.length,14);
+assert.deepStrictEqual(tokens.map(t=>t.pfpId).sort((a,b)=>a-b),Array.from({length:14},(_,i)=>167+i));
+for(let id=168;id<=180;id++)assert.deepStrictEqual(pngDimensions('pfp/pfp'+id+'.png'),{width:591,height:453});
+const pool = profileSource.slice(profileSource.indexOf('const PFP_CATALOG_SIZE'),profileSource.indexOf('function resolveProfileImgSrc'));
+function extract(name){
+  const i=profileSource.indexOf('function '+name+'(');
+  return profileSource.slice(i,profileSource.indexOf('\n}',i)+2);
+}
+const profile={ownedPfps:Array.from({length:166},(_,i)=>i+1)};
+const run=new Function('USER_PROFILE',pool+extract('resolveProfileImgSrc')+extract('generateProfilePack')+extract('grantProfilePictures')+';return ()=>grantProfilePictures(generateProfilePack())')(profile);
+for(let i=0;i<7;i++)assert.strictEqual(run().length,2);
+assert.deepStrictEqual(run(),[]);
+assert(tokens.every(t=>profile.ownedPfps.includes(t.pfpId)));
+console.log('fate profile picture booster smoke passed (180 portraits)');

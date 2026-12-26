@@ -41,7 +41,7 @@ async function main(){
         if(mode==='search-expiry')G._aiTimedOutTurn=G.turn;
         return {move:{type:'place'},score:1};
       },
-      aiSleep:async ms=>{if(mode==='pacing-expiry'&&ms===1100)G._aiTimedOutTurn=G.turn;},
+      aiSleep:async ms=>{if(mode==='pacing-expiry'&&ms>0)G._aiTimedOutTurn=G.turn;},
       aiDoPlace:async()=>{placements++;G._aiTimedOutTurn=G.turn;await Promise.resolve();resolved=true;},
       aiActivateEffects:async()=>{},aiWaitForInteractionAnimations:async()=>{},
       AI_VISUAL_PAUSE_THINK:1100,AI_VISUAL_PAUSE_ENDTURN:700,

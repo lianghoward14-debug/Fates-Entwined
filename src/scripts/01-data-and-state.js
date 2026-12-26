@@ -141,9 +141,9 @@ const CARDS = [
     effect:'During your turn, activate this effect to become immune to all Morale Damage for this turn and your opponent’s next turn, except Morale payments and Desperate Reinforcement. (2 uses)',
     flavor:'"In Pacifica, the South Wind Spearmen are the textbook definition of a disciplined and well organized army"',img:'20.png?v=20261211-shield-wall'},
   {id:'21',name:'Henry Dong',ability:'The Last Revolution',type:'Dauntless',aff:'third_great_war',
-    fate:5,cost:5,rarity:'triangle',
+    fate:0,cost:5,rarity:'triangle',
     effect:'For every card in your discard pile, this card gains 2 Fate',
-    flavor:'"Our workers\' revolution, this final revolution to usurp Capitalism\'s golden throne - will bring the end of history"',img:'21.png?v=20261008-art'},
+    flavor:'"Our workers\' revolution, this final revolution to usurp Capitalism\'s golden throne - will bring the end of history"',img:'21.png?v=20261226-x'},
   {id:'22',name:'Isaac Perez',ability:'A Scientist\'s Inquiry',type:'Initiator',aff:'expanded_worlds',
     fate:1,cost:1,rarity:'triangle',
     effect:'Select up to two cards you control in this zone; permanently increase their Fate by 4.',
@@ -370,8 +370,8 @@ const CARDS = [
     flavor:'"You\'d think that wrathful apparitions would be a cause for concern, but all they do is ramble about neo-liberalism"',img:'80.png'},
   {id:'81',name:'Wojciech',ability:'Pierogi Barrage',type:'Initiator',aff:'expanded_worlds',
     fate:4,cost:2,rarity:'triangle',
-    effect:'For each card your opponent set or consolidated last turn, add a Pierogi Counter to your hand. Pierogi Counters stay in your hand for 6 turns, are immune to all effects, and cannot be discarded by your opponent. They can be placed in contested squares or any square your opponent owns, including added squares, and stay there for 3 of their turns.',
-    flavor:'"Wojciech\'s advanced age has given him ample time to refine his pierogi craft - He is a true artist!"',img:'81.png?v=20260801'},
+    effect:'For each card your opponent set or consolidated last turn, add a Pierogi Token to your hand. Pierogi Tokens stay in your hand for 6 turns, are immune to all effects, and cannot be discarded by your opponent. They can be placed in contested squares or any square your opponent owns, including added squares, and stay there for 3 of their turns.',
+    flavor:'"Wojciech\'s advanced age has given him ample time to refine his pierogi craft - He is a true artist!"',img:'81.png?v=20261225'},
   {id:'82',name:'Felicyta Janowicz (Youth)',ability:'A Quaint Polish Village',type:'Initiator',aff:'expanded_worlds',
     fate:4,cost:3,rarity:'square',
     effect:'Change the landscape to any of your choice.',
@@ -677,6 +677,21 @@ const CARDS = [
     fate:1,cost:0,rarity:'circle',set:'brave_horizons',
     effect:'This card\'s effect won\'t activate until at least turn 18. When set, this card triggers a proc for any effect that would involve Fate gain from a trigger condition on your field, as long as the target(s) is valid',
     flavor:'"Hey! Don\'t rush me! Infinite Energy takes time to discover, ya know"',img:'bh25.png'},
+  // Deck copies use their own IDs, separate from ability-generated instances.
+  {"id":"tok1","pfpId":168,"name":"A Crown of Silver and Thorns","ability":"The Winter Queen","img":"tok1.png","flavor":"\"A heartfelt gift from Květka to Felicyta on a chilly winter's morning, though it is a little prickly\"","aff":"reality","fate":0,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"tok2","pfpId":169,"name":"Howard's Fit","ability":"Tried and True","img":"tok2.png","flavor":"\"You can always trust an aura farmer to aura farm\"","aff":"reality","fate":0,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"tok3","pfpId":170,"name":"The Heart of the Sea","ability":"The Seas Beckon","img":"tok3.png","flavor":"\"The waves, the wind, that blue expanse-they murmur of tales to be told\"","aff":"reality","fate":0,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"tok4","pfpId":171,"name":"Soviet Captain's Badge","ability":"Legacy of the Revolution","img":"tok4.png","flavor":"\"Veterans of the Russian Revolution were prime candidates for the rank of Captain\"","aff":"reality","fate":0,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"tok5","pfpId":172,"name":"Wojciech's Pierogi","ability":"A Fine Delicacy","img":"tok5.png","flavor":"","aff":"expanded_worlds","fate":0,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"tok6","pfpId":173,"name":"Fish Token","ability":"The Daily Catch","img":"tok6.png","flavor":"","aff":"eventide","fate":0,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"parakeet1","pfpId":174,"name":"Parakeet Token","ability":"Brave and Gentle","img":"parakeet1.png","flavor":"","aff":"reality","fate":1,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"parakeet2","pfpId":175,"name":"Parakeet Token","ability":"Brave and Gentle","img":"parakeet2.png","flavor":"","aff":"reality","fate":1,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"parakeet3","pfpId":176,"name":"Parakeet Token","ability":"Brave and Gentle","img":"parakeet3.png","flavor":"","aff":"reality","fate":1,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"parakeet4","pfpId":177,"name":"Parakeet Token","ability":"Brave and Gentle","img":"parakeet4.png","flavor":"","aff":"reality","fate":1,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"parakeet5","pfpId":178,"name":"Parakeet Token","ability":"Brave and Gentle","img":"parakeet5.png","flavor":"","aff":"reality","fate":1,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"parakeet6","pfpId":179,"name":"Parakeet Token","ability":"Brave and Gentle","img":"parakeet6.png","flavor":"","aff":"reality","fate":1,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"tok13","pfpId":180,"name":"Gorilla Poop","ability":"Disgusting!","img":"tok13.png","flavor":"","aff":"reality","fate":0,"cost":0,"type":"Supporter","rarity":"circle","token":true,"deckToken":true,"effect":"Uses a Supporter set. No other effect."},
+  {"id":"tok14","pfpId":167,"cinematicPortrait":"pfp/pfp-shizuku.png","name":"Shizuku","ability":"Concrete Roads","img":"tok14.png","flavor":"","aff":"expanded_worlds","fate":5,"cost":0,"type":"Coordinator","rarity":"circle","token":true,"deckToken":true,"effect":"This card is used as a Token ability. When Set, select an eligible Coordinator you control. This card copies that card's effect and applies it to your whole field."},
 ];
 
 // Read-only catalog bridge for the isolated server-authoritative test harness.
@@ -686,25 +701,29 @@ const CARDS = [
 window.FATE_CARD_DEFINITIONS = CARDS;
 
 const ACHILLES_ADAPTIVE_TOKEN_DEFINITIONS = Object.freeze([
-  Object.freeze({id:'token2',name:'A Crown of Silver and Thorns',ability:'The Winter Queen',type:'Token',aff:'reality',fate:2,cost:0,rarity:'circle',token:true,achillesToken:true,set:'brave_horizons',effect:'This card counts as a Token. Before placement, declare whether it was set or consolidated, its card type, rarity, and affiliation.',flavor:'"A heartfelt gift from Květka to Felicyta on a chilly winter\'s morning, though it is a little prickly"',img:'token2.png'}),
-  Object.freeze({id:'token3',name:'Howard\'s Fit',ability:'Tried and True',type:'Token',aff:'reality',fate:2,cost:0,rarity:'circle',token:true,achillesToken:true,set:'brave_horizons',effect:'This card counts as a Token. Before placement, declare whether it was set or consolidated, its card type, rarity, and affiliation.',flavor:'"You can always trust an aura farmer to aura farm"',img:'token3.png'}),
-  Object.freeze({id:'token4',name:'The Heart of the Sea',ability:'The Seas Beckon',type:'Token',aff:'reality',fate:2,cost:0,rarity:'circle',token:true,achillesToken:true,set:'brave_horizons',effect:'This card counts as a Token. Before placement, declare whether it was set or consolidated, its card type, rarity, and affiliation.',flavor:'"The waves, the wind, that blue expanse-they murmur of tales to be told"',img:'token4.png'}),
-  Object.freeze({id:'token5',name:'Soviet Captain\'s Badge',ability:'Legacy of the Revolution',type:'Token',aff:'reality',fate:2,cost:0,rarity:'circle',token:true,achillesToken:true,set:'brave_horizons',effect:'This card counts as a Token. Before placement, declare whether it was set or consolidated, its card type, rarity, and affiliation.',flavor:'"Veterans of the Russian Revolution were prime candidates for the rank of Captain"',img:'token5.png'})
+  Object.freeze({id:'token2',name:'A Crown of Silver and Thorns',ability:'The Winter Queen',type:'Token',aff:'reality',fate:2,cost:0,rarity:'circle',token:true,achillesToken:true,set:'brave_horizons',effect:'This card counts as a Token. Before placement, declare whether it was set or consolidated, its card type, rarity, and affiliation.',flavor:'"A heartfelt gift from Květka to Felicyta on a chilly winter\'s morning, though it is a little prickly"',img:'tok1.png'}),
+  Object.freeze({id:'token3',name:'Howard\'s Fit',ability:'Tried and True',type:'Token',aff:'reality',fate:2,cost:0,rarity:'circle',token:true,achillesToken:true,set:'brave_horizons',effect:'This card counts as a Token. Before placement, declare whether it was set or consolidated, its card type, rarity, and affiliation.',flavor:'"You can always trust an aura farmer to aura farm"',img:'tok2.png'}),
+  Object.freeze({id:'token4',name:'The Heart of the Sea',ability:'The Seas Beckon',type:'Token',aff:'reality',fate:2,cost:0,rarity:'circle',token:true,achillesToken:true,set:'brave_horizons',effect:'This card counts as a Token. Before placement, declare whether it was set or consolidated, its card type, rarity, and affiliation.',flavor:'"The waves, the wind, that blue expanse-they murmur of tales to be told"',img:'tok3.png'}),
+  Object.freeze({id:'token5',name:'Soviet Captain\'s Badge',ability:'Legacy of the Revolution',type:'Token',aff:'reality',fate:2,cost:0,rarity:'circle',token:true,achillesToken:true,set:'brave_horizons',effect:'This card counts as a Token. Before placement, declare whether it was set or consolidated, its card type, rarity, and affiliation.',flavor:'"Veterans of the Russian Revolution were prime candidates for the rank of Captain"',img:'tok4.png'})
 ]);
 
 const WOJCIECH_PIEROGI_COUNTER = Object.freeze({
   id:'token1',name:'Wojciech\'s Pierogi',ability:'A Fine Delicacy',type:'Counter',aff:'expanded_worlds',
   fate:0,cost:0,rarity:'circle',
-  effect:'This Card is a Counter',
-  flavor:'',img:'token1.png',pierogiCounter:true
+  effect:'This card is a Token.',
+  flavor:'',img:'tok5.png',pierogiCounter:true
 });
 
 const WHISPER_OF_THE_HEART_TOKEN = Object.freeze({
-  id:'whisper17',name:'Shizuku',ability:'Concrete Roads',type:'Coordinator',aff:'expanded_worlds',
+  id:'whisper17',pfpId:167,cinematicPortrait:'pfp/pfp-shizuku.png',name:'Shizuku',ability:'Concrete Roads',type:'Coordinator',aff:'expanded_worlds',
   fate:5,cost:0,rarity:'star',
-  effect:'Set this token at no cost. It carries the copied Coordinator effect.',
-  flavor:'',img:'whisper.png',whisperLandscapeToken:true
+  effect:'This card is used as a Token ability. When Set, select an eligible Coordinator you control. This card copies that card’s effect and applies it to your whole field.',
+  flavor:'',img:'tok14.png',whisperLandscapeToken:true
 });
+
+const TOKEN_GALLERY = Object.freeze(CARDS.filter(card=>card.deckToken));
+const TOKEN_DISPLAY_ORDER = Object.freeze([...TOKEN_GALLERY].sort((a,b) => Number(b.id === "tok14") - Number(a.id === "tok14")));
+const PARAKEET_ART = Object.freeze(TOKEN_GALLERY.filter(c=>c.id.startsWith('parakeet')).map(c=>c.img));
 
 // Keep the pool gate available for future retirements. Cards 101-103 are active.
 const TEMP_DISABLED_CARD_IDS = new Set([]);

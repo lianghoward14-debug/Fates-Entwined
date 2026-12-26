@@ -220,6 +220,7 @@
     if(u && !profileMap.has(u.uid)) profileMap.set(u.uid, window.FATE_ONLINE?.profile || fallback(u.uid));
     handlePartyInviteNotifications(partyInvites);
     syncTopPendingBadge();
+    window.FateSocialPage?.refreshRequests();
   }
   async function refreshFlySocialState(){
     const u = window.FATE_ONLINE?.user;
@@ -273,6 +274,9 @@
     setTimeout(()=>{ el.classList.remove('show'); setTimeout(()=>el.remove(), 350); }, 4200);
   }
   function showPartyInviteNotice(fromUid){
+    socialSfx('socialNotify');
+    // Social already shows actionable invites in the party banner.
+    if(document.getElementById('s-social')?.classList.contains('active')) return;
     const p = profileOf(fromUid);
     let wrap = document.getElementById('fate-online-notices');
     if(!wrap){
@@ -283,7 +287,6 @@
     }
     const el = document.createElement('div');
     el.className = 'fate-online-notice fate-party-invite-notice';
-    socialSfx('socialNotify');
     el.innerHTML = `<div class="fate-online-notice-pic"><img src="${esc(photoOf(p)||'blank.png')}" style="${photoStyleOf(p)}" onerror="this.onerror=null;this.src='blank.png';"></div>
       <div class="fate-online-notice-copy">
         <div class="fate-online-notice-title">Party Request</div>
@@ -337,6 +340,7 @@
     socialRenderDirty = true;
     if(window.FateMenuViews) window.FateMenuViews.invalidate('onlineSocial');
     syncTopPendingBadge();
+    if(!flySocialEnabled()) window.FateSocialPage?.refreshRequests();
     if(document.hidden || window.__fatePageHidden){
       renderPendingWhileHidden = true;
       return;
@@ -352,33 +356,6 @@
     if(window.FateMenuViews) window.FateMenuViews.invalidate('onlineSocial');
     lastHtml = '';
     if(document.getElementById('s-social')?.classList.contains('active')) renderSocialPage();
-  }
-  function friendRequestsBody(){
-    const reqUids = Object.keys(requests || {});
-    return reqUids.length
-      ? `<div class="online-request-modal-list">${reqUids.map(requestRow).join('')}</div>`
-      : '<div class="online-empty online-request-empty">No pending requests.</div>';
-  }
-  function refreshFriendRequestsModal(){
-    const title = document.getElementById('modal-title');
-    const body = document.getElementById('modal-body');
-    if(!title || !body || !/^Friend Requests/.test((window.FateI18n ? window.FateI18n.sourceText(title) : title?.textContent) || '')) return;
-    const reqUids = Object.keys(requests || {});
-    title.textContent = `Friend Requests (${reqUids.length})`;
-    body.innerHTML = friendRequestsBody();
-  }
-  function removeFriendRowFromDom(friendUid){
-    const key = String(friendUid || '');
-    if(!key) return;
-    document.querySelectorAll('.social-friends-list-v20 .social-friend-row[data-friend-uid]').forEach(row=>{
-      if(String(row.getAttribute('data-friend-uid') || '') !== key) return;
-      row.classList.add('is-removing');
-      setTimeout(()=>{
-        if(row.isConnected) row.remove();
-        const list = document.querySelector('.social-friends-list-v20');
-        if(list && !list.querySelector('.social-friend-row')) list.innerHTML = '<div class="online-empty">No friends yet.</div>';
-      }, 120);
-    });
   }
   document.addEventListener('visibilitychange', ()=>{
     if(!document.hidden && renderPendingWhileHidden){
@@ -453,11 +430,13 @@
     cleanupProfileSubs();
     friends = {}; requests = {}; onlineUids = []; threads = {}; partyInvites = {}; onlineParty = null; activePartyId = ''; profileMap = new Map(); lastHtml = ''; socialRenderDirty = true;
     syncTopPendingBadge();
+    window.FateSocialPage?.refreshRequests();
     window.FATE_ONLINE_PARTY = null;
     partyDisconnectArmedFor = '';
     partyInvitesInitialLoaded = false;
     seenPartyInviteIds = new Set();
     lastPartyMemberCount = -1;
+    onlinePage = 0;
   }
   function armPartyDisconnect(partyId, partyData){
     const u = window.FATE_ONLINE?.user;
@@ -693,7 +672,14 @@
 
   async function addFriendFromInput(){
     const inp = document.getElementById('social-add-input');
-    const term = inp?.value || '';
+    return requestFriend(inp?.value || '', inp);
+  }
+  async function requestFriend(term, inp){
+    if(!term.trim()) return;
+    function clearSubmittedInput(){
+      const current = document.getElementById('social-add-input');
+      if(inp && current?.value === term) current.value = '';
+    }
     const u = getUser(); if(!u) return;
     if(flySocialEnabled()){
       const found = await lookupPlayer(term).catch(()=>null);
@@ -708,7 +694,7 @@
         return null;
       });
       if(!data) return;
-      if(inp) inp.value='';
+      clearSubmittedInput();
       applyFlySocialState(data.state || {});
       forceSocialRender();
       if(window.toast) toast('Friend request sent');
@@ -723,60 +709,40 @@
       [`friendRequests/${found.uid}/${u.uid}`]: payload,
       [`sentFriendRequests/${u.uid}/${found.uid}`]: payload
     });
-    if(inp) inp.value='';
+    clearSubmittedInput();
     if(window.toast) toast('Friend request sent');
   }
-  async function acceptFriend(fromUid){
-    const u = getUser(); if(!u) return;
+  async function replyToFriend(fromUid, accept){
+    const u = getUser();
+    if(!u || !Object.hasOwn(requests, fromUid)) return;
     if(flySocialEnabled()){
-      const data = await flyApiRequest('/api/friends/accept', {
-        method:'POST',
-        body:{uid:u.uid, fromUid}
-      }).catch(e=>{
-        console.warn('Fly friend accept failed', e);
-        if(window.toast) toast('Could not add friend');
-        return null;
+      const data = await flyApiRequest(accept ? '/api/friends/accept' : '/api/friends/decline', {
+        method:'POST', body:{uid:u.uid, fromUid}
       });
-      if(!data) return;
-      applyFlySocialState(data.state || {});
-      refreshFriendRequestsModal();
-      forceSocialRender();
-      if(window.toast) toast('Friend added');
-      return;
-    }
-    if(!firebaseSocialAllowed() || !FO.update){ if(window.toast) toast('Social service is not ready'); return; }
-    const now = FO.serverTimestamp();
-    delete requests[fromUid];
-    friends[fromUid] = { uid:fromUid, createdAt:Date.now() };
-    refreshFriendRequestsModal();
-    forceSocialRender();
-    await FO.update(FO.ref(FO.rtdb), {
-      [`friends/${u.uid}/${fromUid}`]: { uid:fromUid, createdAt:now },
-      [`friends/${fromUid}/${u.uid}`]: { uid:u.uid, createdAt:now },
-      [`friendRequests/${u.uid}/${fromUid}`]: null,
-      [`sentFriendRequests/${fromUid}/${u.uid}`]: null
-    });
-    if(window.toast) toast('Friend added');
-  }
-  async function declineFriend(fromUid){
-    const u = getUser(); if(!u) return;
-    if(flySocialEnabled()){
-      const data = await flyApiRequest('/api/friends/decline', {
-        method:'POST',
-        body:{uid:u.uid, fromUid}
-      }).catch(()=>null);
-      if(data?.state) applyFlySocialState(data.state);
+      if(window.FATE_ONLINE?.user?.uid !== u.uid) return;
+      if(!data?.state) throw new Error('Missing friend request state');
+      applyFlySocialState(data.state);
+    }else{
+      if(!firebaseSocialAllowed() || !FO.update){ window.toast?.('Social service is not ready'); return; }
+      const updates = {
+        [`friendRequests/${u.uid}/${fromUid}`]: null,
+        [`sentFriendRequests/${fromUid}/${u.uid}`]: null
+      };
+      if(accept){
+        const now = FO.serverTimestamp();
+        updates[`friends/${u.uid}/${fromUid}`] = {uid:fromUid, createdAt:now};
+        updates[`friends/${fromUid}/${u.uid}`] = {uid:u.uid, createdAt:now};
+      }
+      await FO.update(FO.ref(FO.rtdb), updates);
+      if(window.FATE_ONLINE?.user?.uid !== u.uid) return;
       delete requests[fromUid];
-      refreshFriendRequestsModal();
-      forceSocialRender();
-      return;
+      if(accept) friends[fromUid] = {uid:fromUid, createdAt:Date.now()};
     }
-    if(!firebaseSocialAllowed() || !FO.update) return;
-    delete requests[fromUid];
-    refreshFriendRequestsModal();
     forceSocialRender();
-    await FO.update(FO.ref(FO.rtdb), { [`friendRequests/${u.uid}/${fromUid}`]: null, [`sentFriendRequests/${fromUid}/${u.uid}`]: null });
+    if(accept) window.toast?.('Friend added');
   }
+  const acceptFriend = uid => replyToFriend(uid, true);
+  const declineFriend = uid => replyToFriend(uid, false);
   async function removeFriend(friendUid){
     const u = getUser(); if(!u) return;
     const useFly = flySocialEnabled();
@@ -784,7 +750,6 @@
     if(!useFly && !useFirebase){ if(window.toast) toast('Social service is not ready'); return; }
     const previousFriend = friends[friendUid] ? {...friends[friendUid]} : null;
     const wasFriend = Object.prototype.hasOwnProperty.call(friends || {}, friendUid);
-    removeFriendRowFromDom(friendUid);
     if(wasFriend){
       delete friends[friendUid];
       forceSocialRender();
@@ -873,96 +838,6 @@
     if(modalBox) modalBox.classList.add('title-profile-modal','inspected-profile-modal-stable');
   }
 
-  function friendRow(uid){
-    const p = profileOf(uid);
-    const unread = Number(threads?.[uid]?.unread || 0) || 0;
-    const elo = Number(p.challengerElo || 600) || 600;
-    const frameStyle = compactFriendRankFrameStyle(elo);
-    return `<div class="social-friend-row" data-friend-uid="${esc(uid)}" role="button" tabindex="0" onclick="this.classList.add('is-opening');window.inspectOnlineProfile('${esc(uid)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.classList.add('is-opening');window.inspectOnlineProfile('${esc(uid)}')}">
-      <div class="social-friend-pic" style="${frameStyle}"><img src="${esc(photoOf(p))}" style="${photoStyleOf(p)}" onerror="this.onerror=null;this.src='blank.png';"></div>
-      <div class="social-friend-info"><div class="social-friend-name">${esc(nameOf(p))}</div><div class="social-friend-meta"><span>${Number(p.challengerElo||600)} ELO</span><span>${esc(p.baseCode||'')}</span></div></div>
-      <div class="social-friend-actions">
-        <button type="button" class="btn sm social-friend-action-btn social-friend-chat-btn online-dm-button" onclick="event.stopPropagation();window.openOnlineDirectMessage('${esc(uid)}');" title="Message" aria-label="Message"><span class="social-friend-action-icon social-friend-chat-icon"></span>${unread>0?`<span class="online-dm-unread-dot">${unread>9?'9+':unread}</span>`:''}</button>
-        <button type="button" class="btn sm social-friend-action-btn social-friend-party-btn" onclick="event.stopPropagation();window.inviteOnlineParty('${esc(uid)}');" title="Invite to Party" aria-label="Invite to Party"><span class="social-friend-action-icon social-friend-party-icon"></span></button>
-        <button type="button" class="btn sm danger social-friend-action-btn social-friend-remove-btn" onclick="event.stopPropagation();this.closest('.social-friend-row')?.classList.add('is-removing');window.removeOnlineFriend('${esc(uid)}')" title="Remove Friend" aria-label="Remove Friend"><span class="social-friend-action-icon social-friend-remove-icon"></span></button>
-      </div>
-    </div>`;
-  }
-  function requestRow(uid){
-    const p = profileOf(uid);
-    return `<div class="social-online-row online-request-row"><div class="social-online-pic"><img src="${esc(photoOf(p))}" style="${photoStyleOf(p)}" onerror="this.onerror=null;this.src='blank.png';"></div><div class="social-online-info"><div>${esc(nameOf(p))}</div><div>${esc(p.baseCode||'')}</div></div><button class="btn sm pri" onclick="event.stopPropagation();this.closest('.online-request-row')?.classList.add('is-resolving');window.acceptOnlineFriend('${esc(uid)}')">Accept</button><button class="btn sm" onclick="event.stopPropagation();this.closest('.online-request-row')?.classList.add('is-resolving');window.declineOnlineFriend('${esc(uid)}')">Decline</button></div>`;
-  }
-  function onlineCard(uid){
-    const p = profileOf(uid);
-    const isSelf = uid === window.FATE_ONLINE?.user?.uid;
-    const elo = Number(p.challengerElo || 600) || 600;
-    const rankHtml = typeof window.renderRankBadge === 'function'
-      ? window.renderRankBadge(elo, 'md')
-      : `<span class="rank-badge rank-md"><span class="rank-badge-label">${esc(p.rank || 'Footman')}</span></span>`;
-    const frameStyle = typeof window.getRankFrameStyle === 'function' ? window.getRankFrameStyle(elo, 'icon') : '';
-    const code = p.baseCode || (FO.makeBaseCode ? FO.makeBaseCode(uid) : '');
-    return `<div class="social-online-card" onclick="window.inspectOnlineProfile('${esc(uid)}')">
-      ${isSelf
-        ? `<div class="social-online-card-self">You</div>`
-        : `<button class="social-online-card-add" onclick="event.stopPropagation();document.getElementById('social-add-input').value='${esc(p.baseCode||'')}';window.socialAddFriendFromInput();" title="Add Friend">+</button>`}
-      <div class="social-online-card-pic" style="${frameStyle}"><img src="${esc(photoOf(p))}" style="${photoStyleOf(p)}" onerror="this.onerror=null;this.src='blank.png';"><span class="social-status-dot"></span></div>
-      <div class="social-online-card-title"><span class="social-online-card-name">${esc(nameOf(p))}</span></div>
-      <div class="social-online-card-meta"><span>${elo} ELO</span><span>${esc(code)}</span></div>
-      <div class="social-online-card-rank">${rankHtml}</div>
-    </div>`;
-  }
-
-  function partyMemberRow(uid, status){
-    const p = profileOf(uid);
-    const leader = onlineParty && uid === onlineParty.leaderUid;
-    return `<div class="party-member-clean">
-      <div class="party-member-avatar"><img src="${esc(photoOf(p))}" style="${photoStyleOf(p)}" onerror="this.onerror=null;this.src='blank.png';"></div>
-      <div class="party-member-copy"><strong>${esc(nameOf(p))}</strong><span>${esc(status || (leader ? 'Leader' : 'Ready'))}</span></div>
-      ${leader ? '<div class="party-member-tag">Leader</div>' : ''}
-    </div>`;
-  }
-  function partyInviteRow(uid){
-    const p = profileOf(uid);
-    return `<div class="social-online-row online-party-request">
-      <div class="social-online-pic"><img src="${esc(photoOf(p))}" style="${photoStyleOf(p)}" onerror="this.onerror=null;this.src='blank.png';"></div>
-      <div class="social-online-info"><div>${esc(nameOf(p))}</div><div>Party request</div></div>
-      <button type="button" class="btn sm pri" onclick="event.stopPropagation();window.acceptOnlinePartyInvite('${esc(uid)}')">Accept</button>
-      <button type="button" class="btn sm" onclick="event.stopPropagation();window.declineOnlinePartyInvite('${esc(uid)}')">Decline</button>
-    </div>`;
-  }
-  function renderOnlinePartyPanel(){
-    const u = window.FATE_ONLINE?.user;
-    if(!u){
-      return '<div class="online-empty">Sign in to use parties.</div>';
-    }
-    const inviteHtml = '';
-    if(!onlineParty){
-      return `<div class="party-panel-clean party-empty-clean">
-        ${inviteHtml}
-        <div class="party-empty-mark">II</div>
-        <div class="party-status-clean">No active party</div>
-        <div class="party-copy-clean">Create a two-player party, then enter the same queue to match only with that party member.</div>
-      <div class="party-actions-clean"><button type="button" class="btn sm pri" onclick="window.createOnlineParty()">Create Party</button></div>
-      </div>`;
-    }
-    const members = { ...(onlineParty.members || {}) };
-    if(u && activePartyId && !members[u.uid]){
-      members[u.uid] = { uid:u.uid, status:onlineParty.leaderUid === u.uid ? 'Leader' : 'Ready', joinedAt:Date.now() };
-    }
-    const memberRows = visiblePartyMemberUids(members).map(uid=>partyMemberRow(uid, members[uid]?.status));
-    while(memberRows.length < 2){
-      memberRows.push(`<div class="party-member-clean party-member-empty">
-        <div class="party-member-avatar party-member-avatar-empty"></div>
-        <div class="party-member-copy"><strong>Open Seat</strong><span>Invite a friend</span></div>
-      </div>`);
-    }
-    const rows = memberRows.join('');
-    return `<div class="party-panel-clean party-active-clean">
-      <div class="party-roster-clean">${rows}</div>
-      ${inviteHtml}
-      <div class="party-actions-clean"><button type="button" class="btn sm danger online-party-leave" onclick="window.leaveOnlineParty()">Leave Party</button></div>
-    </div>`;
-  }
   async function createOnlineParty(){
     socialSfx('uiClick');
     const u = getUser(); if(!u) return;
@@ -1210,9 +1085,19 @@
     const count = Array.from(new Set([u?.uid, ...onlineUids].filter(Boolean))).filter(uid=>uid === u?.uid || !isInternalOnlineProfile(uid, profileOf(uid))).length;
     const totalPages = Math.max(1, Math.ceil(count / ONLINE_PAGE_SIZE));
     onlinePage = Math.max(0, Math.min(totalPages - 1, onlinePage + delta));
+    const list = document.querySelector('#s-social .fs-online .fs-list');
+    if(list) list.scrollTop = 0;
     scheduleRender();
   }
 
+  function socialProfile(uid, present){
+    const p = profileOf(uid);
+    return {
+      key:uid, name:nameOf(p), code:p.baseCode || FO.makeBaseCode?.(uid) || '',
+      photo:photoOf(p), crop:photoStyleOf(p), elo:Number(p.challengerElo) || 600,
+      rank:p.rank, presence:present.has(uid) ? 'online' : 'offline'
+    };
+  }
   async function renderSocialPage(){
     const seq = ++renderSeq;
     const content = document.getElementById('social-content');
@@ -1221,8 +1106,11 @@
     if(content.dataset.socialMounted === '1' && !socialRenderDirty && lastHtml) return;
     const u = window.FATE_ONLINE?.user;
     if(!u){
-      const html = `<div class="social-signin-stage"><div class="social-signin-card"><div class="social-signin-orb">G</div><div class="social-signin-title">Google Sign-In Required</div><div class="social-signin-copy">Sign into a Google account to use friends, parties, online players, world chat, and shared decks.</div><button class="btn pri social-signin-btn" onclick="window.fateSignInWithGoogle()">Sign In With Google</button></div></div>`;
-      if(lastHtml !== html){ content.innerHTML = html; lastHtml = html; }
+      const html = FateSocialPage.signIn();
+      if(lastHtml !== html){
+        FateSocialPage.mount(content, html, {}, 'signed-out');
+        lastHtml = html;
+      }
       content.dataset.socialMounted = '1';
       socialRenderDirty = false;
       if(window.FateMenuViews) window.FateMenuViews.markFresh('onlineSocial', socialStateSig());
@@ -1246,67 +1134,46 @@
     if(onlinePage > totalOnlinePages - 1) onlinePage = totalOnlinePages - 1;
     if(onlinePage < 0) onlinePage = 0;
     const onlineSlice = visibleOnlineUids.slice(onlinePage * ONLINE_PAGE_SIZE, (onlinePage + 1) * ONLINE_PAGE_SIZE);
-    const onlineCards = onlineSlice.map(onlineCard).join('');
-    const onlinePager = visibleOnlineUids.length > ONLINE_PAGE_SIZE
-      ? `<div class="social-online-pagination"><button class="btn sm" ${onlinePage<=0?'disabled':''} onclick="window.shiftOnlinePlayersPage(-1)">Prev</button><div class="social-online-page-indicator">Page ${onlinePage + 1} / ${totalOnlinePages}</div><button class="btn sm" ${onlinePage>=totalOnlinePages-1?'disabled':''} onclick="window.shiftOnlinePlayersPage(1)">Next</button></div>`
-      : `<div class="social-online-page-indicator social-online-page-indicator-static">${visibleOnlineUids.length ? `${visibleOnlineUids.length} online` : 'Only you online'}</div>`;
-    const accountChip = `<div class="social-account-chip"><span class="social-account-orb">G</span><span class="social-account-copy"><span>Google Account</span><strong>${esc(window.FATE_ONLINE?.baseCode||'')}</strong></span><button class="btn sm" onclick="window.fateSignOut()">Sign Out</button></div>`;
-    const partyCount = onlineParty?.members ? visiblePartyMemberUids(onlineParty.members).length : 0;
-    const html = `
-      <div class="social-command-center online-social-layout-v20">
-        <div class="social-command-hero">
-          <div class="social-command-title">
-            <span class="social-command-kicker">Online Command</span>
-            <strong>${esc(nameOf(window.FATE_ONLINE?.profile || {}))}</strong>
-            <span>${esc(window.FATE_ONLINE?.baseCode || '')}</span>
-          </div>
-          <div class="social-command-stats">
-            <div><b>${friendUids.length}</b><span>Friends</span></div>
-            <div><b>${visibleOnlineUids.length}</b><span>Online</span></div>
-            <div><b>${partyCount}/2</b><span>Party</span></div>
-            <div><b>${reqUids.length}</b><span>Requests</span></div>
-          </div>
-          ${accountChip}
-        </div>
-        <div class="social-command-grid">
-          <section class="social-command-panel social-friends-command">
-            <div class="social-panel-head">
-              <div><span>Roster</span><strong>Friends</strong></div>
-            </div>
-            <div class="social-add-console">
-              <input type="text" id="social-add-input" placeholder="Friend ID or exact username" maxlength="32">
-              <button class="btn sm pri" onclick="window.socialAddFriendFromInput()">Add Friend</button>
-            </div>
-            <div class="social-friends-list-v20">${friendUids.map(friendRow).join('') || '<div class="online-empty">No friends yet.</div>'}</div>
-          </section>
-          <aside class="social-command-panel social-online-command online-social-online-panel">
-            <div class="social-panel-head">
-              <div><span>Live</span><strong>Online Players</strong></div>
-              <em>${visibleOnlineUids.length ? `${visibleOnlineUids.length} active` : 'Quiet'}</em>
-            </div>
-            <div class="social-online-card-grid">${onlineCards || '<div class="online-empty social-online-empty-wide">No one else online.</div>'}</div>
-            ${onlinePager}
-          </aside>
-          <aside class="social-command-panel social-party-command online-social-party-panel">
-            <div class="social-panel-head">
-              <div><span>Squad</span><strong>Party</strong></div>
-              <em>${partyCount ? `${partyCount} joined` : ''}</em>
-            </div>
-            ${renderOnlinePartyPanel()}
-          </aside>
-        </div>
-      </div>`;
+    const members = {...onlineParty?.members};
+    if (onlineParty && activePartyId && !members[u.uid]) members[u.uid] = {uid:u.uid};
+    const memberIds = visiblePartyMemberUids(members).sort((a,b) =>
+      Number(b === onlineParty?.leaderUid) - Number(a === onlineParty?.leaderUid));
+    const present = new Set(visibleOnlineUids);
+    function person(uid) {
+      const profile = socialProfile(uid, present);
+      return {
+        ...profile, frame:compactFriendRankFrameStyle(profile.elo),
+        self:uid === u.uid, friend:!!friends[uid], inParty:!!members[uid],
+        unread:Math.max(0, Number(threads?.[uid]?.unread) || 0)
+      };
+    }
+    const account = person(u.uid);
+    account.google = true;
+    account.code = window.FATE_ONLINE.baseCode || account.code;
+    friendUids.sort((a,b) => Number(present.has(b)) - Number(present.has(a)));
+    const html = FateSocialPage.directory({
+      account,
+      members:memberIds.map(uid => ({
+        ...person(uid), leader:uid === onlineParty.leaderUid,
+        status:members[uid]?.status || (uid === onlineParty.leaderUid ? 'Leader' : 'Ready')
+      })),
+      invites:Object.keys(partyInvites).map(person),
+      friends:friendUids.map(person), friendCount:friendUids.length,
+      players:onlineSlice.map(person), onlineCount:visibleOnlineUids.length,
+      onlinePage, onlinePages:totalOnlinePages
+    });
     if(seq !== renderSeq) return;
     if(lastHtml !== html){
-      const active = document.activeElement;
-      const oldVal = active && active.id === 'social-add-input' ? active.value : null;
-      content.innerHTML = html;
+      FateSocialPage.mount(content, html, {
+        profile:inspectOnlineProfile, message:openOnlineDirectMessage,
+        invite:inviteOnlineParty, partyChoices:() => friendUids.map(person),
+        remove:removeFriend, create:createOnlineParty,
+        leave:() => leaveOnlineParty(), acceptParty:acceptOnlinePartyInvite,
+        declineParty:declineOnlinePartyInvite,
+        addPlayer:uid => requestFriend(person(uid).code || nameOf(profileOf(uid))),
+        onlinePage:delta => shiftOnlinePlayersPage(Number(delta))
+      }, 'online:' + u.uid);
       lastHtml = html;
-      const inp = document.getElementById('social-add-input');
-      if(inp){
-        if(oldVal != null){ inp.value = oldVal; inp.focus(); }
-        inp.onkeydown = e=>{ if(e.key==='Enter') addFriendFromInput(); };
-      }
     }
     content.dataset.socialMounted = '1';
     socialRenderDirty = false;
@@ -1314,14 +1181,16 @@
   }
 
   function showOnlineFriendRequests(){
-    const reqUids = Object.keys(requests || {});
-    showModal(`Friend Requests (${reqUids.length})`, friendRequestsBody(), [{label:'Close', action:closeModal}]);
-    document.getElementById('modal')?.querySelector('.modal')?.classList.add('friend-requests-modal');
+    FateSocialPage.openRequests(() => {
+      const present = new Set(onlineUids);
+      return Object.keys(requests).map(uid => socialProfile(uid, present));
+    }, {accept:acceptFriend, decline:declineFriend});
   }
 
   window.renderSocialPage = renderSocialPage;
   window.showSocial = function(){
     if(typeof showScreen==='function') showScreen('s-social');
+    document.querySelectorAll('.fate-party-invite-notice').forEach(notice => notice.remove());
     watchSocial();
     ensureOnlineSocialView();
     const content = document.getElementById('social-content');

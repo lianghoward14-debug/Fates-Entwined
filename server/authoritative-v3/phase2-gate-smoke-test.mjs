@@ -20,13 +20,14 @@ const legacyGameplay = fs.readFileSync(path.join(root, 'src/scripts/05-gameplay-
 const legacyRendering = fs.readFileSync(path.join(root, 'src/scripts/06-rendering-and-helpers.js'), 'utf8');
 const legacyAI = fs.readFileSync(path.join(root, 'src/scripts/07-ai.js'), 'utf8');
 
-for(const cardId of ['06', '13', '27', '29', '30', '39', '48']){
+assert.deepEqual(cardRule('13').timings,['WHEN_SET']);
+for(const cardId of ['06', '27', '29', '30', '39', '48']){
   assert.equal(cardRule(cardId)?.maxUses, 1, `${cardId} initial Character effect must not be repeatable`);
 }
 
 assert.match(
   legacyAI,
-  /const requestedTarget = choice\.tributes\.find[\s\S]*const target = requestedTarget \|\| scored\[0\]\.t/,
+  /const requestedTarget = choice\.tributes\.find[\s\S]*const target = requestedTarget \|\| scored\[0\]\?\.t/,
   'legacy consolidation must continue to place on a selected tribute square'
 );
 assert.match(
@@ -41,7 +42,7 @@ assert.match(
 );
 assert.match(
   legacyRendering,
-  /function getActiveHandLimit[\s\S]*_bh03OpponentHand === true[\s\S]*_bh03HandLimitPendingUntilTurnStart !== true[\s\S]*\? 6 : 12/,
+  /function getActiveHandLimit[\s\S]*_bh03OpponentHand === true[\s\S]*_bh03HandLimitPendingUntilTurnStart !== true[\s\S]*\? Math\.max\(6,hand\.filter[^\n]+parakeettoken[^\n]+: Math\.max\(12,hand\.filter[^\n]+parakeettoken/,
   'legacy hand limits must remain 12 normally and 6 under opponent Ali'
 );
 

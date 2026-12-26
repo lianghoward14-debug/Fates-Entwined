@@ -1,4 +1,5 @@
-import {legalCommandTemplates, reduceCommand, stableStringify} from '../engine/index.mjs';
+import {simulateCommand} from '../engine/reducer.mjs';
+import {legalCommandTemplates, stableStringify} from '../engine/index.mjs';
 import {evaluatePosition} from './position.mjs';
 import {createCommandOrderer} from './ordering.mjs';
 import {filterAiTargets} from './targeting.mjs';
@@ -149,7 +150,7 @@ export function searchWorld(world, player, {nodeBudget=480,maxSteps=16,width=6,r
       const payload=command.manualOnly === true
         ? {...(command.payload || {}), userActivated:true}
         : (command.payload || {});
-      const result=reduceCommand(state,{type:command.type,payload,
+      const result=simulateCommand(state,{type:command.type,payload,
         matchId:state.matchId,expectedRevision:state.revision,commandId:`new-ai:${trace.simulated+trace.rejected}:${steps}`},
         {playerId:state.players[current].id});
       if(!result.ok){trace.rejected++;continue;}

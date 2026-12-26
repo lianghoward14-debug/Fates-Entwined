@@ -15,7 +15,7 @@
   return Object.keys(localStorage).filter(k=>k.startsWith(prefix())).flatMap(k=>{try{return [JSON.parse(localStorage.getItem(k))]}catch{return []}}).sort((a,b)=>new Date(b.date)-new Date(a.date));
  }
  function open(rows=list(),design=1){
-  const d=document.createElement('dialog'),host=document.createElement('div'),root=host.attachShadow({mode:'open'});
+  const d=document.createElement('dialog'),host=document.createElement('div'),root=host.attachShadow({mode:'open'});window.FateI18n?.watchScreen(root);
   d.style.cssText='position:fixed;inset:0;margin:auto;width:fit-content;height:fit-content;border:1px solid #c7a26e;background:#291f28;padding:0;color:#f6e7ca;max-width:none;max-height:none;box-shadow:0 0 0 120vmax #100c15c9';
   d.append(host);
   const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
@@ -33,7 +33,7 @@
   .photo{width:23%;height:100%;object-fit:cover;position:relative;z-index:-1}
   .title{width:31%}.team{display:flex;gap:.55cqw;width:17%}.team img{width:4.7cqw;height:4.7cqw;border-radius:50%;border:1px solid #d6b475;object-fit:cover}
   .score{text-align:right;padding-right:2cqw}span{display:block;margin-top:.65cqw;font-size:1.24cqw}
-  footer{border-top:1px solid #bd996755}footer button{padding:.8cqw 2cqw;color:#efd39e;font-family:Cinzel}
+  footer{border-top:1px solid #bd996755}footer button{top:-3px;padding:.8cqw 2cqw;color:#efd39e;font-family:Cinzel}
   .v2 article,.v4 article{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:39cqw;padding:2cqw 1cqw;gap:2cqw}
   :is(.v2,.v4) article button{flex-direction:column;padding:1cqw;background:#ecdbb7;color:#40272c;box-shadow:0 .6cqw 1cqw #0005;transform:rotate(-1deg)}
   .v2 article button:nth-child(even){transform:rotate(1deg)}
@@ -62,7 +62,7 @@
    el.onclick=()=>{window.ExpeditionDesk?.sound('press');window.expeditionFinal(r,null,3,true)};
    box.append(el);
   });
-  root.querySelector('footer button').onclick=()=>d.close();
+  root.querySelector('footer button').onclick=()=>{window.ExpeditionDesk?.sound('close');d.close();};
   d.onclose=()=>d.remove();document.body.append(d);d.showModal();
  }
  window.ExpeditionRecords={save,open};

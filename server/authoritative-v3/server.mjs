@@ -357,7 +357,7 @@ function clearDisconnectForfeit(matchId, playerId){
   disconnectForfeitTimers.delete(key);
 }
 
-function scheduleDisconnectForfeit(matchId, playerId, awaitingJoin=false, retry=0){
+function scheduleDisconnectForfeit(matchId, playerId, awaitingJoin=false, retry=0, disconnected=false){
   const id = String(matchId || '');
   const pid = String(playerId || '');
   if(shuttingDown || !BETA_MODE || !id || !pid) return;
@@ -366,7 +366,10 @@ function scheduleDisconnectForfeit(matchId, playerId, awaitingJoin=false, retry=
   const actor = manager.actor(id);
   if(!actor || actor.state.outcome || actor.state.phase === 'ended') return;
   if(actor.state.warfrontAiSeats?.includes(actor.state.players.findIndex(player=>player.id===pid)))return;
-  const waitingForMatchStart = actor.state.phase === 'coin' && Number(actor.state.revision || 0) === 0;
+  // A connected Warfront player leaving during the coin toss has already
+  // completed the handshake. Unclaimed reservations retain full join grace.
+  const departedWarfront = disconnected && actor.state.warfrontMatch;
+  const waitingForMatchStart = !departedWarfront && actor.state.phase === 'coin' && Number(actor.state.revision || 0) === 0;
   const campaign=!!actor.state.campaign;
   const allowance = retry ? 1000 * 2 ** (retry-1) : campaign ? (awaitingJoin ? MATCH_JOIN_GRACE_MS : 0) : actor.state.fourPlayer ? Math.max(DISCONNECT_FORFEIT_MS,60000) : waitingForMatchStart ? Math.max(DISCONNECT_FORFEIT_MS, MATCH_JOIN_GRACE_MS) : DISCONNECT_FORFEIT_MS;
   const timer = setTimeout(async ()=>{
@@ -388,14 +391,14 @@ function scheduleDisconnectForfeit(matchId, playerId, awaitingJoin=false, retry=
         // never turn the immediate campaign forfeit into an unbounded loop.
         const code=outcome.response.rejection?.code;
         console.warn('Disconnect forfeit rejected', {code,retry,revision:current.state.revision});
-        if(retry<3)scheduleDisconnectForfeit(id,pid,false,retry+1);
+        if(retry<3)scheduleDisconnectForfeit(id,pid,false,retry+1,disconnected);
         return;
       }
       scheduleAuthorityTimers(current);
     }catch(error){
       console.error(`authoritative v3 disconnect forfeit failed for ${id}/${pid}:`, error.message || error);
     }
-  }, campaign ? allowance : Math.max(allowance,60000-process.uptime()*1000));
+  }, campaign || departedWarfront ? allowance : Math.max(allowance,60000-process.uptime()*1000));
   timer.unref?.();
   disconnectForfeitTimers.set(key, timer);
 }
@@ -410,7 +413,7 @@ function unregister(ws){
   if(playerSockets && !playerSockets.size) players.delete(playerId);
   if(players && !players.size) matchSockets.delete(matchId);
   if(matchId && playerId && !(matchSockets.get(matchId)?.get(playerId)?.size || 0)){
-    scheduleDisconnectForfeit(matchId, playerId);
+    scheduleDisconnectForfeit(matchId, playerId, false, 0, true);
   }
 }
 
@@ -808,7 +811,7 @@ const fourPlayerLobbies=new FourPlayerLobbies({
 });
 const campaignCatalog=createRequire(import.meta.url)('../fate-card-catalog.js').getCardCatalog().cards;
 const campaignEligible=new Set(multiplayerEligibleCardIds());
-const campaignCards=campaignCatalog.filter(card=>campaignEligible.has(String(card.id)) && !card.retired && !card.temporarilyDisabled);
+const campaignCards=campaignCatalog.filter(card=>!card.deckToken && campaignEligible.has(String(card.id)) && !card.retired && !card.temporarilyDisabled);
 function campaignDeck(options){
   const deck=randomDeckRules.buildRandomizedDeck(campaignCards,SUPPORT_COMPANY_CATEGORIES,()=>crypto.randomInt(0x1000000)/0x1000000,options);
   if(!deck)throw new Error('A randomized deck is unavailable for the current card catalog.');
@@ -1131,7 +1134,9 @@ const server = http.createServer(async (req, res)=>{
       const teammateIndex=flyDataApi.warfrontSpectatorSeat?.(matchId,spectatorUid,spectatorPlayerId);
       const requestedPerspective=Number(url.searchParams.get('perspective'))===1?1:0;
       const {perspective,handSeat}=warfrontSpectatorPerspective(actor.state,teammateIndex,requestedPerspective);
-      writeJson(res, 200, spectatorSnapshotResponse(actor, {perspective,handSeat}, url.searchParams.get('since')));
+      const snapshot=spectatorSnapshotResponse(actor, {perspective,handSeat}, url.searchParams.get('since'));
+      // The clock keeps moving between board revisions, including during a picker.
+      writeJson(res, 200, {...snapshot,turnClock:turnClockMessage(actor)});
       return;
     }
     const snapshotMatch = BETA_MODE

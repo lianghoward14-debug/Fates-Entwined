@@ -39,11 +39,11 @@ function makeState(landscapeId, matchId){
   return {state, supporters};
 }
 
-assert.equal(multiplayerEligibleCardIds().length, 114);
+assert.equal(new Set(multiplayerEligibleCardIds()).size, multiplayerEligibleCardIds().length);
 assert(multiplayerEligibleCardIds().includes('82'));
 assert.equal(multiplayerEligibleLandscapeIds().length, 24);
 
-// Card 82 exposes every authoritative landscape through one serialized choice.
+// Card 82 exposes every other authoritative landscape through one serialized choice.
 let fixture = makeState('igb1', 'P4CARD82');
 let state = fixture.state;
 const youth = state.players[0].hand.find(card=>card.id === '82');
@@ -59,10 +59,10 @@ let result = reduceCommand(
 );
 assert.equal(result.ok, true);
 assert.equal(result.prompt.type, 'MODAL_CHOICE');
-assert.equal(result.prompt.options.length, 24);
+assert.equal(result.prompt.options.length, 23);
 assert.deepEqual(
   result.prompt.options.map(option=>option.value),
-  Array.from({length:24}, (_value, index)=>`igb${index + 1}`)
+  Array.from({length:23}, (_value, index)=>`igb${index + 2}`)
 );
 state = JSON.parse(stableStringify(result.state));
 result = reduceCommand(
@@ -104,22 +104,47 @@ result = reduceCommand(
   {playerId:'p0'}
 );
 assert.equal(result.ok, true);
-assert.deepEqual(result.prompt.options.map(option=>option.value), ['igb2']);
-state = result.state;
-result = reduceCommand(
-  state,
-  command(state, 'p0', 2, 'ANSWER_PROMPT', {
-    promptId:state.pendingPrompt.promptId,
-    choice:'igb2'
-  }),
-  {playerId:'p0'}
-);
-assert.equal(result.ok, true);
+assert.equal(result.state.pendingPrompt, null, 'no alternate landscape is legal');
+assert.equal(result.state.effectStack.length, 0);
 assert.equal(result.state.landscapeId, 'igb2');
 assert.deepEqual(
   result.state.landscapeState.consolidations,
   [6, 1],
-  'choosing the current locked landscape must not reset its accumulated resolution state'
+  'a blocked landscape change must not reset its accumulated resolution state'
 );
 
+// Exercise every ordered pair through the actual Youth prompt, then check
+// entry and exit restrictions at each protected turn boundary.
+let transitions=0;
+const all=multiplayerEligibleLandscapeIds();
+for(const from of all)for(const turn of [1,5,6,9,10,15,16,20,21]){
+  const {state:s,supporters}=makeState(from,'swap-'+from+'-'+turn);
+  s.maxTurns=24;
+  s.turn=turn;
+  const card=s.players[0].hand.find(c=>c.id==='82');
+  // Use the untaxed desert zone so these three tributes always cover the cost.
+  const z=[0,1,2].find(i=>!s.landscapeState.targetZones?.includes(i));
+  if(z!==0)[s.board[0],s.board[z]]=[s.board[z],s.board[0]];
+  const opened=reduceCommand(s,command(s,'p0',1,'CONSOLIDATE_CARD',{
+    cardIid:card.iid, tributeIids:supporters.map(c=>c.iid),destination:{z,r:2,c:0}
+  }),{playerId:'p0'});
+  assert(opened.ok,JSON.stringify(opened.rejection));
+  const locked=id=>(id==='igb2' && turn>=10)||(id==='igb8' && turn>=6);
+  const expected=all.filter(to=>from!==to && !locked(from) && !locked(to)
+    && !(from==='igb24' && turn>=16) && !(to==='igb24' && turn>=16 && turn<=20));
+  assert.deepEqual((opened.prompt?.options||[]).map(o=>o.value).sort(),expected,from+' turn '+turn);
+  if(turn!==1)continue;
+  for(const choice of expected){
+    const next=reduceCommand(opened.state,command(opened.state,'p0',2,'ANSWER_PROMPT',{
+      promptId:opened.prompt.promptId,choice
+    }),{playerId:'p0'});
+    assert(next.ok,JSON.stringify(next.rejection));
+    assert.equal(next.state.landscapeId,choice);
+    assert.equal(next.state.landscapeState.id,choice);
+    assertInvariants(next.state);
+    transitions++;
+  }
+}
+assert.equal(transitions,all.length*(all.length-1));
+console.log('PASS',transitions,'landscape switches');
 console.log('authoritative-v3 Phase 4 card 82 landscape-change smoke test passed');

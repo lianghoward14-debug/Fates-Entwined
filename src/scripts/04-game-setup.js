@@ -361,19 +361,19 @@ function startOnlineServerBootstrappedGame(options) {
     _lastGameSong = applyGameBackground(opts.song || G._onlineGameSong || null);
   }
   try{
-    if(typeof initInGameChat === 'function') initInGameChat();
+    if(!opts.spectator && typeof initInGameChat === 'function') initInGameChat();
     const entryVeilStarted = showMatchEntryLoadingVeil();
     recordMatchEntryStep('online-server-bootstrap-start');
     if(typeof opts.applyServerState === 'function') opts.applyServerState();
     const pendingOnlineTurnChoice = opts.forceCoinChoice === true
       || !!(G._onlineRoomCode && String(G.phase || '') !== 'main');
-    if(!pendingOnlineTurnChoice) G.phase = 'main';
+    if(!opts.spectator && !pendingOnlineTurnChoice) G.phase = 'main';
     G._turnInputLockUntil = 0;
     G._aiRunning = false;
     G._aiAbort = false;
     G._aiAborted = false;
     G._aiTurnToken = 0;
-    if(pendingOnlineTurnChoice){
+    if(!opts.spectator && pendingOnlineTurnChoice){
       const coinScreenAlreadyActive = !!document.getElementById('s-coin')?.classList.contains('active');
       showScreen('s-coin');
       recordMatchEntryStep('online-server-bootstrap-coin-choice');
@@ -386,13 +386,13 @@ function startOnlineServerBootstrappedGame(options) {
     showGameScreenForInitialRender();
     recordMatchEntryStep('online-server-bootstrap-game-active');
     const currentName = G.players[G.currentPlayer]?.name || `Player ${Number(G.currentPlayer || 0) + 1}`;
-    log('sys','Online match begins! '+currentName+' goes first.');
+    if(!opts.spectator) log('sys','Online match begins! '+currentName+' goes first.');
     scheduleInitialMatchRender({
       step:'online-server-bootstrap-render-called',
       entryVeilStarted,
       onError:opts.onError,
       onReady:function(){
-        startTurnTimer();
+        if(!opts.spectator) startTurnTimer();
         if(typeof opts.afterEnter === 'function') opts.afterEnter();
       }
     });
@@ -506,7 +506,7 @@ function getAIProfileImg(ai, shape='circle') {
   return 'aiicons/ai' + ((seed % 18) + 1) + '.png';
 }
 
-function matchPreloadLoaderHtml(onlineMatch) {
+function matchPreloadLoaderHtml(onlineMatch, showPercent=false) {
   return `
     <div class="match-preload-panel" id="match-preload-panel">
       <div class="match-preload-copy">
@@ -515,6 +515,7 @@ function matchPreloadLoaderHtml(onlineMatch) {
       <div class="match-preload-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <span id="match-preload-fill"></span>
       </div>
+      ${showPercent ? '<div class="twin-progress" translate="no"><b id="match-preload-meta">0</b>%</div>' : ''}
     </div>`;
 }
 
@@ -530,7 +531,7 @@ function updateMatchPreloadUi(progress, status, meta) {
     if(bar) bar.setAttribute('aria-valuenow', String(Math.round(value * 100)));
   }
   if(statusEl) statusEl.textContent = value >= 1 ? 'Finished.' : 'Loading assets.';
-  if(metaEl) metaEl.textContent = '';
+  if(metaEl) metaEl.textContent = String(Math.round(value * 100));
 }
 
 function runMatchPreloadGate(onlineMatch) {
@@ -714,111 +715,123 @@ function scheduleInitialMatchRender(options) {
   }
 }
 
-// Pre-game matchup screen - shows both players' decks and profiles
+function matchIntroProfile(index, onlineMatch, vsBot) {
+  const diff = G.aiDifficulty || 'medium';
+  if(onlineMatch) {
+    const p = G.playerProfiles?.[index] || {};
+    return {
+      name:p.name || p.chosenUsername || p.displayName || p.username || p.baseCode || 'Player',
+      elo:Number(p.elo || p.challengerElo) || 600,
+      level:Number(p.level) || 1,
+      img:window.FateOnline?.profilePhoto?.(p) || p.img || p.photoURL || p.profileImg,
+      crop:p.crop || window.FateOnline?.profilePhotoCropStyle?.(p, 'center 22%')
+    };
+  }
+  if(index === 0) return {
+    name:USER_PROFILE.username || 'Player',
+    elo:(CURRENT_MODE === 'challenger' ? USER_PROFILE.challengerElo : USER_PROFILE.elo) || 600,
+    level:USER_PROFILE.level || 1,
+    img:getProfileImgSrc(), crop:getProfileCropStyle()
+  };
+  const difficulty = {easy:'Rookie', medium:'Apprentice', hard:'Veteran', extreme:'Master'};
+  const ratings = {easy:800, medium:1000, hard:1200, extreme:1400};
+  return {
+    name:vsBot ? G._selectedAI?.name || 'AI - ' + (difficulty[diff] || 'Apprentice') : 'Player 2',
+    elo:vsBot ? G._aiOpponentElo || G._selectedAI?.elo || ratings[diff] || 1000 : 600,
+    img:vsBot && G._selectedAI ? getAIProfileImg(G._selectedAI, 'circle') : null
+  };
+}
+
+// Use the landscape already chosen for the coin flip. Never roll a
+// second landscape here or consume the shared match RNG during presentation.
+function renderMatchOverview(vsAI, onlineMatch) {
+  const escape = value => escapeHtml(String(value ?? ''));
+  const landscape = getCurrentLandscape();
+  const art = getGameLandscapeBackgroundPath(G.landscapeBgNum || 1);
+  // The translation catalogs store the complete title, including the region.
+  const title = landscape?.name || '';
+  const localized = window.FateI18n?.t(title) || title;
+  const parts = localized.match(/^(.+?)[：:]\s*(.+)$/);
+  const area = parts ? parts[1] : 'Landscape';
+  const location = parts ? parts[2] : localized;
+  const vsBot = vsAI && !onlineMatch;
+  const bonus = vsBot ? Number(G._aiFateMultiplier || getAIFateMultiplier(G._selectedAI)) : 1;
+  const viewer = onlineMatch && Number(G._onlinePlayerIndex) === 1 ? 1 : 0;
+
+  const profile = index => matchIntroProfile(index, onlineMatch, vsBot);
+  const player = (p, opponent) => {
+    const {name:rank, color:rankColor, bg:rankFill} = getRank(p.elo);
+    const role = opponent ? (vsBot ? 'AI Opponent' : 'Opponent') : 'You';
+    const size = p.name.length > 22 ? ' twin-long' : p.name.length > 13 ? ' twin-medium' : '';
+    return `<section class="twin-player${opponent?' twin-opponent':''}">
+      <div class="twin-portrait"><div class="twin-face">
+        <img alt="" src="${escape(p.img || 'blank.png')}" style="${escape(p.crop)}" onerror="this.onerror=null;this.src='blank.png'">
+      </div></div>
+      <div class="twin-details">
+        <div class="twin-role">${role}</div>
+        <div class="twin-name${size}" translate="no">${escape(p.name)}</div>
+        <div class="twin-rank" style="background:${rankFill};border-color:${rankColor}40;color:${rankColor}"><img alt="" src="rankicons/${getRankIconIdByName(rank)}.png">${escape(rank)}</div>
+        <div class="twin-elo">
+          <span translate="no">ELO <b>${escape(p.elo)}</b></span>
+          ${p.level ? `<span class="twin-level">Level <b>${escape(p.level)}</b></span>` : ''}
+        </div>
+        ${opponent && bonus>1 ? `<div class="twin-bonus" title="This opponent's zone totals are multiplied after normal card effects are counted.">${formatFateMultiplier(bonus).replace('x','×')} Fate in every zone</div>` : ''}
+      </div>
+    </section>`;
+  };
+  const sword = `<path d="M0 -67 6 -50 5 26H-5L-6 -50Z" fill="currentColor" stroke-width="1"/>
+    <path d="M-18 29H18M0 30V53" stroke-width="6"/><circle cy="56" r="5" fill="currentColor"/>
+    <path stroke="#423628" d="M0 -53V22"/>`;
+  return `<div class="twin-match">
+    <img class="twin-landscape" alt="" src="${escape(art)}">
+    <header class="twin-heading">
+      <div class="twin-brand">Fates Entwined</div>
+      <div class="twin-mode">${CURRENT_MODE==='challenger'?'Challenger Mode':'Free Play'}</div>
+    </header>
+    <div class="twin-lineup">
+      ${player(profile(viewer),false)}
+      <div class="twin-vs" translate="no">
+        <svg aria-hidden="true" viewBox="-60 -60 120 120">
+          <g transform="rotate(45)">${sword}</g>
+          <g transform="scale(-1 1) rotate(45)">${sword}</g>
+        </svg>
+        <span>VS</span>
+      </div>
+      ${player(profile(1-viewer),true)}
+    </div>
+    ${landscape ? `<section class="twin-setting">
+      <div class="twin-area">${escape(area)}</div>
+      <div class="twin-place">${escape(location)}</div>
+      <svg class="twin-divider" aria-hidden="true" viewBox="0 0 460 46">
+        <path d="M15 23H206L230 6L254 23H445M154 23L183 18H201L230 40L259 18H277L306 23" stroke-width="1.15"/>
+        <path fill="currentColor" stroke="none" d="M230 13Q231 22 238 23Q231 24 230 33Q229 24 222 23Q229 22 230 13ZM15 18L19 23 15 28 11 23ZM445 18L449 23 445 28 441 23Z"/>
+      </svg>
+      <div class="twin-rule">${escape(landscape.description)}</div>
+    </section>` : ''}
+    ${matchPreloadLoaderHtml(onlineMatch, true)}
+  </div>`;
+}
+
 function showPreGameMatchup(vsAI, onContinue) {
   if(G._fourPlayer && typeof window.showFourPlayerMatchup==='function')return window.showFourPlayerMatchup(onContinue);
-  const diffNames = {easy:'Rookie', medium:'Apprentice', hard:'Veteran', extreme:'Master'};
-  const diffElo = {easy:800, medium:1000, hard:1200, extreme:1400};
-  const p1Pic = getProfileImgSrc();
-  const cropStyle = typeof getProfileCropStyle==='function' ? getProfileCropStyle() : 'object-fit:cover;';
-  const d = G.aiDifficulty||'medium';
-  const myElo = CURRENT_MODE==='challenger'?(USER_PROFILE.challengerElo||600):(USER_PROFILE.elo||600);
-  const oppElo = G._aiOpponentElo || diffElo[d]||1000;
-  const boxStyle = 'background:rgba(0,0,0,.5);border:1.5px solid var(--border);border-radius:10px;padding:1.5rem 1.2rem;';
-  const myPanelFrame = typeof getRankFrameStyle === 'function' ? getRankFrameStyle(myElo,'panel') : '';
-  const oppPanelFrame = typeof getRankFrameStyle === 'function' ? getRankFrameStyle(oppElo,'panel') : '';
-  const myPicFrame = typeof getRankFrameStyle === 'function' ? getRankFrameStyle(myElo,'icon') : '';
-  const oppPicFrame = typeof getRankFrameStyle === 'function' ? getRankFrameStyle(oppElo,'icon') : '';
-  const aiMult = vsAI ? Number(G._aiFateMultiplier || getAIFateMultiplier(G._selectedAI) || 1) : 1;
-  const aiRankState = vsAI ? getCurrentAIRankState(G._selectedAI) : null;
-  const aiRank = aiRankState && aiRankState.rankName ? aiRankState.rankName : '';
-  const aiPic = vsAI && G._selectedAI ? getAIProfileImg(G._selectedAI, 'circle') : null;
-  const aiMultiplierNotice = aiMult > 1 ? `
-    <div class="match-rule-banner">
-      <div class="mrb-kicker">AI Rank Rule</div>
-      <div class="mrb-main">${escapeHtml(aiRank)}: ${formatFateMultiplier(aiMult)} Fate in every Zone</div>
-      <div class="mrb-copy">This opponent's zone totals are multiplied after normal card effects are counted.</div>
-    </div>` : '';
-
-  const onlineMatch = !!(G && G._onlineRoomCode && G.playerProfiles);
-  const op0 = onlineMatch ? (G.playerProfiles[0] || {}) : null;
-  const op1 = onlineMatch ? (G.playerProfiles[1] || {}) : null;
-  const safeOnlineName = p => (p && (p.name || p.chosenUsername || p.displayName || p.username || p.baseCode)) || 'Player';
-  const safeOnlinePic = p => {
-    if(window.FateOnline?.profilePhoto) return window.FateOnline.profilePhoto(p || {});
-    return (p && (p.img || p.photoURL || p.profileImg)) || 'blank.png';
-  };
-  const safeOnlineLevel = p => Number(p && p.level || 1) || 1;
-  const safeOnlineElo = p => Number(p && p.elo || p.challengerElo || 600) || 600;
-  const safeOnlineCrop = (p, fallback='center 22%') => {
-    const profile = Object.assign({}, p || {}, {profileImg:(p && (p.profileImg || p.photoURL || p.img || p.pfp)) || null});
-    if(window.FateOnline?.profilePhotoCropStyle) return window.FateOnline.profilePhotoCropStyle(profile, fallback);
-    return `width:100%;height:100%;object-fit:cover;object-position:${fallback};`;
-  };
-  const displayP1Pic = onlineMatch ? safeOnlinePic(op0) : p1Pic;
-  const displayP1Name = onlineMatch ? safeOnlineName(op0) : (USER_PROFILE.username || 'Player');
-  const displayP1Level = onlineMatch ? safeOnlineLevel(op0) : USER_PROFILE.level;
-  const displayP1Elo = onlineMatch ? safeOnlineElo(op0) : myElo;
-  const displayP2Pic = onlineMatch ? safeOnlinePic(op1) : aiPic;
-  const displayP2Name = onlineMatch ? safeOnlineName(op1) : (vsAI ? (G._selectedAI ? G._selectedAI.name : `AI - ${diffNames[d] || 'Apprentice'}`) : 'Player 2');
-  const displayP2Level = onlineMatch ? safeOnlineLevel(op1) : null;
-  const displayP2Elo = onlineMatch ? safeOnlineElo(op1) : oppElo;
-  const displayP1CropStyle = onlineMatch ? safeOnlineCrop(op0, 'center 22%') : `width:100%;height:100%;${cropStyle}`;
-  const displayP2CropStyle = onlineMatch ? safeOnlineCrop(op1, 'center 22%') : 'width:100%;height:100%;object-fit:cover;object-position:center 25%;';
-  const displayP1PicFrame = typeof getRankFrameStyle === 'function' ? getRankFrameStyle(displayP1Elo,'icon') : myPicFrame;
-  const displayP2PicFrame = typeof getRankFrameStyle === 'function' ? getRankFrameStyle(displayP2Elo,'icon') : oppPicFrame;
-  const displayP1PanelFrame = typeof getRankFrameStyle === 'function' ? getRankFrameStyle(displayP1Elo,'panel') : myPanelFrame;
-  const displayP2PanelFrame = typeof getRankFrameStyle === 'function' ? getRankFrameStyle(displayP2Elo,'panel') : oppPanelFrame;
-  const displayP1Meta = `ELO ${displayP1Elo} - Level ${displayP1Level}`;
-  const displayP2Meta = `ELO ${displayP2Elo}${onlineMatch ? ` - Level ${displayP2Level}` : ''}`;
-
-  const body = `
-    <div class="match-overview" style="display:flex;gap:1.5rem;flex-wrap:wrap;justify-content:center;align-items:stretch;padding:1rem 0;">
-      <div style="flex:1;min-width:260px;max-width:380px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;${boxStyle}${displayP1PanelFrame}">
-        <div style="width:108px;height:108px;border-radius:16px;overflow:hidden;background:#0a0a0f;margin:0 auto .8rem;display:flex;align-items:center;justify-content:center;${displayP1PicFrame}">
-          ${displayP1Pic?`<img src="${displayP1Pic}" style="${displayP1CropStyle}" onerror="this.onerror=null;this.src='blank.png';">`:'<span style="font-size:2.8rem;color:var(--dim);">P</span>'}
-        </div>
-        <div style="font-family:Cinzel,serif;color:var(--p1);font-size:1.34rem;font-weight:700;margin-bottom:.4rem;min-height:2.4rem;display:flex;align-items:center;justify-content:center;line-height:1.15;">${escapeHtml(displayP1Name)}</div>
-        <div style="margin:.5rem auto;">${renderRankBadge(displayP1Elo,'lg')}</div>
-        <div style="font-family:Cinzel,serif;font-size:.9rem;color:var(--dim);margin-top:.4rem;min-height:1.35rem;display:flex;align-items:center;justify-content:center;">${displayP1Meta}</div>
-      </div>
-      <div style="display:flex;align-items:center;font-family:Cinzel,serif;font-size:2.8rem;color:var(--gold);text-shadow:0 0 24px rgba(201,168,76,.6);">VS</div>
-      <div style="flex:1;min-width:260px;max-width:380px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;${boxStyle}${displayP2PanelFrame}">
-        <div style="width:108px;height:108px;border-radius:16px;overflow:hidden;background:#0a0a0f;margin:0 auto .8rem;display:flex;align-items:center;justify-content:center;${displayP2PicFrame}">
-          ${displayP2Pic?`<img src="${displayP2Pic}" style="${displayP2CropStyle}" onerror="this.onerror=null;this.src='blank.png';">`:(vsAI?'<span style="font-size:2rem;">AI</span>':'<span style="font-size:2.8rem;color:var(--dim);">P</span>')}
-        </div>
-        <div style="font-family:Cinzel,serif;color:var(--p2);font-size:1.34rem;font-weight:700;margin-bottom:.4rem;min-height:2.4rem;display:flex;align-items:center;justify-content:center;line-height:1.15;">${escapeHtml(displayP2Name)}</div>
-        <div style="margin:.5rem auto;">${renderRankBadge(displayP2Elo,'lg')}</div>
-        <div style="font-family:Cinzel,serif;font-size:.9rem;color:var(--dim);margin-top:.4rem;min-height:1.35rem;display:flex;align-items:center;justify-content:center;">${displayP2Meta}</div>
-        ${aiMult > 1 ? `<div style="margin-top:.55rem;padding:.22rem .55rem;border:1px solid rgba(255,215,0,.34);border-radius:999px;color:#ffd76a;font-family:Cinzel,serif;font-size:.7rem;letter-spacing:.08em;background:rgba(255,215,0,.07);">${formatFateMultiplier(aiMult)} Zone Fate</div>` : ''}
-      </div>
-    </div>
-    ${aiMultiplierNotice}
-    <div style="text-align:center;margin-top:.5rem;">
-      <div style="font-family:Cinzel,serif;font-size:.75rem;color:var(--dim);letter-spacing:.12em;">${CURRENT_MODE==='challenger'?'CHALLENGER MODE':'FREE PLAY'}</div>
-    </div>`;
-  if(onlineMatch){
-    const countdownBody = body + matchPreloadLoaderHtml(true);
+  const onlineMatch = !!(G._onlineRoomCode && G.playerProfiles);
+  const body = renderMatchOverview(vsAI, onlineMatch);
+  if(onlineMatch) {
     G._onlineLocalModalBypass = true;
     window.__fateOnlineLocalModalBypass = true;
-    try{
-      showModal('Match Overview', countdownBody, []);
-    }finally{
+  }
+  try {
+    showModal('Match Overview', body, [], {immediate:true, skipDecorate:true});
+  } finally {
+    if(onlineMatch) {
       G._onlineLocalModalBypass = false;
       setTimeout(()=>{ window.__fateOnlineLocalModalBypass = false; }, 80);
     }
-    const modalEl = document.getElementById('modal');
-    if(modalEl) modalEl.classList.add('match-overview-modal','online-match-overview-modal');
-    runMatchPreloadGate(true).then(function(){
-      closeModal();
-      onContinue();
-    });
-    return;
   }
-  showModal('Match Overview', body + matchPreloadLoaderHtml(false), []);
-  const modalEl = document.getElementById('modal');
-  if(modalEl) modalEl.classList.add('match-overview-modal');
-  runMatchPreloadGate(false).then(function(){
+  const modal = document.getElementById('modal');
+  modal.classList.add('match-overview-modal');
+  if(onlineMatch) modal.classList.add('online-match-overview-modal');
+  runMatchPreloadGate(onlineMatch).then(function(){
     closeModal();
     onContinue();
   });
@@ -937,19 +950,29 @@ const AI_OPPONENTS = [
     deckPool:'advanced', deckRef:'ai_hellenic_heartbreaker', deck:[]}
 ];
 
-// Add trueElo to all AI opponents (base + 200 competence boost)
-AI_OPPONENTS.forEach(ai => {
-  if(ai.defaultElo === undefined) ai.defaultElo = ai.elo;
-  if(!ai.defaultRank) ai.defaultRank = ai.rank;
-  if(!ai.trueElo) ai.trueElo = ai.elo + 200;
+// Keep the five fixed choices per division in practice. Ranked play uses
+// seven, six, six, five, two and four presets plus the seasonal roster.
+// Only reseed the two adjusted rivals on existing ladders.
+const adjustedRivalRatings = new Map([
+  ['Codebreaker Agent K', 1145],
+  ['ALPINE Scientist Isaac Perez', 1325]
+]);
+function aiLadderVersion(ai){
+  return adjustedRivalRatings.has(ai.name || ai.username) ? 3 : 2;
+}
+const rankedSeeds = [600,624,649,675,701,725,751,
+  819,850,883,914,946,973,1020,1058,1092,1136,1170,
+  1220,1260,1310,1360,1410,1450,1490,1530,1630,1670,1730,1820];
+[...AI_OPPONENTS].sort((a,b)=>a.elo-b.elo).forEach((ai,i)=>{
+  ai.defaultElo = ai.elo;
+  ai.defaultRank = ai.rank;
+  ai.elo = ai.trueElo = adjustedRivalRatings.get(ai.name) ?? rankedSeeds[i] ?? ai.elo;
+  ai.rank = getRank(ai.elo).name;
 });
 
 const AI_ELO_STATE_KEY = 'fate_ai_elo_state';
-const AI_BALANCE_OVERRIDES = {
-  'Shadow Tiger': { elo:1250, trueElo:1250 },
-  'Codebreaker Agent K': { elo:1450 },
-  'Indigo Falcon': { elo:1100, trueElo:1100 }
-};
+// Seasonal names rotate between skill bands, so never pin them to a rating.
+const AI_BALANCE_OVERRIDES = {};
 
 function getAIBalanceOverrideName(aiOrName) {
   const rawName = typeof aiOrName === 'string' ? aiOrName : (aiOrName && (aiOrName.name || aiOrName.username));
@@ -1000,7 +1023,8 @@ function getAIRecordKey(aiOrName) {
 function applyStoredAIEloState(ai) {
   if(!ai || !ai.name) return ai;
   const state = loadAIEloState();
-  const rec = state[getAIRecordKey(ai)];
+  const saved = state[getAIRecordKey(ai)];
+  const rec = saved?.ladderVersion === aiLadderVersion(ai) ? saved : null;
   if(ai.isMonthly && rec && Number(rec.generationVersion) !== Number(MONTHLY_AI_GENERATION_VERSION)) {
     applyAIBalanceOverride(ai, rec);
     return ai;
@@ -1043,6 +1067,7 @@ function persistAIEloState(ai) {
   try { if(typeof getRank === 'function') ai.rank = getRank(ai.elo).name; } catch(e) {}
   const state = loadAIEloState();
   state[getAIRecordKey(ai)] = {
+    ladderVersion: aiLadderVersion(ai),
     elo: Math.max(100, Math.round(Number(ai.elo) || 600)),
     trueElo: Math.max(100, Math.round(Number(ai.trueElo) || Number(ai.elo) || 600)),
     generationVersion: ai.isMonthly ? MONTHLY_AI_GENERATION_VERSION : undefined,
@@ -1114,7 +1139,7 @@ const AI_DECKS = {
 
 // --- TRUE ELO & AI SIMULATION ENGINE ---
 // True ELO: invisible metric that determines actual AI play quality.
-// Daily variation: up to ±150 points from base true ELO.
+// Daily variation is limited to 50 points either way.
 // Title screen "Free Play" AI uses fixed true ELO = displayed ELO (no boost).
 
 function getDailyTrueElo(ai) {
@@ -1123,8 +1148,8 @@ function getDailyTrueElo(ai) {
   // Generate a daily seed from the AI name + today's date
   const today = new Date().toISOString().slice(0,10);
   const seed = hashStr(ai.name + today);
-  const variation = ((seed % 301) - 150); // -150 to +150
-  return (ai.trueElo || ai.elo + 400) + variation;
+  const variation = ((seed % 101) - 50);
+  return (ai.trueElo || ai.elo) + variation;
 }
 
 function hashStr(s) {
@@ -1287,18 +1312,18 @@ const RANDOM_AI_PERSONALITIES = [
 ];
 const MONTHLY_AI_STYLES = RANDOM_AI_PERSONALITIES.map(p => p.style);
 let MONTHLY_AI_OPPONENTS = [];
-const MONTHLY_AI_GENERATION_VERSION = 5;
+const MONTHLY_AI_GENERATION_VERSION = 6;
 const MONTHLY_AI_SKILL_BANDS = [
-  {visible:680, trueBase:680, record:.29, matches:[14,24]},
-  {visible:835, trueBase:835, record:.37, matches:[16,28]},
-  {visible:950, trueBase:950, record:.43, matches:[18,32]},
-  {visible:1075, trueBase:1075, record:.49, matches:[20,36]},
-  {visible:1165, trueBase:1165, record:.53, matches:[22,38]},
-  {visible:1265, trueBase:1265, record:.58, matches:[24,42]},
-  {visible:1365, trueBase:1365, record:.63, matches:[26,46]},
-  {visible:1495, trueBase:1495, record:.68, matches:[28,50]},
-  {visible:1645, trueBase:1645, record:.73, matches:[32,56]},
-  {visible:1815, trueBase:1815, record:.80, matches:[36,64]}
+  {visible:645, trueBase:645, record:.27, matches:[14,24]},
+  {visible:730, trueBase:730, record:.32, matches:[16,28]},
+  {visible:865, trueBase:865, record:.39, matches:[18,32]},
+  {visible:935, trueBase:935, record:.43, matches:[20,36]},
+  {visible:1045, trueBase:1045, record:.49, matches:[22,38]},
+  {visible:1140, trueBase:1140, record:.54, matches:[24,42]},
+  {visible:1265, trueBase:1265, record:.58, matches:[26,46]},
+  {visible:1330, trueBase:1330, record:.63, matches:[28,50]},
+  {visible:1475, trueBase:1475, record:.69, matches:[32,56]},
+  {visible:1710, trueBase:1710, record:.78, matches:[36,64]}
 ];
 
 function getMonthKey() {
@@ -1514,7 +1539,7 @@ function buildDefaultDecks() {
   // Default decks if none set — fallback builds a balanced mix
   function buildDeck(affPref) {
     const deck = [];
-    const activeCards = CARDS.filter(c=>typeof isRetiredCardForBuilder === 'function'
+    const activeCards = CARDS.filter(c=>!c.deckToken).filter(c=>typeof isRetiredCardForBuilder === 'function'
       ? !isRetiredCardForBuilder(c)
       : !c.retired);
     const sup = activeCards.filter(c=>c.type==='Supporter');
@@ -2368,10 +2393,51 @@ function animateDrawCard(delayIdx) {
 //  COIN FLIP
 // ═══════════════════════════════════════════════════════
 function renderCoinFace(heads) {
-  return `<span class="coin-face-icon ${heads ? 'heads' : 'tails'}" aria-hidden="true">${heads ? '&#9728;' : '&#9790;'}</span>`;
+  const rays = Array.from({length:12}, (_,i) =>
+    `<path transform="rotate(${i*30} 120 120)" d="M120 44L127 74 120 82 113 74Z"/>`).join('');
+  const sun = rays + '<circle cx="120" cy="120" r="33" fill="none" stroke="#663913" stroke-width="5"/><path d="M120 93Q122 118 147 120Q122 122 120 147Q118 122 93 120Q118 118 120 93"/>';
+  const moon = '<path d="M143 56A68 68 0 1 0 184 148A60 60 0 0 1 143 56Z"/><path d="M147 82Q150 108 172 110Q150 112 147 138Q144 112 122 110Q144 108 147 82"/>';
+  return `<svg class="flip-medal" viewBox="0 0 240 240" aria-hidden="true" fill="#663913">
+    <defs><linearGradient id="flip-gold" x2=".6" y2="1"><stop stop-color="#ffeca7"/><stop offset=".3" stop-color="#db993b"/><stop offset=".56" stop-color="#fff0a9"/><stop offset="1" stop-color="#ab651f"/></linearGradient></defs>
+    <circle cx="120" cy="120" r="117" fill="none" stroke="#b79660"/>
+    <circle cx="120" cy="120" r="105" fill="url(#flip-gold)" stroke="#ffe6a4" stroke-width="4"/>
+    <g fill="none" stroke="#663913"><circle cx="120" cy="120" r="98"/><circle cx="120" cy="120" r="92" stroke-dasharray="2 5" stroke-width="5"/><circle cx="120" cy="120" r="85"/></g>
+    ${heads ? sun : moon}
+  </svg>`;
+}
+
+function prepareOpeningFlip() {
+  const screen = document.getElementById('s-coin');
+  screen.querySelector('.jump-ball-subtitle')?.remove();
+  const online = !!G._onlineRoomCode;
+  const viewer = online && Number(G._onlinePlayerIndex) === 1 ? 1 : 0;
+  screen.querySelectorAll('.flip-player').forEach((slot, side) => {
+    const index = side ? 1-viewer : viewer;
+    const profile = matchIntroProfile(index,online,!online && G.aiEnabled);
+    const image = slot.querySelector('img');
+    image.style.cssText = profile.crop || '';
+    image.onerror = () => { image.onerror = null; image.src = 'blank.png'; };
+    image.src = profile.img || 'blank.png';
+    const name = slot.querySelector('strong');
+    name.textContent = G.players[index]?.name || profile.name;
+    name.title = name.textContent;
+    slot.querySelector('span').textContent = index ? 'Tails' : 'Heads';
+  });
+  document.getElementById('coin-title').textContent = 'Flipping for first turn...';
+}
+
+function showOpeningResult(heads, winner, canChoose) {
+  const result = document.getElementById('coin-result');
+  const face = heads ? 'Heads' : 'Tails';
+  const personal = G._onlineRoomCode || G.aiEnabled;
+  document.getElementById('coin-title').textContent = canChoose && personal
+    ? 'You won the flip' : winner + ' wins the flip!';
+  result.textContent = canChoose ? face + '. Choose your turn order.' : face + '. Waiting for turn order…';
+  window.renderJumpBallSubtitle?.(result);
 }
 
 function doCoinFlip() {
+  prepareOpeningFlip();
   const coin = document.getElementById('coin');
   const result = document.getElementById('coin-result');
   const btns = document.getElementById('coin-btns');
@@ -2381,7 +2447,7 @@ function doCoinFlip() {
   // with permanently disabled controls.
   btns.querySelectorAll('button').forEach(function(button){ button.disabled = false; });
   coin.className='coin coin-pending';
-  coin.innerHTML='?';
+  coin.innerHTML=renderCoinFace(true);
   result.textContent='';
   btns.style.display='none';
   if(G && G._onlineRoomCode){
@@ -2401,10 +2467,10 @@ function doCoinFlip() {
         coin.innerHTML = renderCoinFace(heads);
         G._coinWinner = heads ? 0 : 1;
         const winner = G.players[G._coinWinner]?.name || `Player ${G._coinWinner + 1}`;
-        result.textContent = `${heads ? 'Heads' : 'Tails'}. ${winner} wins the flip!`;
-      window.renderJumpBallSubtitle?.(result);
+
         const four=G._fourPlayerOnline;
         const canChoose=four?four.seatId===(G._coinWinner===1?3:four.alliedCaptainSeat??0):G._coinWinner===G._onlinePlayerIndex;
+        showOpeningResult(heads, winner, canChoose);
         if(canChoose){
           winnerText.textContent = ''; 
           btns.style.display = 'block';
@@ -2426,12 +2492,13 @@ function doCoinFlip() {
       coin.classList.remove('coin-pending');
       coin.innerHTML = renderCoinFace(heads);
       const winner = heads?G.players[0].name:G.players[1].name;
-      result.textContent=`${heads ? 'Heads' : 'Tails'}. ${winner} wins the flip!`;
-      window.renderJumpBallSubtitle?.(result);
+
       // heads = player 1 won the flip
       G._coinWinner = heads ? 0 : 1;
       // If AI won the flip, choose based on personality preference
-      if(G.aiEnabled && G._coinWinner===(G._fourPlayer?G.aiPlayer:1)){
+      const aiWon = G.aiEnabled && G._coinWinner===(G._fourPlayer?G.aiPlayer:1);
+      showOpeningResult(heads, winner, !aiWon);
+      if(aiWon){
         let aiGoesFirst = true;
         if(G._selectedAI) {
           // Personality-based preference

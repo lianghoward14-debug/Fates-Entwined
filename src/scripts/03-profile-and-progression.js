@@ -404,6 +404,7 @@ const TITLE_BG_PATH = n => FATE_BACKGROUND_URL(`optimized/backgrounds/titlscreen
 const INGAME_BG_PATH = n => FATE_BACKGROUND_URL(Number(n) === 1 ? 'ingamebackgrouds/igb1.png?v=bg20260705' : ([15,18,21,22,23,24].includes(Number(n)) ? `ingamebackgrouds/igb${n}.png` : `optimized/backgrounds/ingamebackgrouds_igb${n}.jpg`));
 const PFP_PATH = (n, shape='circle') => {
   const id = Math.max(1, parseInt(n, 10) || 1);
+  if(id === 167) return 'pfp/pfp-shizuku.png';
   if(id >= 154 && id <= 166) return `pfp/pfp${id}.png?v=20261211`;
   if(id >= 146 && id <= 153) return `pfp/pfp${id}.png?v=${id===151?'20261122-art-refresh':'20261122-new-cards'}`;
   if([126, 127, 133, 134, 135, 136, 137, 138, 139, 140, 143].includes(id)) return `pfp/pfp${id}.png?v=20261025-clean-crops`;
@@ -428,7 +429,7 @@ const SET_VOICELINE_PATH = name => {
   const path = `setvoicelines/${key}.${ext}`;
   return key === 'board22' ? path + '?v=audio20260831-mexico' : path;
 };
-const PFP_CATALOG_SIZE = 166;
+const PFP_CATALOG_SIZE = 180;
 const ALL_PFP_IDS = Array.from({length:PFP_CATALOG_SIZE}, (_,i)=>i+1);
 const DEFAULT_PROFILE_IMG = 'blank.png';
 
@@ -1623,15 +1624,15 @@ function saveCurrentDeckAsPreset() {
   openTitlePresetSaveDialog(deck);
 }
 
-function openTitlePresetSaveDialog(deck) {
+function openTitlePresetSaveDialog(deck, edit = null) {
   const deckCards = [...new Set(deck)].map(id=>CARDS.find(c=>c.id===id)).filter(Boolean);
   if(!deckCards.length){ toast('Add cards before saving'); return; }
-  const loaded = G._loadedPresetId && PRESET_DECKS[G._loadedPresetId] ? PRESET_DECKS[G._loadedPresetId] : null;
+  const loaded = edit?.preset ?? (G._loadedPresetId && PRESET_DECKS[G._loadedPresetId] ? PRESET_DECKS[G._loadedPresetId] : null);
   const defaultFace = (loaded?.faceCardId && deckCards.find(c=>c.id===loaded.faceCardId))
     || deckCards.filter(c=>c.type!=='Supporter').sort((a,b)=>(b.fate||0)-(a.fate||0))[0]
     || deckCards[0];
   let currentFace = defaultFace?.id || deckCards[0]?.id;
-  let currentDisplay = (loaded?.displayCardIds?.length
+  let currentDisplay = ((edit && Array.isArray(loaded?.displayCardIds)) || loaded?.displayCardIds?.length
     ? loaded.displayCardIds.map(id=>deckCards.find(c=>c.id===id)).filter(Boolean).map(c=>c.id)
     : deckCards.filter(c=>c.img).slice(0,5).map(c=>c.id)
   ).slice(0,5);
@@ -1639,7 +1640,7 @@ function openTitlePresetSaveDialog(deck) {
   const defaultDesc = loaded?.description || '';
   const defaultTheme = normalizeDeckTheme(loaded?.theme || 'Hybrid');
 
-  showModal('Save as Preset', '', []);
+  showModal(edit ? 'Edit Preset' : 'Save as Preset', '', []);
   const modalBox = document.querySelector('#modal .modal');
   if(modalBox) modalBox.classList.add('cdb-save-modal','title-preset-save-modal');
   const body = document.createElement('div');
@@ -1720,7 +1721,7 @@ function openTitlePresetSaveDialog(deck) {
       faceEl.dataset.cardId = c.id;
       faceEl.innerHTML = `${c.img?`<img src="${c.img}" alt="${escapeHtml(c.name)}">`:''}${c.id===currentFace?'<div class="fp-badge">FACE</div>':''}`;
       faceEl.title = c.name;
-      faceEl.onclick = ()=>{ currentFace = c.id; refreshPickerSelections(); renderPreview(); };
+      faceEl.onclick = ()=>{ currentFace = c.id; window.playSfx?.('cardPreview'); refreshPickerSelections(); renderPreview(); };
       faceGrid.appendChild(faceEl);
 
       const displayEl = document.createElement('div');
@@ -1731,10 +1732,10 @@ function openTitlePresetSaveDialog(deck) {
       displayEl.title = c.name;
       displayEl.onclick = ()=>{
         const idx = currentDisplay.indexOf(c.id);
-        if(idx >= 0) currentDisplay.splice(idx, 1);
+        if(idx>=0) { currentDisplay.splice(idx,1); window.playSfx?.('deckRemove'); }
         else {
           if(currentDisplay.length >= 5){ toast('Max 5 display cards'); return; }
-          currentDisplay.push(c.id);
+          currentDisplay.push(c.id); window.playSfx?.('deckAdd');
         }
         refreshPickerSelections();
         renderPreview();
@@ -1747,14 +1748,18 @@ function openTitlePresetSaveDialog(deck) {
 
   const acts = document.getElementById('modal-acts');
   acts.innerHTML='';
-  const cancel=document.createElement('button');cancel.className='btn sm';cancel.textContent='Cancel';cancel.onclick=closeModal;
+  const cancel=document.createElement('button');cancel.className='btn sm';cancel.textContent='Cancel';cancel.onclick=edit?.back || closeModal;
   const ok=document.createElement('button');ok.className='btn sm pri';ok.textContent='Save';
   ok.onclick=()=>{
     const n = document.getElementById('preset-name-inp').value.trim();
     const d = document.getElementById('preset-desc-inp').value.trim();
     const theme = normalizeDeckTheme(document.getElementById('preset-theme-inp')?.value || 'Hybrid');
     if(!n){toast('Please enter a preset name');return;}
-    const key = G._loadedPresetId || ('user_'+Date.now());
+    if(edit) {
+      edit.save({name:n,description:d,theme,faceCardId:currentFace,displayCardIds:currentDisplay.slice(0,5)});
+      return;
+    }
+    const key = (loaded && !loaded.builtin) ? G._loadedPresetId : ('user_'+Date.now());
     const existing = PRESET_DECKS[key] || {};
     PRESET_DECKS[key] = {
       ...existing,
@@ -1767,6 +1772,7 @@ function openTitlePresetSaveDialog(deck) {
     };
     G._loadedPresetId = key;
     savePresetsToStorage();
+    renderDBDeck();
     if(typeof playSfx==='function') playSfx(existing.name ? 'deckComplete' : 'starPlace');
     closeModal();
     toast((existing.name?'Updated ':'Saved ')+'preset "'+n+'"');
@@ -1774,7 +1780,7 @@ function openTitlePresetSaveDialog(deck) {
   acts.appendChild(cancel);
   acts.appendChild(ok);
   document.getElementById('modal').classList.add('on');
-  setTimeout(()=>document.getElementById('preset-name-inp').focus(),100);
+  setTimeout(()=>document.getElementById('preset-name-inp')?.focus(),100);
 }
 
 function showDeckOverwriteBanner(name, label) {
@@ -1872,32 +1878,8 @@ function loadPreset(p) {
   validIds.slice(0,40).forEach(id=>deck.push(id));
   if(G.dbCurrentPlayer===0) G.p1Deck=deck; else G.p2Deck=deck;
   G._loadedPresetId = p;
-  if(typeof playSfx==='function') playSfx('deckComplete');
-  renderDBCollection();
-  renderDBDeck();
+  renderDBDeck(true);
   toast('Loaded preset: '+preset.name);
-  // Show warning banner for built-in/starter presets that cannot be modified
-  if(preset.builtin){
-    showStarterDeckWarningBanner();
-  } else {
-    hideStarterDeckWarningBanner();
-  }
-}
-
-function showStarterDeckWarningBanner() {
-  hideStarterDeckWarningBanner();
-  const deckPanel = document.querySelector('#s-deck .db-deck, #s-deck .deck-panel, #s-deck .db-right');
-  if(!deckPanel) return;
-  const banner = document.createElement('div');
-  banner.id = 'starter-deck-warning';
-  banner.style.cssText = 'background:linear-gradient(90deg,rgba(201,168,76,.18),rgba(201,168,76,.08));border:1px solid rgba(201,168,76,.35);border-radius:6px;padding:.45rem .7rem;margin:0 0 .5rem;font-size:.62rem;color:#e8c84a;text-align:center;letter-spacing:.04em;font-family:"Cinzel",serif;';
-  banner.textContent = 'This is a default starter deck. Changes will not be saved to this preset, use "Save As New" to create an editable copy.';
-  deckPanel.insertBefore(banner, deckPanel.firstChild);
-}
-
-function hideStarterDeckWarningBanner() {
-  const existing = document.getElementById('starter-deck-warning');
-  if(existing) existing.remove();
 }
 
 function getOrderedPresetKeys() {
@@ -1937,8 +1919,12 @@ window.returnFromPresetOrderEditor = function(){
 
 window.closePresetOrderEditor = window.returnFromPresetOrderEditor;
 
+function builderPresetKeys(){
+  return getOrderedPresetKeys().filter(pid=>!PRESET_DECKS[pid]?.builtin);
+}
+
 window.movePresetOrder = function(pid, dir){
-  const keys = getOrderedPresetKeys();
+  const keys = _presetOrderReturnMode === 'overlay' ? getOrderedPresetKeys() : builderPresetKeys();
   const idx = keys.indexOf(pid);
   if(idx < 0) return;
   const swapIdx = idx + dir;
@@ -1951,93 +1937,14 @@ window.movePresetOrder = function(pid, dir){
 };
 
 function renderPresetOrderEditor() {
-  const ordered = getOrderedPresetKeys();
-  const body = document.createElement('div');
-  body.className = 'preset-order-editor';
-  if(!ordered.length){
-    body.innerHTML = `<div class="preset-order-empty">No presets available to reorder.</div>`;
-  } else {
-    body.innerHTML = `<p class="preset-order-help">Choose which presets appear first. Higher entries show up earlier in your deck selection screens.</p>`;
-    const list = document.createElement('div');
-    list.className = 'preset-order-list';
-    ordered.forEach((pid, index)=>{
-      const preset = PRESET_DECKS[pid];
-      const sampleIds = [...new Set(preset.ids)];
-      const sampleCards = sampleIds.map(id=>CARDS.find(c=>c.id===id)).filter(Boolean);
-      const hero = preset.faceCardId ? CARDS.find(c=>c.id===preset.faceCardId) : ([...sampleCards].sort((a,b)=>(b.fate||0)-(a.fate||0))[0] || sampleCards[0]);
-      const heroImg = hero?.img
-        ? (typeof getRuntimeCardImageSrc === 'function' ? getRuntimeCardImageSrc(hero.img, 'detail') : hero.img)
-        : '';
-      const heroFallbackImg = hero?.img && typeof getFullCardImageFallbackSrc === 'function' ? getFullCardImageFallbackSrc(heroImg) : heroImg;
-      const row = document.createElement('div');
-      row.className = 'preset-order-row';
-      row.innerHTML = `
-        <div class="preset-order-art">
-          ${heroImg ? `<img src="${escapeHtml(heroImg)}" data-full-src="${escapeHtml(heroFallbackImg)}" alt="${escapeHtml(hero.name)}" loading="eager" decoding="async" draggable="false" onerror="this.onerror=null;this.src=this.dataset.fullSrc||this.src;">` : ''}
-        </div>
-        <div class="preset-order-copy">
-          <div class="preset-order-name">${escapeHtml(preset.name)}</div>
-          <div class="preset-order-pos">Position ${index + 1}</div>
-        </div>`;
-      const moveWrap = document.createElement('div');
-      moveWrap.className = 'preset-order-actions';
-      const earlierBtn = document.createElement('button');
-      earlierBtn.className = 'btn sm';
-      earlierBtn.textContent = 'Earlier';
-      earlierBtn.disabled = index === 0;
-      earlierBtn.onclick = ()=>window.movePresetOrder(pid,-1);
-      const laterBtn = document.createElement('button');
-      laterBtn.className = 'btn sm';
-      laterBtn.textContent = 'Later';
-      laterBtn.disabled = index === ordered.length - 1;
-      laterBtn.onclick = ()=>window.movePresetOrder(pid,1);
-      moveWrap.appendChild(earlierBtn);
-      moveWrap.appendChild(laterBtn);
-      row.appendChild(moveWrap);
-      list.appendChild(row);
-    });
-    body.appendChild(list);
-  }
-  document.getElementById('modal-body').innerHTML = '';
-  document.getElementById('modal-body').appendChild(body);
-  document.getElementById('modal-title').textContent = 'Edit Preset Order';
-  const modalRoot = document.getElementById('modal');
-  modalRoot.classList.add('preset-order-modal');
-  const modalBox = modalRoot.querySelector('.modal');
-  if(modalBox){
-    modalBox.querySelectorAll('.preset-order-top-close').forEach(btn=>btn.remove());
-    const topClose = document.createElement('button');
-    topClose.type = 'button';
-    topClose.className = 'preset-order-top-close';
-    topClose.textContent = 'Close';
-    topClose.setAttribute('aria-label', 'Close preset order');
-    topClose.onclick = closeModal;
-    modalBox.appendChild(topClose);
-  }
-  const acts = document.getElementById('modal-acts');
-  acts.innerHTML = '';
-  const back = document.createElement('button');
-  back.className = 'btn sm';
-  back.textContent = 'Back';
-  back.onclick = window.returnFromPresetOrderEditor;
-  const close = document.createElement('button');
-  close.className = 'btn sm';
-  close.textContent = 'Close';
-  close.onclick = closeModal;
-  const done = document.createElement('button');
-  done.className = 'btn sm pri';
-  done.textContent = 'Done';
-  done.onclick = window.returnFromPresetOrderEditor;
-  acts.appendChild(back);
-  acts.appendChild(close);
-  acts.appendChild(done);
-  document.getElementById('modal').classList.add('on');
+  const keys = _presetOrderReturnMode === 'overlay' ? getOrderedPresetKeys() : builderPresetKeys();
+  showPresetSequence(true,keys,window.returnFromPresetOrderEditor);
 }
 
 // Visual preset browser — called from deck builder
 function browsePresets(page=0) {
   if(typeof resetModalChrome === 'function') resetModalChrome();
-  const keys = getOrderedPresetKeys();
+  const keys = builderPresetKeys();
   if(typeof window.renderDeckLibraryModal === 'function'){
     window.renderDeckLibraryModal(page, {
       source:'title',

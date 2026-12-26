@@ -8806,7 +8806,7 @@ function schedule(ac,out,id){
 }
 function play(id){
  const ac=getAudioCtx(),out=ac.createGain();
- out.gain.value=.72*(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1);
+ out.gain.value=(String(id)==='134'?1.8:.72)*(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1);
  out.connect(getSfxBus(ac).input);
  try{schedule(ac,out,id)}catch(e){out.disconnect();throw e}
  const timer=setTimeout(()=>out.disconnect(),3000);

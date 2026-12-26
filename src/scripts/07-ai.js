@@ -836,6 +836,7 @@ function aiGenerateAllMoves() {
   // 1. Supporter placements — prioritize contested row (1), then safe, then extra
   {
     const supporters = hand.filter(c=>{
+      if(c.id==='tok14') return false;
       const isSupporter = typeof isCardSupporterForRules === 'function' ? isCardSupporterForRules(c, cp) : c.type==='Supporter';
       const ignoresSetLimit = emeraldChildrenFreeSetLocal(c,cp) || !!c.counters?.chauffeurFreeSet || (typeof isAchillesAdaptiveToken === 'function' && isAchillesAdaptiveToken(c))
         || !!(G._linaFreeIids && G._linaFreeIids.has(c.iid));
@@ -3729,7 +3730,6 @@ function aiDeepEval(move) {
 
 let _aiPickerPage = 0;
 const AI_DIVISIONS = ['Footman','Captain-Officer','Lieutenant at Arms','Sergeant of the Guard','Commander-General','High Marshall'];
-const _aiPickerHtmlCache = new Map();
 let _aiPickerWarmupPromise = null;
 let _aiPickerUseDefaultFateMultiplier = false;
 
@@ -3761,78 +3761,144 @@ function aiPickerDisplayRank(ai){
   return ai?.rank || ai?.defaultRank || (typeof getRank === 'function' ? getRank(aiPickerDisplayElo(ai)).name : '');
 }
 
-function buildAIDifficultyPickerHtml(page) {
-  const targetPage = Math.max(0, Math.min(Number(page) || 0, AI_DIVISIONS.length-1));
-  const cacheKey = targetPage + ':' + (aiPickerUsesDefaultValues() ? 'default' : 'live');
-  if(_aiPickerHtmlCache.has(cacheKey)) return _aiPickerHtmlCache.get(cacheKey);
-  const rank = AI_DIVISIONS[targetPage];
-  const opponents = AI_OPPONENTS.filter(a=>aiPickerDisplayRank(a)===rank);
-  let html = `
-    <div class="ai-picker-header">
-      <div class="ai-picker-title-row">
-        <div class="ai-picker-title">Choose Opponent</div>
-        <button class="btn sm ai-picker-back" onclick="closeAllOverlays()">Back</button>
+function buildAIDifficultyPickerHtml(page, count) {
+  const rank = AI_DIVISIONS[page];
+  const diamond = '<svg aria-hidden="true" width="28" height="18" viewBox="0 0 28 18" fill="none"><path d="M14 1l7 8-7 8-7-8zM0 9h7m14 0h7" stroke="currentColor"/><path d="M14 5l3 4-3 4-3-4z" fill="currentColor"/></svg>';
+  const arrow = '<svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none"><path d="M12 3l-7 7 7 7M5 10h14" stroke="currentColor" stroke-width="1.5"/></svg>';
+  const tabs = AI_DIVISIONS.map((name, i) => {
+    const tier = getAIDivisionRankData(name);
+    return `
+      <button type="button" data-rank="${i}" title="${escapeHtml(name)}" aria-label="${escapeHtml(name)}"
+        style="--rank-color:${tier.color};--rank-bg:${tier.bg}"
+        aria-pressed="${page === i}">${renderRankIconMark(tier, 'lg')}</button>`;
+  }).join('');
+  return `
+    <section class="rival-carousel" aria-labelledby="rival-title" tabindex="-1">
+      <div class="rival-header">
+        <button type="button" class="rival-back" data-back>${arrow}Back</button>
+        <div class="rival-title"><span></span>${diamond}<h1 id="rival-title">Choose Opponent</h1>${diamond}<span></span></div>
       </div>
-    </div>`;
-  if(opponents.length){
-    const rankData = getAIDivisionRankData(rank);
-    html += `
-      <div class="ai-division-hero" style="--ai-rank-color:${rankData.color};--ai-rank-bg:${rankData.bg};">
-        <button class="btn sm ai-division-nav ai-division-prev" onclick="showAIDifficultyPicker(${targetPage-1})" ${targetPage<=0?'disabled':''}>Prev</button>
-        <div class="ai-division-rank-card">
-          <div class="ai-division-rank-badge">
-            <span style="line-height:0;">${renderRankBadge(rankData.minElo || opponents[0].elo,'lg')}</span>
-          </div>
-          <div class="ai-division-meta">${getAIDivisionEloRange(rank)} ELO · ${opponents.length} opponent${opponents.length!==1?'s':''}</div>
+      <div class="rival-showcase">
+        <div class="rival-crest">
+          <div class="rival-badge">${renderRankBadge(getAIDivisionRankData(rank).minElo || 600,'lg')}</div>
+          <span class="rival-meta">${getAIDivisionEloRange(rank).replace('-','–')} ELO &nbsp; · &nbsp; ${count} opponent${count===1?'':'s'}</span>
         </div>
-        <button class="btn sm ai-division-nav ai-division-next" onclick="showAIDifficultyPicker(${targetPage+1})" ${targetPage>=AI_DIVISIONS.length-1?'disabled':''}>Next</button>
+        ${count ? `
+          <div class="rival-orbit" role="group" aria-label="Opponents"></div>
+          <div class="rival-info" aria-live="polite" aria-atomic="true">
+            <h2></h2><div class="rival-trim"><span class="rival-elo"></span></div><p></p>
+          </div>
+          <button type="button" class="rival-play" data-play>Play</button>`
+          : '<p class="rival-empty">No AI opponents found for this division.</p>'}
       </div>
-      <p class="ai-picker-subcopy">Page through the rank banners and pick the AI you want to face.</p>
-      <div class="ai-opponent-list">`;
-    opponents.forEach(opp=>{
-      const displayElo = aiPickerDisplayElo(opp);
-      const aiIndex = AI_OPPONENTS.indexOf(opp);
-      const avatar = opp.img
-        ? '<div class="ai-avatar ai-avatar-lg"><img src="'+opp.img+'" alt="" loading="eager" decoding="async" draggable="false" onerror="this.style.display=&quot;none&quot;"></div>'
-        : '<div class="ai-avatar ai-avatar-lg"><span style="font-size:1.25rem;opacity:.72;font-family:Cinzel,serif;">AI</span></div>';
-      html += '<div class="ai-diff-option" data-ai-index="'+aiIndex+'">'
-        + avatar
-        + '<div style="flex:1;min-width:0;"><div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;"><span style="font-family:Cinzel,serif;font-size:1.02rem;color:var(--gold);font-weight:800;letter-spacing:.03em;">'+escapeHtml(opp.name)+'</span><span class="ai-opponent-elo" style="font-family:Cinzel,serif;font-size:.66rem;color:'+rankData.color+';background:'+rankData.bg+';padding:.14rem .45rem;border-radius:999px;border:1px solid '+rankData.color+'40;">'+displayElo+' ELO</span></div><div class="ai-opponent-desc" style="font-size:.79rem;color:var(--text);font-style:italic;margin-top:.22rem;line-height:1.42;opacity:.92;">'+escapeHtml(opp.desc)+'</div></div>'
-        + '<button class="btn sm pri ai-pick-btn" type="button" data-ai-index="'+aiIndex+'" style="flex-shrink:0;">Play</button></div>';
-    });
-    html += '</div>';
-  } else {
-    html += '<div style="text-align:center;color:var(--dim);padding:2rem 0;">No AI opponents found for this division.</div>';
-  }
-  _aiPickerHtmlCache.set(cacheKey, html);
-  return html;
+      <nav class="rival-switch" aria-label="AI divisions">
+        <button type="button" class="rival-step" data-rank="${page-1}" data-step="prev" ${page===0?'disabled':''}>${arrow}Prev</button>
+        <div class="rival-rule"></div><div class="rival-ranks">${tabs}</div><div class="rival-rule"></div>
+        <button type="button" class="rival-step" data-rank="${page+1}" data-step="next" ${page===AI_DIVISIONS.length-1?'disabled':''}>Next${arrow}</button>
+      </nav>
+    </section>`;
 }
 
-function bindAIDifficultyPickerEvents() {
-  document.querySelectorAll('.ai-diff-option').forEach(el=>{
-    el.onmouseenter = ()=>{
-      if(window.__fateMenusWarmed || window.__fateStartupWarmupActive) return;
-      el.style.borderColor='var(--gold)';
-      el.style.background='rgba(201,168,76,.1)';
-      el.style.transform='translateX(3px)';
+// Keep the rank and selection separate. The number of rivals in a live rank
+// can change with ELO, so never assume five entries or repeat a portrait.
+function renderAIRivalDivision(panel, page) {
+  _aiPickerPage = page;
+  const opponents = AI_OPPONENTS.filter(ai => aiPickerDisplayRank(ai) === AI_DIVISIONS[page]);
+  const count = opponents.length;
+  panel.innerHTML = buildAIDifficultyPickerHtml(page, count);
+  const orbit = panel.querySelector('.rival-orbit');
+  const info = panel.querySelector('.rival-info');
+  const play = panel.querySelector('[data-play]');
+  let selected = 0;
+
+  function focusRival(index, animate) {
+    selected = (index + count) % count;
+    const opponent = opponents[selected];
+    const oldRects = new Map();
+    if(animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for(const node of orbit.children) oldRects.set(node.dataset.rival, node.getBoundingClientRect());
+    }
+    const visible = Math.min(count, 5);
+    const left = Math.floor(visible / 2);
+    const portraits = [];
+    for(let offset = -left; offset < visible-left; offset++) {
+      const i = (selected + offset + count) % count;
+      const ai = opponents[i];
+      const name = escapeHtml(ai.name);
+      const image = ai.img ? `<img src="${escapeHtml(ai.img)}" alt="" draggable="false">` : 'AI';
+      portraits.push(`<button type="button" data-rival="${i}" data-distance="${Math.abs(offset)}"
+        title="${name}" aria-label="${name}" aria-pressed="${offset===0}">
+        <span class="rival-face">${image}</span></button>`);
+    }
+    orbit.innerHTML = portraits.join('');
+    info.querySelector('h2').textContent = opponent.name;
+    info.querySelector('.rival-elo').textContent = aiPickerDisplayElo(opponent) + ' ELO';
+    info.querySelector('p').textContent = opponent.desc || '';
+    play.setAttribute('aria-label', 'Play against ' + opponent.name);
+    for(const node of orbit.children) {
+      if(!oldRects.size) break;
+      const from = oldRects.get(node.dataset.rival);
+      const to = node.getBoundingClientRect();
+      const dx = from ? from.left - to.left + (from.width - to.width)/2 : 0;
+      // Fade a wrapping portrait in at the edge instead of crossing the full row.
+      const start = !from || !to.width || Math.abs(dx) > orbit.clientWidth/2
+        ? {opacity:0, transform:'scale(.88)'}
+        : {transform:`translateX(${dx}px) scale(${from.width/to.width})`};
+      node.animate([start, {transform:'none',opacity:1}], {duration:230,easing:'cubic-bezier(.2,.78,.2,1)'});
+    }
+  }
+
+  function selectRival(index) {
+    if(count < 2 || index === selected) return;
+    playMenuSfx();
+    focusRival(index, true);
+    orbit.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  }
+
+  if(count) {
+    focusRival(0, false);
+    let start;
+    orbit.ontouchstart = e => { start = e.touches.length === 1 ? e.touches[0] : null; };
+    orbit.ontouchend = e => {
+      if(!start || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - start.clientX;
+      const dy = e.changedTouches[0].clientY - start.clientY;
+      start = null;
+      if(Math.abs(dx) > Math.max(32, Math.abs(dy))) {
+        if(e.cancelable) e.preventDefault();
+        selectRival(selected + (dx < 0 ? 1 : -1));
+      }
     };
-    el.onmouseleave = ()=>{
-      el.style.borderColor='var(--border)';
-      el.style.background='rgba(0,0,0,.3)';
-      el.style.transform='none';
-    };
-    el.onclick = (e)=>{
-      const btn = e.target.closest('.ai-pick-btn');
-      const host = e.currentTarget;
-      const idx = parseInt((btn?.dataset.aiIndex || host.dataset.aiIndex || '-1'), 10);
-      if(Number.isInteger(idx) && idx >= 0) pickAIOpponentByIndex(idx);
-    };
-  });
+  }
+  panel.onkeydown = e => {
+    if(!count || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    selectRival(selected + (e.key === 'ArrowRight' ? 1 : -1));
+  };
+  panel.onclick = e => {
+    const button = e.target.closest('button');
+    if(!button || button.disabled) return;
+    if(button.hasAttribute('data-rival')) {
+      selectRival(Number(button.dataset.rival));
+    } else if(button.hasAttribute('data-rank')) {
+      const rank = Number(button.dataset.rank);
+      if(rank === page) return;
+      playMenuSfx();
+      renderAIRivalDivision(panel, rank);
+      const step = button.dataset.step && panel.querySelector(`[data-step="${button.dataset.step}"]:enabled`);
+      (step || panel.querySelector('.rival-ranks [aria-pressed="true"]')).focus({preventScroll:true});
+    } else if(button === play) {
+      playMenuSfx();
+      pickAIOpponentByIndex(AI_OPPONENTS.indexOf(opponents[selected]));
+    } else if(button.hasAttribute('data-back')) {
+      playMenuSfx();
+      closeAllOverlays();
+    }
+  };
 }
 
 function warmAIDifficultyPickerAssets() {
   if(_aiPickerWarmupPromise) return _aiPickerWarmupPromise;
-  for(let page = 0; page < AI_DIVISIONS.length; page++) buildAIDifficultyPickerHtml(page);
   const sources = Array.from(new Set((AI_OPPONENTS || []).map(ai => ai && ai.img).filter(Boolean)));
   _aiPickerWarmupPromise = Promise.all(sources.map(src => new Promise(resolve => {
     const img = new Image();
@@ -3869,12 +3935,14 @@ function showAIDifficultyPicker(page=_aiPickerPage, options={}) {
   } else {
     _aiPickerUseDefaultFateMultiplier = false;
   }
-  _aiPickerPage = Math.max(0, Math.min(page, AI_DIVISIONS.length-1));
   const panel = document.getElementById('difficulty-panel');
-  panel.innerHTML = buildAIDifficultyPickerHtml(_aiPickerPage);
+  panel.classList.add('rival-panel');
+  renderAIRivalDivision(panel, Math.max(0, Math.min(Math.trunc(page) || 0, AI_DIVISIONS.length-1)));
   const overlay = document.getElementById('s-difficulty-overlay');
   overlay.classList.add('on','no-edge-corners-modal');
-  bindAIDifficultyPickerEvents();
+  if(!window.__fateStartupWarmupActive) {
+    panel.querySelector('.rival-carousel').focus({preventScroll:true});
+  }
 }
 
 function pickAIOpponentByIndex(aiIndex) {
@@ -5118,7 +5186,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       const added = typeof grantWojciechPierogiCounters === 'function' ? grantWojciechPierogiCounters(cp, count, inst) : 0;
       inst.effectUsedInitial = true;
       inst._effectTurnLocked = true;
-      log('p2','AI: Wojciech created ' + added + ' Pierogi Counter' + (added === 1 ? '' : 's'));
+      log('p2','AI: Wojciech created ' + added + ' Pierogi Token' + (added === 1 ? '' : 's'));
       break;
     }
     case '111':

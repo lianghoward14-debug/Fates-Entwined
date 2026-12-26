@@ -68,7 +68,7 @@ assert(subscription.indexOf('this.publish(change.type)') < subscription.indexOf(
   'authoritative state must publish before morale/event presentation listeners run');
 assert.match(authorityScreen, /syncTurnTimer\(view\)[\s\S]*autoEndTimedOutTurn\(\)/,
   'the authoritative single-player screen must own the local player timeout');
-assert.match(authorityScreen, /this\.view\.legalCommands\?\.find\(item=>item\.type === 'END_TURN'\)/,
-  'the player timeout must submit only an engine-legal END_TURN command');
+assert.match(authorityScreen,/autoEndTimedOutTurn\(\)\{[\s\S]{0,500}type:'END_TURN',payload:\{expirePickers:true\}/,
+  'the authoritative timeout must expire a pending picker through END_TURN');
 
 console.log('turn-end ownership smoke test passed');

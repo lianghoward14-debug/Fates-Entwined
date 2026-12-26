@@ -1,7 +1,7 @@
 const LANDSCAPE_RULES = Object.freeze({
   igb1:{kind:'NO_EFFECT'},
   igb2:{kind:'TURN_CONSOLIDATION_REWARD', resolutionTurn:14, amount:24},
-  igb3:{kind:'CONSOLIDATION_ZONE_FATE_BONUS', amount:4, beforeTurn:10},
+  igb3:{kind:'CONSOLIDATION_ZONE_FATE_BONUS', amount:4, beforeTurn:13},
   igb4:{kind:'CONSOLIDATION_MORALE_COST', amount:8},
   igb5:{kind:'LEADER_SET_FATE_BONUS', amount:2},
   igb6:{kind:'SEARCH_EFFECT_BONUS_SUPPORTER'},

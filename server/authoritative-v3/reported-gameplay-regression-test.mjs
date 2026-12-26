@@ -128,7 +128,7 @@ for(const id of ['09','28','70','74','79','91','98','92']){
 }
 // Leaving spectating must clear a stale flag even after another path changed the role.
 const spectatorGame={_isSpectator:true,_onlineRole:'guest',_onlinePlayerIndex:1,viewerPlayerIndex:1,localPlayerIndex:1};
-const spectatorContext={getFateGameState:()=>spectatorGame,document:{getElementById:()=>null},
+const spectatorContext={clearWarfrontSpectatorLabels:()=>{},getFateGameState:()=>spectatorGame,document:{getElementById:()=>null},
  spectatorGeneration:7,spectatorPollTimer:123,clearTimeout:()=>{},spectatingMatchId:'old-match',unmountGameScreen:()=>{},
  state:{},revision:5,stateHash:'old',playerIndex:1,legalCommands:[],privateActionCards:[],presentationBatch:{}};
 vm.createContext(spectatorContext);

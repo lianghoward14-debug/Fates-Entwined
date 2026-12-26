@@ -63,8 +63,9 @@
 
 /* Keep the board below the artwork and the dialogue legible to the last frame. */
 .activation-dialogue-shade{display:none}
-body:has(> .activation-dialogue) > .fate-activation-center-vignette,
-body:not(:has(> .fate-activation-center-vignette)) > .activation-dialogue-shade:has(+ .activation-dialogue){
+/* The cut timers own these layers, even when input clears the subtitle. */
+body > .fate-activation-center-vignette,
+body:not(:has(> .fate-activation-center-vignette)) > .activation-dialogue-shade:not(:has(~ .activation-dialogue-shade)){
   display:block;position:fixed;inset:0;pointer-events:none;z-index:12000;
   animation:none;
   background:radial-gradient(ellipse 72% 61% at 50% 41%,rgba(4,7,14,.49),rgba(2,4,10,.68) 66%,rgba(1,2,7,.84));

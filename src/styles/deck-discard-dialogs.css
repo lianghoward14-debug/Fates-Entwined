@@ -1,3 +1,60 @@
+/* The builder is in a shadow root, but Deck Rules uses the shared game dialog. */
+html body #modal .modal:has(.deck-rules) {
+  --rules-gold:#efce86;
+  --rules-line:#e3c28250;
+  display:flex!important; flex-direction:column;
+  width:min(620px,calc(100vw - 32px))!important; max-width:none!important;
+  height:auto!important; max-height:calc(100dvh - 32px)!important;
+  padding:clamp(18px,3.5vh,32px) clamp(20px,4vw,38px) 24px!important;
+  border:1px solid #b89451!important; border-radius:7px!important;
+  background:radial-gradient(ellipse at top,#1e2939,transparent 75%),#080d16!important;
+  box-shadow:0 20px 75px #000a,inset 0 0 0 4px #0b0f19,inset 0 0 0 5px #ac874d60!important;
+}
+html body #modal .modal:has(.deck-rules)::before,
+html body #modal .modal:has(.deck-rules)::after,
+html body #modal .modal:has(.deck-rules) .fate-svg-corners {display:none!important}
+html body #modal .modal:has(.deck-rules) #modal-title {
+  display:flex!important;align-items:center;justify-content:center;gap:20px;
+  font:700 clamp(21px,4vw,28px)/1.15 'Cinzel',serif!important;
+  color:#ffe7ae!important;letter-spacing:.04em!important;
+  border:0!important;background:none!important;padding:0!important;margin:0 0 22px!important;
+}
+html body #modal .modal:has(.deck-rules) #modal-title::before,
+html body #modal .modal:has(.deck-rules) #modal-title::after {
+  content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--rules-gold));
+}
+html body #modal .modal:has(.deck-rules) #modal-title::after {transform:scaleX(-1)}
+html body #modal .modal:has(.deck-rules) #modal-body {
+  min-height:0;max-height:none!important;overflow-y:auto!important;
+  margin:0!important;padding:0!important;text-align:left;
+}
+#modal .deck-rules {
+  color:#f7eede;font:400 clamp(17px,2vw,20px)/1.35 'Crimson Pro',Georgia,serif;
+}
+#modal .deck-rules dl {margin:0;border-block:1px solid var(--rules-line)}
+#modal .deck-rules dl > div {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 5px;
+}
+#modal .deck-rules dl > div + div {border-top:1px solid #ffffff14}
+#modal .deck-rules dt {display:flex;align-items:center;gap:12px}
+#modal .deck-rules dt svg {flex:none;color:var(--rules-gold)}
+#modal .deck-rules dd {margin:0;text-align:right;font-weight:600;color:var(--rules-gold)}
+#modal .deck-rules h3 {
+  font:650 16px/1.25 'Cinzel',serif;letter-spacing:.05em;color:var(--rules-gold);margin:22px 0 8px;
+}
+#modal .deck-rules p {margin:6px 0 0;text-wrap:pretty}
+#modal .deck-rules .collection-limit {margin:12px 0 0;font-style:italic;color:#d3c9b5}
+html body #modal .modal:has(.deck-rules) #modal-acts {
+  justify-content:center!important;background:none!important;
+  margin:22px 0 0!important;padding:0!important;border:0!important;
+}
+html body #modal .modal:has(.deck-rules) #modal-acts .btn {
+  min-width:140px;min-height:40px;background:#0b111c!important;
+  border:1px solid #bb995a!important;border-radius:4px!important;color:#ffe7ae!important;
+  font:650 16px/1.2 'Cinzel',serif!important;
+}
+html body #modal .modal:has(.deck-rules) #modal-acts .btn:hover {background:#322a1d!important}
+
 /* Keep these dialogs independent of the shared picker's fixed canvas heights. */
 html body #modal .modal.remaining-deck-modal {
   display:flex!important; flex-direction:column!important;
@@ -158,4 +215,23 @@ html body #modal .modal:has(.sc-category-window) #modal-acts .btn{border-radius:
  html body #modal .sc-category-intro h3{font-size:18px!important;margin:3px 0!important}
  html body #modal .modal:has(.sc-category-window) #modal-title{margin-bottom:8px!important;padding:6px 10px!important}
  html body #modal .modal:has(.sc-category-window) #modal-acts{margin-top:8px!important;padding-top:8px!important}
+}
+
+/* Compact only short or narrow viewports. Keep the footer outside the scroll region. */
+@media (max-height:940px), (max-width:800px){
+ html body #modal .modal:has(.sc-category-window) #modal-body{overflow-y:auto!important;overscroll-behavior:contain}
+ html body #modal .sc-category-grid{gap:6px!important}
+ html body #modal .sc-category{height:clamp(62px,calc(20dvh - 55px),116px)!important;padding:4px!important;gap:3px!important}
+}
+@media (max-height:760px), (max-width:800px){
+ html body #modal .sc-category>span:not(.sc-category-icon){display:none!important}
+ html body #modal .sc-category-intro>span{display:none!important}
+ html body #modal .sc-category-intro h3{font-size:18px!important;margin:3px 0!important}
+ html body #modal .modal:has(.sc-category-window){padding:12px!important}
+ html body #modal .modal:has(.sc-category-window) #modal-title{margin-bottom:6px!important;padding:5px!important}
+ html body #modal .modal:has(.sc-category-window) #modal-acts{margin-top:6px!important;padding-top:6px!important}
+}
+@media (max-width:800px){
+ html body #modal .sc-category{height:clamp(38px,calc(14dvh - 40px),90px)!important;gap:1px!important}
+ html body #modal .sc-category-icon,html body #modal .sc-category-icon svg{height:19px!important;min-height:19px;width:19px!important}
 }

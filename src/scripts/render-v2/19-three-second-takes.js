@@ -12369,21 +12369,89 @@ function schedule(ac,out,id){
  }
 }
 const extra=new Set(["17","29","35","36","39","41","46","51","61","66","67","85","88","89","90","100","101","102"]);
-const active=(id,ms=window.FateCutTiming?.ms)=>ms===3000&&approved.has(id);
-function play(id){
+approved.add("bh21");
+function drawSandVeil(ctx,t){
+const c=ctx,P=Math.PI,T=P*2,S=Math.sin,cl=x=>Math.max(0,Math.min(1,x)),e=(a,b)=>{let p=cl((t-a)/b);return p*p*(3-2*p)},pop=a=>1-(1-cl((t-a)/.28))**3+S(P*cl((t-a)/.28))*.13
+
+c.save();c.translate(350,215);c.lineJoin='round';c.lineCap='round';c.globalAlpha=e(0,.08)*(1-e(1.367,.133))
+const A=(x,y,r,s,f)=>{if(!s)return;c.save();c.translate(x,y);c.rotate(r);c.scale(s,s);f();c.restore()},N=(n,f)=>{for(let j=0;j<n;j++)f(j,T*j/n)},
+path=(d,f,l,w=2)=>{let p=typeof d==='string'?new Path2D(d):d;if(f){c.fillStyle=f;c.fill(p)}if(l){c.lineWidth=w;c.strokeStyle=l;c.stroke(p)}},O=(x,y,r,f,l,w=2)=>{let d=new Path2D();d.arc(x,y,r,0,T);path(d,f,l,w)},
+glow=(x,y,r,h)=>{let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,h+'77');g.addColorStop(1,h+'00');O(x,y,r,g)},gold='#ffcf77',iv='#fff2c3';
+const u=pop(.09),w=S(T*t),line=(d,h=iv,b=1.8)=>path(d,null,h,b),fade=(p,f)=>{c.save();c.globalAlpha*=cl(p);f();c.restore()};
+const sand="#f1bd65",r=40,x=148,y=-50-53*(1-(1-cl((t-.05)/.55))**3)+6;
+ function dune(){A(x,y,0,u,()=>{
+ glow(0,0,r*2.1,sand)
+ N(10,(j,a)=>A(0,0,a+.17*w,pop(.1+.014*j),()=>{
+ const len=17;
+ line('M0 '+(r+10)+'v'+len,gold,2.6)
+ }))
+ O(0,0,r+5,null,gold,1.4)
+ let g=c.createLinearGradient(0,-r,0,r);g.addColorStop(0,iv);g.addColorStop(1,'#efad42')
+ O(0,0,r,g,iv)
+
+ })
+
+}
+dune();
+// Open crest strokes only. Each curve has its own reveal and tapered ends.
+function stroke(d,delay,width=2.8,h=iv,reverse=false,opacity=1){
+ const m=e(delay,.41);if(!m)return;
+ const p=new Path2D(d),g=c.createLinearGradient(-300,0,300,0);
+ for(const [v,a] of [[0,'00'],[.15,'ff'],[.82,'ff'],[1,'00']])g.addColorStop(v,h+a);
+ c.save();c.globalAlpha*=opacity;c.lineWidth=width;c.strokeStyle=g;
+ c.setLineDash([920*m,920]);c.lineDashOffset=reverse?920*m-920:0;
+ c.shadowColor=h+'66';c.shadowBlur=4;c.stroke(p);c.restore()
+}
+const layers=[[ -86,-45,222,78,183,54],[105,8,411,96,209,74],[10,98,295,67,269,52]];
+layers.forEach(([x0,y0,width,h,l,b],j)=>{
+ const delay=.025+j*.126, u=e(delay,.47);
+ if(!u)return;
+ const x=x0-18*(1-u)+1.6*S(3*t+j),y=y0+7*(1-u);
+ const front=j===layers.length-1;
+ const curl=.72;
+ c.save();
+ const lip='M'+[x-width,y+h]+' C'+[x-width*.45,y+h*.95,x-width*.30,y,x,y]+' C'+[x+l*.21,y,x+l*.24,y+b*.86,x+l,y+b];
+ c.save();c.globalCompositeOperation='destination-out';c.globalAlpha*=e(delay,.24);
+ c.fill(new Path2D(lip+' L'+[x+l,209]+' L'+[x-width,209]+' Z'));c.restore();
+ stroke(lip,delay,front?3.5:2.8,front?iv:j===0?sand:gold,false,j===0?.84:1);
+ for(let k=0;k<=5;k++){
+  const p=new Path2D();
+  for(let n=0;n<=26;n++){
+   const f=.055*k+(.99-.14*k)*n/26,v=1-f;
+   const pt=[x-Math.min(l*curl,width*.49)*(.03*f*v*v+.20*v*f*f+f**3)+13*k*f,y+Math.min(b,h*.70)*(1.05*f*v*v+2.68*v*f*f+1.09*f**3)-k*f*1.5];
+   if(n)p.lineTo(...pt);else p.moveTo(...pt);
+  }
+  stroke(p,delay+.145,k?1.35:2.35,k?gold:iv,false,k?.66-.086*k:.94)
+ }
+ for(let k=0;k<3;k++){
+   const sx=x-width*(.24+k*.053),sy=y+h*(.38+k*.133);
+   stroke('M'+[sx,sy]+' q'+[width*.08,-h*.15,width*(.14+.025*k),-h*.19],delay+.21,1.35,sand,false,.59-.1*k);
+ }
+ fade(e(delay+.18,.2),()=>N(52,n=>{
+   const a=(n*.618+t*(.68+.1*(n%4)))%1;
+   fade(S(P*a)**2*.85,()=>O(x-16+a*(76+11*(n%6)),y+3-((n%7)*2.6+4)*S(P*a)+a*a*9,.65+n%4*.25,iv))
+ }));
+ c.restore();
+});
+c.restore()
+}
+const active=(id,ms=window.FateCutTiming?.ms)=>id==='bh21'||(ms===3000&&approved.has(id));
+function play(id,duration=window.FateCutTiming?.ms){
  const volume=(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1)*.63;
- if(id==='07'||id==='30'){
-  const audio=new Audio(id==='07'?'assets/maja-dust-wake.wav':'assets/santiago-contact.wav');
+ if(id==='bh21'||id==='07'||id==='30'){
+  const audio=new Audio(id==='bh21'?'assets/oktai-sand-veil.wav':id==='07'?'assets/maja-dust-wake.wav':'assets/santiago-contact.wav');
+  if(id==='bh21')audio.playbackRate=3000/(duration||3000);
   audio.volume=Math.min(1,volume);audio.play().catch(()=>{});
   return {stop(){audio.pause()},finish(){}};
  }
  const ac=getAudioCtx(),out=ac.createGain();
- out.gain.value=volume;out.connect(getSfxBus(ac).input);
+ out.gain.value=volume*(String(id)==='134'?2.5:1);out.connect(getSfxBus(ac).input);
  try{schedule(ac,out,id)}catch(e){out.disconnect();console.warn('Cinematic sound',id,e);return original.play(id)}
  const timer=setTimeout(()=>out.disconnect(),4400);
  return {stop(){clearTimeout(timer);out.disconnect()},finish(){}};
 }
 function draw(c,id,t){
+ if(id==='bh21')return drawSandVeil(c,t*1.5);
  if(!active(id))return original.draw(c,id,t);
  if(finalCuts.ids.includes(id))return finalCuts.draw(c,id,t*1.5);
  (firstIds.has(id)?first:revised).draw(c,id,t*1.5);

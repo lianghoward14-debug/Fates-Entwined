@@ -291,6 +291,7 @@ export function legalCommandTemplates(state, playerIndex){
     }
   }
   for(const card of state.players[player].hand){
+    if(card.id==='tok14') continue;
     if(card.counters?.whisperLandscapeToken === true || card.counters?.fishCounter === true){
       for(const destination of openBoardDestinations(state, candidate=>{
         const owner = rowOwner(state, candidate.z, candidate.r);
@@ -343,6 +344,7 @@ export function legalCommandTemplates(state, playerIndex){
   }
   const setDestinations = openBoardDestinations(state, destination=>ownSetDestination(state, player, destination));
   for(const card of state.players[player].hand){
+    if(card.id==='tok14') continue;
     if(card.counters?.adaptiveToken === true) continue;
     if(String(card.type || '') !== 'Supporter' || (Number(card.cost || 0) !== 0 && !card.counters?.chauffeurFreeSet)) continue;
     if(Number(state.supportersSetForCapThisTurn?.[player] || 0) >= MAX_SUPPORTERS_SET_PER_TURN) break;
@@ -363,6 +365,7 @@ export function legalCommandTemplates(state, playerIndex){
   }
   const moraleAllowsConsolidation = moraleConsolidationsUsed(state, player) < moraleConsolidationLimit(state, player);
   for(const card of state.players[player].hand){
+    if(card.id==='tok14') continue;
     if(card.counters?.whisperLandscapeToken || card.counters?.fishCounter || card.statuses?.includes('CANNOT_CONSOLIDATE')) continue;
     if(!moraleAllowsConsolidation) continue;
     if(String(card.type || '') === 'Supporter') continue;

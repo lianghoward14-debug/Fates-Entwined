@@ -10,9 +10,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#06080e">
 <link rel="icon" href="blank.png">
-  <link rel="stylesheet" href="src/styles/game.css?v=2026083002">
+  <link rel="stylesheet" href="src/styles/game.css?v=static-halo1">
 <link rel="stylesheet" href="src/styles/99-ui-final.css?v=20261024-booster4b">
-<link rel="stylesheet" href="src/styles/zz-codex-last.css?v=supporter-fx-1218">
+<link rel="stylesheet" href="src/styles/zz-codex-last.css?v=grid-opacity1">
+<link rel="stylesheet" href="src/styles/ai-portrait-carousel.css?v=portrait-carousel3">
 <link rel="stylesheet" href="src/styles/profile-view-v2.css?v=2026092901">
 <link rel="stylesheet" href="src/styles/ledger-archive.css?v=20261014-oligarch-opening">
 <link rel="stylesheet" href="src/styles/profile-picker-performance.css?v=1788280003">
@@ -21,9 +22,9 @@
 <link rel="stylesheet" href="src/styles/challenger-lore.css?v=1783060000">
 <link rel="stylesheet" href="src/styles/desktop-updater.css?v=1784163601">
 <link rel="stylesheet" href="src/styles/button-line-cleanup.css?v=1784359003">
-<link rel="stylesheet" href="src/styles/endgame.css?v=20260912-rank-panel-fit">
+<link rel="stylesheet" href="src/styles/endgame.css?v=20261224-rank-wrap">
 <link rel="stylesheet" href="src/styles/challenger-war-event.css?v=20260918-portrait-safe-color">
-<link rel="stylesheet" href="src/styles/challenger-war-event-final.css?v=20261123-result-star-breakdown">
+<link rel="stylesheet" href="src/styles/challenger-war-event-final.css?v=war-record-portraits-1">
 <!-- The match shell is intentionally loaded last. It is a reversible, single
      authority layer; fateMatchUI=0 restores the retained legacy match UI. -->
 <link rel="stylesheet" href="src/styles/zzzzzzzzzzzzzzzzzzzzzzz-match-ui-svg-v20.css?v=20261007-twilight-recovery">
@@ -42,7 +43,10 @@
 <script defer src="src/scripts/53-chinese.js?v=2026122102-helena"></script>
 <script defer src="src/scripts/53-caribbea-translations.js?v=20261024-booster4"></script>
 <script defer src="src/scripts/53-recent-card-translations.js?v=20261123-emerald-targets"></script>
-<script defer src="src/scripts/54-localization.js?v=20261202-ja-web-privacy-v2"></script>
+<script defer src="src/scripts/53-practice-and-campaign.js?v=1"></script>
+<script defer src="src/scripts/53-challenger-hub.js?v=your-standing1"></script>
+<script defer src="src/scripts/53-deck-gallery-labels.js?v=preset-switch1"></script>
+<script defer src="src/scripts/54-localization.js?v=shadow-1"></script>
 <link rel="stylesheet" href="src/styles/card-info-affiliation.css?v=20261011-affiliation-outline-text">
 <link rel="stylesheet" href="src/styles/declaration-picker-designs.css?v=20261017-no-grenadier-arrows">
 <link rel="stylesheet" href="src/styles/approved-berkeley-selva.css?v=20261017-final">
@@ -51,9 +55,14 @@
 <link rel="stylesheet" href="src/styles/mobile-controls.css?v=20261031-mobile4">
 <link rel="stylesheet" href="src/styles/campaign.css?v=pair20">
 <link rel="stylesheet" href="src/styles/fourplayer-online.css?v=20261205-freeplay-fit-8">
+<link rel="stylesheet" href="src/styles/social-page.css?v=friend-dossier4">
 <link rel="stylesheet" href="src/styles/headmaster-presentation.css?v=20261207-headmaster-duo">
+<link rel="stylesheet" href="src/styles/twin-standards.css?v=5">
 <link rel="preload" as="image" href="pfp/card-136-portrait.png">
 <link rel="preload" as="image" href="optimized/card-thumbs/136.jpg">
+<link rel="stylesheet" href="src/styles/challenger-hub.css?v=regent2">
+<link rel="stylesheet" href="src/styles/challenger-standings.css?v=your-standing1">
+<link rel="stylesheet" href="src/styles/royal-gallery.css?v=5">
 </head>
 <body>
 <div id="fate-loading-screen" class="fate-loading-screen fate-startup-loading-screen">
@@ -168,7 +177,7 @@
       <button class="btn title-btn" id="title-deck-builder-btn" onclick="playMenuSfx();showDeckBuilder()">Deck Builder</button>
       <button class="btn title-btn title-btn-mission" id="title-mission-control-btn" onclick="playMenuSfx();showMissionControl()">Mission Control</button>
       <button class="btn title-btn" onclick="playMenuSfx();showPublicDecks()">Public Decks</button>
-      <button class="btn title-btn" onclick="playMenuSfx();startTutorial()">Tutorial</button>
+      <button class="btn title-btn" onclick="playMenuSfx();openTutorialCourse()">Tutorial</button>
       <button class="btn title-btn" onclick="playMenuSfx();showSocial()">Social</button>
       <button class="btn title-btn title-btn-exit" id="title-exit-game-btn" onclick="exitGame()">Exit Game</button>
       <div class="title-audio-controls">
@@ -268,36 +277,23 @@
 <!-- CHALLENGER HUB (main screen for challenger mode) -->
 <div class="screen" id="s-challenger">
 <div class="screen-bg"><img src="optimized/backgrounds/titlscreenbackgrounds_bg2.jpg?v=bg20260510d" alt="" onerror="this.style.display='none'"></div>
-  <div class="ch-topbar">
-    <div class="ch-title">
-      <button class="btn sm" onclick="if(window.challengerBack) challengerBack(); else showScreen('s-title')">Back</button>
-      <div class="ch-title-text">CHALLENGER</div>
+  <header class="regent-head">
+    <button type="button" onclick="if(window.challengerBack) challengerBack(); else showScreen('s-title')" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7M8 12h15"/></svg><span>Back</span></button>
+    <h1>Challenger</h1>
+    <div class="regent-wallet">
+      <span title="Starlight" aria-label="Starlight"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 0c1.3 9.5 2.5 10.7 12 12C14.5 13.3 13.3 14.5 12 24 10.7 14.5 9.5 13.3 0 12 9.5 10.7 10.7 9.5 12 0z"/></svg><b id="ch-starlight-val">0</b></span>
+      <span title="Your Challenger ELO" aria-label="ELO"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 4v5c0 6-9 11-9 11S3 17 3 11V6z"/><path d="m7.5 11 4.5-4 4.5 4m-9 4 4.5-4 4.5 4"/></svg><b id="ch-elo-val">600</b></span>
     </div>
-    <div class="ch-currency">
-      <div class="ch-packs-pill" onclick="switchChTab('store')" title="Unopened packs - click to open">
-        <span>Packs:</span>
-        <span class="pk-val" id="ch-packs-val">0</span>
-      </div>
-      <div class="starlight-pill" title="Starlight - earned from games, used to buy packs">
-        <span class="starlight-icon" id="ch-starlight-icon">*</span>
-        <span>Starlight:</span>
-        <span class="sl-val" id="ch-starlight-val">0</span>
-      </div>
-      <div class="starlight-pill" style="border-color:rgba(58,143,217,.5);background:linear-gradient(135deg,rgba(58,143,217,.15),rgba(58,143,217,.08));color:#5fb5ff;" title="Your Challenger ELO">
-        <span>ELO:</span>
-        <span class="sl-val" id="ch-elo-val">1000</span>
-      </div>
-    </div>
-  </div>
-  <div class="ch-tabs">
-    <button class="ch-tab active" data-tab="play" onclick="switchChTab('play')">Play</button>
-    <button class="ch-tab ch-tab-war" data-tab="war" onclick="switchChTab('war')"><span>Warfront</span><i id="ch-war-tab-dot" aria-hidden="true"></i></button>
-    <button class="ch-tab" data-tab="campaign" onclick="switchChTab('campaign')" hidden>Campaign</button>
-    <button class="ch-tab" data-tab="store" onclick="switchChTab('store')">Store</button>
-    <button class="ch-tab" data-tab="collection" onclick="switchChTab('collection')">Collection</button>
-    <button class="ch-tab" data-tab="deckbuilder" onclick="switchChTab('deckbuilder')">Deck Builder</button>
-    <button class="ch-tab" data-tab="lore" onclick="switchChTab('lore')">Lore</button>
-  </div>
+  </header>
+  <nav class="ch-tabs regent-tabs" aria-label="Challenger">
+    <button type="button" class="ch-tab active" data-tab="play" onclick="switchChTab('play')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2l4 1 12 13-3 3L3 6zM14.3 20.5l6.2-6.2M18 18l4 4M21 2l-4 1-4 4.5m3.1 3.1L21 6zM8 11l-3 5 3 3 3-4M3.5 14.3l6.2 6.2M6 18l-4 4"/><path d="M1.8 20.3 3.7 22M22.2 20.3 20.3 22" stroke-width="2"/></svg><span>Play</span></button>
+    <button type="button" class="ch-tab ch-tab-war" data-tab="war" onclick="switchChTab('war')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3M5 4q4-3 8-.5t8-.5v10q-4 3-8 .5T5 14"/><path d="M2 22h6"/></svg><span>Warfront</span><i id="ch-war-tab-dot" aria-hidden="true"></i></button>
+    <button type="button" class="ch-tab" data-tab="campaign" onclick="switchChTab('campaign')" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 4 4 5-7 5 7 4-4-2 11H5zM5 20h14M12 10v3"/></svg><span>Campaign</span></button>
+    <button type="button" class="ch-tab" data-tab="store" onclick="switchChTab('store')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10l3-7h14l3 7q-1 5-5 1-2 4-5 0-3 4-5 0-4 4-5-1zM4 13v8h16v-8m-11 8v-6h6v6M9 3l-2 7m8-7 2 7m-5-7v7"/></svg><span>Store</span></button>
+    <button type="button" class="ch-tab" data-tab="collection" onclick="switchChTab('collection')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="8" height="8" rx=".6"/><rect x="14" y="3" width="8" height="8" rx=".6"/><rect x="2" y="14" width="8" height="8" rx=".6"/><rect x="14" y="14" width="8" height="8" rx=".6"/></svg><span>Collection</span></button>
+    <button type="button" class="ch-tab" data-tab="deckbuilder" onclick="switchChTab('deckbuilder')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="12.5" height="17" rx="1.1"/><path d="M5.5 5.5 1.7 6.6l4.4 15.6 9.4-2.6"/><path d="m14.7 6 .9 3.7 3.2 1.2-3.2 1-.9 4-.9-4-3.2-1 3.2-1.2z" fill="currentColor" stroke="none"/></svg><span>Deck Builder</span></button>
+    <button type="button" class="ch-tab" data-tab="lore" onclick="switchChTab('lore')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 2 2 4v15q5-2 10 1 5-3 10-1V4q-5-2-10 2v14M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg><span>Lore</span></button>
+  </nav>
   <div class="ch-content" id="ch-content">
     <!-- populated by switchChTab -->
   </div>
@@ -330,58 +326,7 @@
 </div>
 
 <!-- DECK BUILDER -->
-<div class="screen" id="s-deck">
-<div class="screen-bg"><img src="optimized/backgrounds/titlscreenbackgrounds_bg1.jpg?v=bg20260510d" alt="" onerror="this.style.display='none'"></div>
-  <div class="db-top" style="position:relative;z-index:1;">
-    <div class="db-title">Deck Builder</div>
-    <div class="db-who">
-      Building for:
-      <button class="btn sm" id="db-who-btn" onclick="toggleDBPlayer()">Player 1</button>
-    </div>
-    <div style="display:flex;gap:.4rem;">
-      <button class="btn sm" onclick="showScreen('s-title')">Back</button>
-    </div>
-  </div>
-  <div class="db-filters" id="db-filters">
-    <button class="db-filter active" data-f="all" onclick="dbFilter(this,'all')">All</button>
-    <button class="db-filter" data-f="Supporter" onclick="dbFilter(this,'Supporter')">Supporters</button>
-    <button class="db-filter" data-f="Initiator" onclick="dbFilter(this,'Initiator')">Initiators</button>
-    <button class="db-filter" data-f="Coordinator" onclick="dbFilter(this,'Coordinator')">Coordinators</button>
-    <button class="db-filter" data-f="Dauntless" onclick="dbFilter(this,'Dauntless')">Dauntless</button>
-    <button class="db-filter" data-f="Improvisor" onclick="dbFilter(this,'Improvisor')">Improvisors</button>
-    <button class="db-filter" data-f="third_great_war" onclick="dbFilter(this,'third_great_war')">Third Great War</button>
-    <button class="db-filter" data-f="eventide" onclick="dbFilter(this,'eventide')">Eventide</button>
-    <button class="db-filter" data-f="expanded_worlds" onclick="dbFilter(this,'expanded_worlds')">Expanded Worlds</button>
-    <button class="db-filter" data-f="reality" onclick="dbFilter(this,'reality')">Reality</button>
-    <span style="width:1px;height:20px;background:var(--border);margin:0 .1rem;"></span>
-    <button class="db-filter" style="border-color:rgba(255,215,0,.4);color:#d4c44a;" data-f="star" onclick="dbFilter(this,'star')">Star</button>
-    <button class="db-filter" style="border-color:rgba(160,100,220,.4);color:#b36ce0;" data-f="square" onclick="dbFilter(this,'square')">Square</button>
-    <button class="db-filter" style="border-color:rgba(212,138,74,.4);color:#d48a4a;" data-f="triangle" onclick="dbFilter(this,'triangle')">Triangle</button>
-    <button class="db-filter" style="border-color:rgba(74,138,212,.4);color:#4a8ad4;" data-f="circle" onclick="dbFilter(this,'circle')">Circle</button>
-    <input type="text" id="db-search" class="db-search" placeholder="Search names or card text..." maxlength="40" oninput="setDbSearch(this.value)">
-  </div>
-  <div class="db-body">
-    <div class="db-left">
-      <div class="db-collection" id="db-collection"></div>
-    </div>
-    <div class="db-right">
-      <div class="db-deck-header">
-        <div class="db-deck-titleline">
-          <span id="db-deck-label">P1 Deck</span>
-          <span class="db-count" id="db-count">0 / 40 cards</span>
-        </div>
-        <button class="btn sm danger" style="float:right" onclick="clearDeck()">Clear</button>
-      </div>
-      <div class="db-actions">
-        <button class="btn sm" onclick="deleteLoadedPresetFromBuilder()">Delete Preset</button>
-        <button class="btn sm" onclick="browsePresets()">My Presets</button>
-        <button class="btn sm btn-overwrite-preset" onclick="overwriteLoadedPreset()" style="display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;padding:.35rem .6rem;"><span style="display:block;">Overwrite</span><span style="display:block;">Preset</span></button>
-        <button class="btn sm" onclick="saveCurrentDeckAsPreset()">Save as Preset</button>
-      </div>
-      <div class="db-deck-list" id="db-deck-list"></div>
-    </div>
-  </div>
-</div>
+<div class="screen" id="s-deck"></div>
 
 <!-- TITLE MISSION CONTROL WINDOW -->
 <div class="mission-title-overlay" id="mission-control-window" hidden onclick="if(event.target===this)closeMissionControl()">
@@ -447,19 +392,7 @@
 
 <!-- SOCIAL -->
 <div class="screen" id="s-social">
-<div class="screen-bg"><img src="optimized/backgrounds/titlscreenbackgrounds_bg1.jpg?v=bg20260510d" alt="" onerror="this.style.display='none'"></div>
-  <div class="social-topbar">
-    <button class="btn sm" onclick="showScreen('s-title')">Back</button>
-    <div class="social-title-text">SOCIAL</div>
-    <div style="margin-left:auto;position:relative;">
-      <button class="btn sm" onclick="showPendingFriends()" style="position:relative;">Pending
-        <span id="pending-friends-badge" class="pending-badge" style="display:none;">0</span>
-      </button>
-    </div>
-  </div>
-  <div class="social-content" id="social-content">
-    <!-- populated by renderSocialPage -->
-  </div>
+  <div id="social-content"></div>
 </div>
 
 <!-- MISSION CONTROL -->
@@ -493,10 +426,15 @@
 
 <!-- COIN FLIP -->
 <div class="screen" id="s-coin">
-  <div class="coin-panel">
+  <div class="coin-panel opening-flip">
+    <div class="flip-label">Opening flip</div>
     <div class="ph" id="coin-title">Flipping for first turn...</div>
-    <div class="coin coin-pending" id="coin">?</div>
-    <div class="ps" id="coin-result"></div>
+    <div class="flip-stage">
+      <div class="flip-player"><div class="flip-avatar"><img alt=""></div><strong translate="no"></strong><span></span></div>
+      <div class="coin coin-pending" id="coin"></div>
+      <div class="flip-player"><div class="flip-avatar"><img alt=""></div><strong translate="no"></strong><span></span></div>
+    </div>
+    <div class="ps" id="coin-result" aria-live="polite"></div>
     <div id="coin-btns" style="display:none;text-align:center;margin-top:.22rem;">
       <div class="ps" style="margin-bottom:.2rem;" id="coin-winner-text"></div>
       <button class="btn" onclick="chooseTurn(true)">Go First</button>
@@ -648,37 +586,42 @@
 <div id="toast"></div>
 
   <script src="src/scripts/00-structural-helpers.js?v=2026122102-helena"></script>
-<script src="src/scripts/01-data-and-state.js?v=2026122102-helena"></script>
+<script src="src/scripts/01-data-and-state.js?v=20261226-token-pfp180-order1"></script>
   <script src="src/scripts/01a-pressure-card-reworks.js?v=20261211-yachimata"></script>
-<script src="src/scripts/02-screen-and-deckbuilder.js?v=expedition-hold4"></script>
+<style>
+  #s-challenger #ch-content.ch-cdb-content:has(.deck-gallery) { padding:0!important; }
+  #s-challenger #ch-content > .ch-tab-pane[data-tab="deckbuilder"].active:has(.deck-gallery) { overflow:hidden!important; padding:0!important; }
+</style>
+<script src="src/scripts/deck-gallery.js?v=android1-tabs3"></script>
+<script src="src/scripts/02-screen-and-deckbuilder.js?v=classic2-playtok"></script>
 <script src="src/scripts/02-effect-rule-metadata.js?v=20261123-havano-supporter"></script>
 <script src="src/scripts/13-svg-ui-enhancements.js?v=1780269000"></script>
   <script src="shared/starter-choice.js?v=20261004-starter-save"></script>
   <script src="shared/preset-sync.js?v=20260920-durable-presets"></script>
-  <script src="src/scripts/03-profile-and-progression.js?v=20261217-hand-mask"></script>
-<script src="src/scripts/04-game-setup.js?v=2026122102-helena"></script>
+  <script src="src/scripts/03-profile-and-progression.js?v=20261226-token-pfp180"></script>
+<script src="src/scripts/04-game-setup.js?v=opening5-playtok"></script>
 <script src="src/scripts/declaration-picker-designs.js?v=20261017-banner-match"></script>
-<script src="src/scripts/05-gameplay-core.js?v=2026122102-helena"></script>
+<script src="src/scripts/05-gameplay-core.js?v=liberty-token1"></script>
 <script src="src/scripts/render-v2/19-caribbea-selected-art.js?v=20261014"></script>
 <script src="src/scripts/render-v2/19-julio-dice-art.js?v=20261014-cup"></script>
 <script src="src/scripts/render-v2/19-caribbea-activation-sfx.js?v=20261102-all-cinematic-audio-tails"></script>
 <script src="src/scripts/render-v2/19-caribbea-activation-art.js?v=20261014-cup"></script>
 <script src="src/scripts/render-v2/19-approved-activation-art.js?v=20261214-blade"></script>
-<script src="src/scripts/render-v2/19-approved-activation-sfx.js?v=20261214-kitchen"></script>
-<script src="src/scripts/render-v2/19-cut-timing.js?v=clearance20"></script>
+<script src="src/scripts/render-v2/19-approved-activation-sfx.js?v=20261224-open-sky"></script>
+<script src="src/scripts/render-v2/19-cut-timing.js?v=wide-stage1"></script>
 <script src="src/scripts/render-v2/19-reviewed-takes.js?v=hold3"></script>
-<script src="src/scripts/render-v2/19-reviewed-additions.js?v=expedition-dec19"></script>
+<script src="src/scripts/render-v2/19-reviewed-additions.js?v=meromero25"></script>
 <script src="src/scripts/render-v2/19-final-takes.js?v=1"></script>
-<script src="src/scripts/render-v2/19-three-second-takes.js?v=2"></script>
-<script src="src/scripts/render-v2/19-signature-activation-fx.js?v=clearance20"></script>
+<script src="src/scripts/render-v2/19-three-second-takes.js?v=meromero25"></script>
+<script src="src/scripts/render-v2/19-signature-activation-fx.js?v=moonlit-river1"></script>
   <script src="src/scripts/render-v2/23-consolidation-sfx.js?v=20260917-strong-fracture"></script>
   <script src="src/scripts/render-v2/23-rarity-consolidation-fx.js?v=20260917-fixed-star-triangle-count"></script>
-<script src="src/scripts/06-rendering-and-helpers.js?v=2026122102-helena"></script>
+<script src="src/scripts/06-rendering-and-helpers.js?v=20261226-shizuku1"></script>
 <link rel="stylesheet" href="src/styles/support-company.css?v=20261008-selected-title">
 <script type="module" src="src/scripts/support-company.mjs?v=category-icons"></script>
   <script src="src/scripts/51-ledger-archive.js?v=20261202-audio-refresh-v17"></script>
 <script src="src/scripts/render-v2/00-render-v2-flags.js?v=1780590901"></script>
-<script src="src/scripts/render-v2/01-render-snapshot.js?v=clearance20"></script>
+<script src="src/scripts/render-v2/01-render-snapshot.js?v=clearance20-token14"></script>
 <script src="src/scripts/render-v2/02-match-layout-engine.js?v=20261202-audio-refresh-v17"></script>
 <script src="src/scripts/render-v2/03-card-texture-cache.js?v=20260927-performance2"></script>
 <script src="src/scripts/render-v2/07-animation-timeline.js?v=1784846401"></script>
@@ -687,45 +630,49 @@
 <script src="src/scripts/render-v2/15-vfx-audio-sync.js?v=20260916-fracture"></script>
 <script src="src/scripts/render-v2/13-vfx-recipes.js?v=20260921-search-fixed-size-low20"></script>
 <script src="src/scripts/render-v2/24-approved-card-motion.js?v=20260917-impact-range-80"></script>
-<script src="src/scripts/render-v2/11-vfx-director.js?v=20260920-search-flip-catch"></script>
-<script src="src/scripts/render-v2/20-square-feedback-fx.js?v=20261031-match-feedback"></script>
-<script src="src/scripts/render-v2/04-match-renderer-adapter.js?v=overlay143"></script>
-<script src="src/scripts/mobile-input.js?v=20261031-mobile4"></script>
+<script src="src/scripts/render-v2/11-vfx-director.js?v=layer-clear1"></script>
+<script src="src/scripts/render-v2/20-square-feedback-fx.js?v=supporter-settle-1"></script>
+<script src="src/scripts/render-v2/04-match-renderer-adapter.js?v=20261223-overlay145"></script>
+<script src="src/scripts/mobile-input.js?v=android1"></script>
 <script src="src/scripts/render-v2/06-match-scene-input.js?v=headmaster-roster-4-20261129-ally-inspection"></script>
 <script src="src/scripts/render-v2/09-hand-drag-bridge.js?v=20261217-hand-mask"></script>
 <script src="src/scripts/render-v2/10-card-motion-fx.js?v=20260915-orbit-reveal"></script>
 <script src="src/scripts/render-v2/21-character-board-effects.js?v=hold3"></script>
 <script src="src/scripts/render-v2/21-juan-carlos-target-fx.js?v=hold3"></script>
 <script src="src/scripts/render-v2/21-maria-center-fx.js?v=hold3"></script>
-<link rel="stylesheet" href="src/styles/activation-relay.css?v=white-dialogue-1">
-<link rel="stylesheet" href="src/styles/deck-discard-dialogs.css?v=20261008-polish">
+<link rel="stylesheet" href="src/styles/activation-relay.css?v=steady-vignette-2">
+<link rel="stylesheet" href="src/styles/deck-discard-dialogs.css?v=compact-orders3">
 <script src="src/scripts/render-v2/22-activation-banner.js?v=dossier1"></script>
-<script src="src/scripts/render-v2/17-action-presentation.js?v=20261207-headmaster-frame-recovery"></script>
+<script src="src/scripts/render-v2/17-action-presentation.js?v=supporter-settle-1"></script>
   <script src="src/scripts/23-board-canvas-renderer.js?v=20261116-haunted-single-small"></script>
   <script src="src/scripts/24-card-grid-canvas-renderer.js?v=20260927-performance"></script>
   <!-- Deck grid canvas disabled for now: the DOM deck builder path matches the faster Copy (2) baseline. -->
   <script src="src/scripts/07-ai-intelligence.js?v=2026122102-helena"></script>
   <script src="src/scripts/07-ai-learning.js?v=1784382001"></script>
-<script src="src/scripts/07-ai.js?v=reinforcement20b"></script>
-  <script src="src/scripts/08-audio-and-meta-ui.js?v=2026122102-helena"></script>
+<script src="src/scripts/07-ai.js?v=liberty-token1"></script>
+  <script src="src/scripts/08-audio-and-meta-ui.js?v=20261226-token-pfp180"></script>
   <script src="src/scripts/48-zone-click-voices.js?v=2026090303"></script>
   <script src="src/scripts/50-free-world-zone-voices.js?v=2026090401"></script>
   <script src="src/scripts/08a-profile-performance.js?v=20260912-profile-save-fix"></script>
-  <script src="src/scripts/27-morale-pressure-ui.js?v=2026122102-helena"></script>
+  <script src="src/scripts/27-morale-pressure-ui.js?v=first-match-5"></script>
   <script src="src/scripts/28-don-julio-dice.js?v=20261021-printed-cards"></script>
   <script src="src/scripts/34-hand-viewer.js?v=garden-report4"></script>
-  <script src="src/scripts/45-match-ui-codex.js?v=20261208-hand-inspection"></script>
+  <script src="src/scripts/45-match-ui-codex.js?v=20261223-watch1"></script>
 <script src="src/scripts/46-bh21-hooks.js?v=1788372001"></script>
 <script src="src/scripts/46-howard-perspective-tests.js?v=20261007c"></script>
   <script src="shared/warfront-medals.js?v=20261108-three-battles"></script>
   <script src="src/scripts/25-profile-view-v2.js?v=2026092901"></script>
 <script src="src/scripts/54-challenger-free-access.js?v=20261024-challengerfree"></script>
 <script src="shared/randomized-deck.js?v=20261206-headmaster-flow3"></script>
-<script src="src/scripts/09-challenger-mode.js?v=reinforcement20b"></script>
+<script src="src/scripts/social-page.js?v=friend-dossier1"></script>
+<link rel="stylesheet" href="src/styles/royal-navy.css?v=12">
+<link rel="stylesheet" href="src/styles/challenger-store.css?v=scene5">
+<script src="src/scripts/challenger-store.js?v=scene4-token14-playtok"></script>
+<script src="src/scripts/09-challenger-mode.js?v=decktext3-order2-tabs2"></script>
 <script src="src/scripts/54-four-player-test.js?v=20261123-team-test"></script>
 <script src="src/scripts/54-four-player-state.js?v=20261211-personal-cards-silver-service"></script>
 <script src="src/scripts/headmaster-presentation.js?v=20261206-compass-custard"></script>
-<script src="src/scripts/headmaster-ui-audio.js?v=20261212-tanaka-ready"></script>
+<script src="src/scripts/headmaster-ui-audio.js?v=menu-cues-1"></script>
 <script src="src/scripts/55-four-player-boss.js?v=party-rejoin-1"></script>
 <script src="src/scripts/61-army-orders.js?v=party-rejoin-1"></script>
 <script src="src/scripts/56-freeplay-paths.js?v=20261206-company-fix2"></script>
@@ -735,24 +682,24 @@
 <script src="src/scripts/60-yachimata-cards.js?v=neet-link1"></script>
 <script src="src/scripts/59-fourplayer-live-ui.js?v=hand3"></script>
 <script src="src/scripts/campaign/03-world-atlas.js?v=expedition-assets-3"></script>
-<script src="src/scripts/campaign/02-expedition-desk.js?v=center21"></script>
+<script src="src/scripts/campaign/02-expedition-desk.js?v=localized-1"></script>
 <link rel="stylesheet" href="src/styles/expedition-assets.css?v=requisition">
 <script src="src/scripts/campaign/04-assets.js?v=expedition-dec19"></script>
 <script src="src/scripts/campaign/05-asset-controls.js?v=2"></script>
-<script src="src/scripts/campaign/08-records.js?v=center2"></script>
-<script src="src/scripts/campaign/07-final-report.js?v=expedition-dec19"></script>
-<script src="src/scripts/campaign/05-presentations.js?v=triangle20"></script>
+<script src="src/scripts/campaign/08-records.js?v=localized-2"></script>
+<script src="src/scripts/campaign/07-final-report.js?v=localized-1"></script>
+<script src="src/scripts/campaign/05-presentations.js?v=localized-1"></script>
 <script src="src/scripts/60-campaign.js?v=paper20"></script>
 <script src="shared/warfront-maps.js?v=20260918-diverse-zones"></script>
-<script src="src/scripts/47-challenger-war-event.js?v=20261123-result-star-breakdown"></script>
+<script src="src/scripts/47-challenger-war-event.js?v=20261223-watch1"></script>
 <script src="src/scripts/49-warfront-zone-voice-hook.js?v=2026090304"></script>
 <script src="src/scripts/09a-card-information-5-lore.js?v=1784293501"></script>
-<script src="src/scripts/09-challenger-lore.js?v=20261006-ja-lore-preview"></script>
+<script src="src/scripts/09-challenger-lore.js?v=royal-archive-4"></script>
 <script src="src/scripts/campaign/01-campaign-intro.js?v=1785023024"></script>
-<script src="src/scripts/11-tutorial.js?v=20261029-video-restore"></script>
-<script defer src="src/scripts/11-tutorial-course.js?v=20261029-video-restore"></script>
+<script src="src/scripts/11-tutorial.js?v=interactive-only1"></script>
+<script defer src="src/scripts/11-tutorial-course.js?v=interactive-only1"></script>
 <script src="src/scripts/12-ai-dialogue.js?v=20260912-expanded-ai-roster"></script>
-  <script src="src/scripts/10-init.js?v=20261031-mobile4"></script>
+  <script src="src/scripts/10-init.js?v=menu-cues-1"></script>
 <script src="src/scripts/26-desktop-updater.js?v=1784365201"></script>
 
 <!-- Online play uses the Fate authoritative service and a local installation identity. -->
@@ -767,10 +714,10 @@
   var modules = [
     './src/scripts/15-online-auth.js?v=20260912-profile-save-fix',
     './src/scripts/16-online-core.js?v=2026090501',
-    './src/scripts/17-online-social.js?v=20261202-ja-web-privacy-v2',
-    './src/scripts/18-online-rooms.js?v=2026122102-helena',
-    './src/scripts/19-online-elo.js?v=2026090501',
-    './src/scripts/20-online-economy.js?v=20261006-public-deck-name-language'
+    './src/scripts/17-online-social.js?v=friend-dossier1',
+    './src/scripts/18-online-rooms.js?v=20261223-watch1-token14',
+    './src/scripts/19-online-elo.js?v=20261225-ladder3',
+    './src/scripts/20-online-economy.js?v=20261006-public-deck-name-language-navy2'
   ];
   var isElectron = /[?&]electron=1(?:&|$)/.test(location.search || '') || /Electron/i.test(navigator.userAgent || '');
   var promise = null;
@@ -862,7 +809,7 @@
   var params = new URLSearchParams(location.search || '');
   if(window.FATE_PHASE7_UNRANKED_BETA !== true) return;
   if(window.FATE_PHASE7_UNRANKED_BETA_BLOCKED === true) return;
-  import('./src/scripts/authoritative-v3-phase7-beta-client.mjs?v=2026122102-helena')
+  import('./src/scripts/authoritative-v3-phase7-beta-client.mjs?v=20261223-watch1')
     .then(function(){
       if(params.get('fateV3FullUiE2E') === '1' || params.get('fateV3PresentationE2E') === '1'){
         return import('./src/scripts/authoritative-v3-phase7-full-ui-e2e.mjs?v=2026083102');
@@ -898,8 +845,8 @@
     .catch(function(error){ console.warn('[Fate Phase 0 Recorder] failed to load', error); });
 })();
 </script>
- <script src="src/scripts/21-smoothness-core.js?v=20261108-classic-loader"></script>
-<script src="src/scripts/22-spectator.js?v=20261027-tutorial-chat"></script>
+ <script src="src/scripts/21-smoothness-core.js?v=deck-startup2"></script>
+<script src="src/scripts/22-spectator.js?v=20261223-watch1"></script>
 <script>
   (function(){
     const params = new URLSearchParams(location.search);
@@ -951,7 +898,9 @@
   })();
 </script>
 <link rel="stylesheet" href="src/styles/idle-chatter.css?v=chatter-speech-cues-1">
-<link rel="stylesheet" href="src/styles/mission-command-ledger.css?v=20261107-ledger-fix">
+<link rel="stylesheet" href="src/styles/mission-command-ledger.css?v=watchtower1">
+<link rel="stylesheet" href="src/styles/card-information.css?v=20261226-shizuku1">
+<link rel="stylesheet" href="src/styles/match-entry.css?v=decktext3">
 <script src="src/scripts/47-idle-chatter.js?v=chatter-speech-cues-1"></script>
 <script src="src/scripts/50-anne-planning.js?v=20261011-jorge-after-placement-resolution"></script>
 <script src="src/scripts/49-jose-long-game.js?v=jose-trigger-clock-3"></script>

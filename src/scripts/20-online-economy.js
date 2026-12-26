@@ -682,7 +682,7 @@
         marketplaceLoaded = true;
         window.FATE_ONLINE_MARKETPLACE_LISTINGS = marketplaceListings;
         if(typeof saveProfile === 'function') saveProfile();
-        if(window.toast) toast(`Profile picture ${id} listed for ${localListing.price} Starlight`);
+        if(window.toast) toast(`${portraitName(id)} listed for ${localListing.price} Starlight`);
         try{ if(document.getElementById('marketplace-listings')) renderMarketplaceListings(); }catch(e){}
         updateMarketplaceRedeemButton();
         return localListing.listingId;
@@ -715,7 +715,7 @@
     marketplaceListings = [localListing, ...marketplaceListings.filter(l=>l.listingId !== listing.key)];
     window.FATE_ONLINE_MARKETPLACE_LISTINGS = marketplaceListings;
     if(typeof saveProfile === 'function') saveProfile();
-    if(window.toast) toast(`Profile picture ${id} listed for ${payload.price} Starlight`);
+    if(window.toast) toast(`${portraitName(id)} listed for ${payload.price} Starlight`);
     try{ if(document.getElementById('marketplace-listings')) renderMarketplaceListings(); }catch(e){}
     updateMarketplaceRedeemButton();
     return listing.key;
@@ -759,165 +759,107 @@
     }).join('');
   };
 
-  window.openSellCardModal = function openSellCardModal(page=sellCardPage){
-    const entries = getOwnedEntries().filter(([id,count])=>Number(count)>0 && !(typeof isRetiredChallengerCard === 'function' && isRetiredChallengerCard(id)));
-    if(!entries.length){ if(window.toast) toast('No cards to sell'); return; }
-    const sorted = entries
-      .map(([id,count])=>({ id, count:Number(count)||0, card:cardById(id) }))
-      .filter(x=>x.card)
-      .sort((a,b)=>String(a.card.name || '').localeCompare(String(b.card.name || '')));
-    const pageSize = 12;
-    const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
-    sellCardPage = Math.max(0, Math.min(Number(page) || 0, totalPages - 1));
-    const pageItems = sorted.slice(sellCardPage * pageSize, sellCardPage * pageSize + pageSize);
-    let html = `<div class="sell-card-shell">
-      <div class="sell-card-intro">
-        <div class="sell-card-kicker">Marketplace Listing</div>
-        <div class="sell-card-heading">Choose a Card to Sell</div>
-        <div class="sell-card-note">Pick one owned card. It leaves your collection while listed and returns if you cancel before it sells.</div>
-      </div>
-      <button class="btn sm sell-card-close" type="button" onclick="closeModal()">Close</button>
-      <div class="sell-card-grid">`;
-    pageItems.forEach(({id,count,card:c})=>{
-      const rarityColor = (typeof RARITY_COLOR !== 'undefined' && RARITY_COLOR[c.rarity]) || 'var(--border)';
-      html += `<button class="sell-card-pick" type="button" onclick="listCardForSale('${esc(id)}')" style="--rarity-color:${rarityColor};">
-        <div class="sell-card-thumb" style="border-color:${rarityColor};">${c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}">` : ''}</div>
-        <div class="sell-card-pick-name">${esc(c.name)}</div>
-        <div class="sell-card-pick-meta">${esc(rarityLabel(c.rarity))} &times;${Number(count)}</div>
-      </button>`;
-    });
-    for(let i=pageItems.length; i<pageSize; i++){
-      html += '<span class="sell-card-pick sell-card-pick-placeholder" aria-hidden="true"></span>';
-    }
-    html += `</div>
-      <div class="sell-card-pager">
-        <button class="btn sm" onclick="openSellCardModal(${sellCardPage-1})" ${sellCardPage<=0?'disabled':''}>Prev</button>
-        <span>${sellCardPage+1} / ${totalPages} &middot; ${sorted.length} cards</span>
-        <button class="btn sm" onclick="openSellCardModal(${sellCardPage+1})" ${sellCardPage>=totalPages-1?'disabled':''}>Next</button>
-      </div>
-    </div>`;
-    showModal('Sell a Card', html, []);
-    const modalBox = document.querySelector('#modal .modal');
-    if(modalBox) modalBox.classList.add('sell-card-modal','sell-card-picker-modal','legacy-sell-card-picker-modal');
-  };
+  function portraitName(id){
+    const n = Number(id);
+    const card = CARDS.find(c=>Number(c.pfpId) === n)
+      || cardById(n<=100 ? String(n).padStart(2,'0') : 'bh'+String(n-100).padStart(2,'0'));
+    return card?.name || 'Unknown portrait';
+  }
 
-  window.listCardForSale = function listCardForSale(cardId){
-    const c = cardById(cardId);
-    if(!c) return;
-    const rarityColor = (typeof RARITY_COLOR !== 'undefined' && RARITY_COLOR[c.rarity]) || 'var(--border)';
-    showModal('List Card', `
-      <div class="market-list-card-modal">
-        <div class="market-list-card-preview" style="--rarity-color:${rarityColor};">
-          <div class="market-list-card-art">${c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}">` : ''}</div>
-          <div class="market-list-card-copy">
-            <div class="market-list-kicker">Marketplace Listing</div>
-            <div class="market-list-name">${esc(c.name)}</div>
-            <div class="market-list-meta">${esc(c.type || '')} - ${esc(rarityLabel(c.rarity))}</div>
-            <div class="market-list-note">Set a Starlight price. The card leaves your collection while listed and returns if you cancel.</div>
-          </div>
-        </div>
-        <label class="market-price-row" for="sell-price">
-          <span>Price</span>
-          <div class="market-price-input-wrap"><input type="number" id="sell-price" min="10" max="10000" step="5" value="100"><span>Starlight</span></div>
-        </label>
-      </div>`,
-      [{label:'List Card', pri:true, action:async(e)=>{
-        const price = parseInt(document.getElementById('sell-price')?.value, 10) || 100;
-        const btn = e && e.currentTarget;
-        if(btn){
-          btn.disabled = true;
-          btn.textContent = 'Listing...';
-        }
-        const listingId = await listMarketplaceCard(cardId, price).catch(err=>{
-          console.error('List card failed', err);
-          if(window.toast) toast(String(err?.message || 'Could not list card').slice(0, 180));
-          return null;
-        });
-        if(!listingId){
-          if(btn){
-            btn.disabled = false;
-            btn.textContent = 'List Card';
-          }
-          return;
-        }
-        if(btn) btn.textContent = 'Listed!';
-        setTimeout(function(){
+  function openRoyalSale(portrait, page=0, initialId){
+    const items = portrait ? ownedPfps().map(id=>({
+      id, name:portraitName(id), img:PFP_PATH(id,'square')
+    })) : getOwnedEntries()
+      .filter(([id,count])=>Number(count)>0 && !(typeof isRetiredChallengerCard==='function' && isRetiredChallengerCard(id)))
+      .map(([id,count])=>{
+        const card=cardById(id);
+        return card && {id, name:card.name, img:card.img, count:Number(count)};
+      }).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
+    if(!items.length){ if(window.toast) toast(portrait?'No profile pictures to sell':'No cards to sell'); return; }
+    const noun=portrait?'profile pictures':'cards';
+    const size=8;
+    if(initialId!=null) page=Math.floor(items.findIndex(x=>String(x.id)===String(initialId))/size);
+    const html=`<div class="rn rn-sale ${portrait?'rn-pfp':''}">
+      <button class="rn-x" aria-label="Close" onclick="closeModal()">×</button>
+      <div class="rn-stock">
+        <input type="search" placeholder="Search ${noun}…" aria-label="Search ${noun}">
+        <div class="rn-grid"></div>
+        <div class="rn-pager"><button>Prev</button><span></span><button>Next</button></div>
+      </div>
+      <div class="rn-detail">
+        <div class="rn-preview" aria-live="polite"></div>
+        <label for="sell-price">Listing Price</label>
+        <div class="rn-price"><button aria-label="Decrease price">−</button>${starlightIcon()}
+          <input id="sell-price" type="number" min="10" max="10000" step="5" required value="100">
+          <button aria-label="Increase price">+</button></div>
+        <div class="rn-actions"><button onclick="closeModal()">Cancel</button><button class="rn-list">List for Sale</button></div>
+        <small>Listed items leave your collection until sold or canceled.</small>
+      </div></div>`;
+    showModal(portrait?'Sell a Profile Picture':'Sell a Card',html,[],{skipDecorate:true,onOpen(){
+      const root=document.querySelector('#modal-body .rn-sale');
+      const find=s=>root.querySelector(s);
+      const search=find('input[type=search]'), grid=find('.rn-grid'), price=find('#sell-price'), submit=find('.rn-list');
+      const [prev,next]=root.querySelectorAll('.rn-pager button');
+      const [minus,plus]=root.querySelectorAll('.rn-price button');
+      let selected;
+      function select(item){
+        selected=item;
+        grid.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===String(item?.id))));
+        const copies=item && !portrait ? `<span class="rn-copies" title="Copies owned" aria-label="${item.count} owned">
+          <svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <rect x="8" y="3" width="11" height="15" rx="2"/><path d="M5 6H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10"/>
+          </svg>×${item.count}</span>` : '';
+        find('.rn-preview').innerHTML=item?`<div class="rn-art"><img src="${esc(item.img)}" alt="">${copies}</div><strong>${esc(item.name)}</strong>` : '';
+        submit.disabled=!item;
+        price.value='100';
+      }
+      function render(){
+        const term=search.value.trim().toLowerCase();
+        const filtered=items.filter(x=>x.name.toLowerCase().includes(term));
+        const pages=Math.max(1,Math.ceil(filtered.length/size));
+        page=Math.max(0,Math.min(Number(page)||0,pages-1));
+        if(!portrait && !term) sellCardPage=page;
+        const visible=filtered.slice(page*size,page*size+size);
+        grid.innerHTML=visible.map(x=>`<button data-id="${esc(String(x.id))}" title="${esc(x.name)}"><img src="${esc(x.img)}" alt=""><span>${esc(x.name)}</span></button>`).join('') || '<p>No matches found.</p>';
+        grid.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>select(visible[i]));
+        prev.disabled=page===0;
+        next.disabled=page===pages-1;
+        find('.rn-pager span').textContent=(page+1)+' / '+pages+' · '+filtered.length+' '+noun;
+        select(visible.find(x=>String(x.id)===String(initialId))||visible[0]);
+        initialId=null;
+      }
+      search.oninput=()=>{page=0;render();};
+      prev.onclick=()=>{page--;render();};
+      next.onclick=()=>{page++;render();};
+      minus.onclick=()=>price.stepDown();
+      plus.onclick=()=>price.stepUp();
+      submit.onclick=async()=>{
+        if(!selected || submit.disabled || !price.reportValidity()) return;
+        const list=portrait?listMarketplacePfp:listMarketplaceCard;
+        root.inert=true;
+        submit.disabled=true;
+        submit.textContent='Listing…';
+        try{
+          if(!await list(selected.id,price.valueAsNumber)) return;
+          if(!root.isConnected) return;
           closeModal();
-          if(typeof switchChTab === 'function') switchChTab('store');
-        }, 900);
-      }},{label:'Cancel', action:closeModal}]
-    );
-    const modalBox = document.querySelector('#modal .modal');
-    if(modalBox) modalBox.classList.add('sell-card-modal','market-list-modal');
-  };
-
-  window.openSellPfpModal = function openSellPfpModal(){
-    const pfps = ownedPfps();
-    if(!pfps.length){ if(window.toast) toast('No profile pictures to sell'); return; }
-    const html = `<div class="sell-card-shell">
-      <div class="sell-card-intro">
-        <div class="sell-card-kicker">Marketplace Listing</div>
-        <div class="sell-card-heading">Choose a Profile Picture to Sell</div>
-        <div class="sell-card-note">Pick one unlocked profile picture. It leaves your collection while listed and returns if you cancel before it sells.</div>
-      </div>
-      <button class="btn sm sell-card-close" type="button" onclick="closeModal()">Close</button>
-      <div class="sell-card-grid">${pfps.map(pfpId=>{
-        const src = typeof PFP_PATH === 'function' ? PFP_PATH(pfpId, 'square') : `pfp/pfp${Number(pfpId)}.png`;
-        return `<button class="sell-card-pick" type="button" onclick="listPfpForSale(${Number(pfpId)})" style="--rarity-color:rgba(232,196,82,.7);">
-          <div class="sell-card-thumb" style="border-color:rgba(232,196,82,.7);"><img src="${esc(src)}" alt="Profile picture ${Number(pfpId)}"></div>
-          <div class="sell-card-pick-name">Profile Picture ${Number(pfpId)}</div>
-          <div class="sell-card-pick-meta">Profile Picture</div>
-        </button>`;
-      }).join('')}</div>
-    </div>`;
-    showModal('Sell a Profile Picture', html, []);
-    const modalBox = document.querySelector('#modal .modal');
-    if(modalBox) modalBox.classList.add('sell-card-modal','sell-card-picker-modal');
-  };
-
-  window.listPfpForSale = function listPfpForSale(pfpId){
-    const id = Math.max(1, Math.min(PFP_CATALOG_SIZE, parseInt(pfpId, 10) || 0));
-    if(!id) return;
-    const src = typeof PFP_PATH === 'function' ? PFP_PATH(id, 'square') : `pfp/pfp${id}.png`;
-    showModal('List Profile Picture', `
-      <div class="market-list-card-modal">
-        <div class="market-list-card-preview" style="--rarity-color:rgba(232,196,82,.7);">
-          <div class="market-list-card-art"><img src="${esc(src)}" alt="Profile picture ${id}"></div>
-          <div class="market-list-card-copy">
-            <div class="market-list-kicker">Marketplace Listing</div>
-            <div class="market-list-name">Profile Picture ${id}</div>
-            <div class="market-list-meta">Profile Picture</div>
-            <div class="market-list-note">Set a Starlight price. The profile picture leaves your collection while listed and returns if you cancel.</div>
-          </div>
-        </div>
-        <label class="market-price-row" for="sell-price">
-          <span>Price</span>
-          <div class="market-price-input-wrap"><input type="number" id="sell-price" min="10" max="10000" step="5" value="100"><span>Starlight</span></div>
-        </label>
-      </div>`,
-      [{label:'List', pri:true, action:async(e)=>{
-        const price = parseInt(document.getElementById('sell-price')?.value, 10) || 100;
-        const btn = e && e.currentTarget;
-        if(btn){ btn.disabled = true; btn.textContent = 'Listing...'; }
-        const listingId = await listMarketplacePfp(id, price).catch(err=>{
-          console.error('List profile picture failed', err);
-          if(window.toast) toast(String(err?.message || 'Could not list profile picture').slice(0, 180));
-          return null;
-        });
-        if(!listingId){
-          if(btn){ btn.disabled = false; btn.textContent = 'List'; }
-          return;
+          if(typeof switchChTab==='function') switchChTab('store');
+        }catch(err){
+          if(window.toast) toast(String(err?.message||'Could not list item').slice(0,180));
+        }finally{
+          root.inert=false;
+          submit.disabled=false;
+          submit.textContent='List for Sale';
         }
-        if(btn) btn.textContent = 'Listed!';
-        setTimeout(function(){
-          closeModal();
-          if(typeof switchChTab === 'function') switchChTab('store');
-        }, 900);
-      }},{label:'Cancel', action:closeModal}]
-    );
-    const modalBox = document.querySelector('#modal .modal');
-    if(modalBox) modalBox.classList.add('sell-card-modal','market-list-modal');
-  };
+      };
+      render();
+    }});
+  }
+  window.openSellCardModal=(page=sellCardPage)=>openRoyalSale(false,page);
+  window.openSellPfpModal=()=>openRoyalSale(true);
+  window.listCardForSale=id=>openRoyalSale(false,0,id);
+  window.listPfpForSale=id=>openRoyalSale(true,0,id);
+
 
   window.buyListing = async function buyListing(i){
     const l = marketplaceListings[i] || USER_PROFILE?.marketplace?.listings?.[i];
@@ -1091,60 +1033,34 @@
     const tx = (flyEconomyEnabled() || canUseFirebase())
       ? marketplaceTransactions
       : (USER_PROFILE?.marketplace?.listings || []).filter(l=>String(l.status || '') === 'sold');
-    const pageSize = 10;
+    const pageSize = 5;
     const totalPages = Math.max(1, Math.ceil(tx.length / pageSize));
     marketplaceTxPage = Math.max(0, Math.min(Number(page) || 0, totalPages - 1));
     const pageItems = tx.slice(marketplaceTxPage * pageSize, marketplaceTxPage * pageSize + pageSize);
-    const body = document.createElement('div');
-    body.className = 'market-history-modal-body';
-    const rows = pageItems.map(l=>{
-      const isPfp = String(l.type || '') === 'pfp';
-      const c = isPfp ? null : cardById(l.cardId);
-      const pfpSrc = isPfp ? (typeof PFP_PATH === 'function' ? PFP_PATH(l.pfpId, 'square') : `pfp/pfp${Number(l.pfpId || 1)}.png`) : '';
-      const when = l.soldAt || l.updatedAt || l.createdAt || l.timestamp || Date.now();
-      const date = new Date(Number(when) || Date.now()).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
-      return `<div class="market-history-row${isPfp ? ' market-history-pfp' : ''}">
-        <div class="market-history-card">${isPfp ? `<img src="${esc(pfpSrc)}" alt="Profile picture ${Number(l.pfpId || 0)}">` : (c?.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}">` : '')}</div>
-        <div class="market-history-copy">
-          <div class="market-history-name">${isPfp ? `Profile Picture ${Number(l.pfpId || 0)}` : esc(c?.name || 'Unknown Card')}</div>
-          <div class="market-history-meta">
-            <span>${esc(l.seller || 'Seller')}</span>
-            <span class="market-history-arrow">to</span>
-            <span>${esc(l.buyer || l.buyerName || 'Buyer')}</span>
-          </div>
-        </div>
-        <div class="market-history-side">
-          <div class="market-history-price">${starlightIcon()} ${Number(l.price || 0)}</div>
-          <div class="market-history-time">${esc(date)}</div>
-        </div>
+    const rows=pageItems.map(l=>{
+      const portrait=l.type==='pfp';
+      const card=portrait?null:cardById(l.cardId);
+      const src=portrait?PFP_PATH(l.pfpId,'square'):card?.img;
+      const name=portrait?portraitName(l.pfpId):card?.name||'Unknown Card';
+      const date=new Date(Number(l.soldAt||l.updatedAt||l.createdAt||l.timestamp||Date.now())).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+      const seller=esc(l.seller||'Seller'), buyer=esc(l.buyer||l.buyerName||'Buyer');
+      return `<div class="rn-row rn-trade">
+        <div>${src?`<img src="${esc(src)}" alt="">`:''}</div>
+        <div><b title="${esc(name)}">${esc(name)}</b><small>${portrait?'Profile picture':'Card'}</small></div>
+        <div><div class="rn-direction"><span title="${seller}">${seller}</span><em>→</em><span title="${buyer}">${buyer}</span></div><small>${esc(date)}</small></div>
+        <strong class="rn-total">${starlightIcon()}<span>${Number(l.price||0)}</span></strong>
       </div>`;
     }).join('');
-    body.innerHTML = `
-      <div class="market-history-intro">
-        <button class="btn sm market-history-close" onclick="closeModal()">Close</button>
-        <div class="market-history-kicker">Completed Marketplace Trades</div>
-        <div class="market-history-note">Recent card purchases between players. Listings appear here after a buyer completes the transaction.</div>
-      </div>
-      <div class="market-history-list">
-        ${rows || '<div class="market-history-empty">No completed transactions yet.</div>'}
-      </div>
-      <div class="market-history-pager">
-        <button class="btn sm" onclick="showMarketplaceTransactions(${marketplaceTxPage-1})" ${marketplaceTxPage<=0?'disabled':''}>Prev</button>
-        <span>Page ${marketplaceTxPage+1} / ${totalPages}</span>
-        <button class="btn sm" onclick="showMarketplaceTransactions(${marketplaceTxPage+1})" ${marketplaceTxPage>=totalPages-1?'disabled':''}>Next</button>
-      </div>`;
-    showModal('Marketplace History', body.outerHTML, [{label:'Close', action:closeModal}]);
-    const acts = document.getElementById('modal-acts');
-    if(acts && !acts.children.length){
-      const close = document.createElement('button');
-      close.className = 'btn sm';
-      close.textContent = 'Close';
-      close.onclick = closeModal;
-      acts.appendChild(close);
-    }
-    const modalBox = document.querySelector('#modal .modal');
-    if(modalBox) modalBox.classList.add('market-history-modal');
+    showModal('Transactions',`<div class="rn">
+      <button class="rn-x" aria-label="Close" onclick="closeModal()">×</button>
+      ${rows||'<p>No completed transactions yet.</p>'}
+      <div class="rn-pager">
+        <button onclick="showMarketplaceTransactions(${marketplaceTxPage-1})" ${marketplaceTxPage<=0?'disabled':''}>Prev</button>
+        <span>${marketplaceTxPage+1} / ${totalPages}</span>
+        <button onclick="showMarketplaceTransactions(${marketplaceTxPage+1})" ${marketplaceTxPage>=totalPages-1?'disabled':''}>Next</button>
+      </div></div>`,[],{skipDecorate:true});
   };
+
 
   window.cancelListing = async function cancelListing(i){
     const l = marketplaceListings[i] || USER_PROFILE?.marketplace?.listings?.[i];

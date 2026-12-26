@@ -14,7 +14,7 @@ window.expeditionFinal=function(run,done,design=3,archived=false){
  const hero='<div class="hero"><small>Final stop　 /　 Stage '+((last?.stage??run.stage)+1)+'</small><h1>'+safe(run.name)+'</h1>'+party+'</div>';
  const log='<article class="log"><small>Last five results</small>'+h.slice(-5).reverse().map(r=>pair('Stage '+(r.stage+1)+'　'+(r.skipped?'Skipped':r.won?'Won':r.forfeit?'Forfeited':'Lost'),fmt(r.points))).join('')+'</article>';
  const d=document.createElement('dialog');d.style.cssText='border:none;padding:0;background:none;max-width:none;max-height:none;overflow:visible;position:fixed;inset:0;margin:auto;box-shadow:0 0 0 110vmax #100d16ba';
- const host=document.createElement('div'),root=host.attachShadow({mode:'open'});d.append(host);
+ const host=document.createElement('div'),root=host.attachShadow({mode:'open'});window.FateI18n?.watchScreen(root);d.append(host);
  root.innerHTML=`<style>
  *{box-sizing:border-box}main{container-type:inline-size;width:min(94vw,154vh,1490px);aspect-ratio:1.73;outline:1px solid #ab8b5f;outline-offset:5px;background:linear-gradient(125deg,#54353b,#211c28);color:#f2dfbf;border:1px solid #d5af76}
  section{height:100%;display:grid;grid-template-rows:5cqw minmax(0,1fr) 5cqw;padding:1cqw 3cqw;font:1.45cqw Georgia}

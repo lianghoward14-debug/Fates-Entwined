@@ -23,7 +23,9 @@
       if(scale<=0)return;
       const dy=Math.min(bottom-rect.top-rect.height*(1+scale)/2,
         Math.max(pad-rect.top-rect.height*(1-scale)/2,0));
-      canvas.style.translate='0 '+dy+'px';
+      const cx=rect.left+rect.width/2,half=rect.width*scale/2;
+      const dx=Math.min(innerWidth-pad-half-cx,Math.max(pad+half-cx,0));
+      canvas.style.translate=dx+'px '+dy+'px';
       canvas.style.scale=String(scale);
     }
     function queue(){if(!frame)frame=requestAnimationFrame(layout)}

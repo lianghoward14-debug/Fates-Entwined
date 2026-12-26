@@ -1,4 +1,5 @@
-import {legalCommandTemplates,reduceCommand} from '../engine/index.mjs';
+import {simulateCommand} from '../engine/reducer.mjs';
+import {legalCommandTemplates} from '../engine/index.mjs';
 import {evaluatePosition} from './position.mjs';
 import {createCommandOrderer} from './ordering.mjs';
 import {filterAiTargets} from './targeting.mjs';
@@ -16,7 +17,7 @@ export function completeContinuation(initial,player,{budget=48,personality,rootT
     const actor=actorOf(s);
     used++;
     const payload=command.manualOnly===true?{...(command.payload || {}),userActivated:true}:command.payload || {};
-    const result=reduceCommand(s,{type:command.type,payload,matchId:s.matchId,expectedRevision:s.revision,commandId:`continuation:${s.revision}:${used}`},{playerId:s.players[actor].id});
+    const result=simulateCommand(s,{type:command.type,payload,matchId:s.matchId,expectedRevision:s.revision,commandId:`continuation:${s.revision}:${used}`},{playerId:s.players[actor].id});
     if(!result.ok){trace.rejected++;return null;}
     trace.simulated++;
     if(actor!==player)trace.opponentSimulations++;
