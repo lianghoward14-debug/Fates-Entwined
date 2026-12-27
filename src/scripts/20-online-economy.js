@@ -1560,32 +1560,33 @@
     const total = Array.isArray(d.ids) ? d.ids.length : 0;
     const unique = new Set(d.ids || []).size;
     const body = document.getElementById('modal-body');
-    body.innerHTML = '<div class="public-import-choice">'
-      + '<div class="public-import-choice-head"><span>Import Destination</span><h2 translate="no">' + esc(d.name || 'Shared Deck') + '</h2><p>Choose where this public deck should land.</p></div>'
-      + '<div class="public-import-choice-meta"><span><b>' + total + '</b><em>cards</em></span><span><b>' + unique + '</b><em>unique</em></span></div>'
-      + '<div class="public-import-choice-grid">'
-      +   '<button type="button" class="public-import-option public-import-option-challenger" data-dest="challenger">'
-      +     '<span class="public-import-option-icon">' + publicDeckImportIcon('challenger') + '</span>'
-      +     '<span class="public-import-option-copy"><b>Challenger Deck</b><em>Save it if you own every card. Otherwise load the owned cards into the Challenger builder.</em></span>'
-      +   '</button>'
-      +   '<button type="button" class="public-import-option public-import-option-title" data-dest="title">'
-      +     '<span class="public-import-option-icon">' + publicDeckImportIcon('title') + '</span>'
-      +     '<span class="public-import-option-copy"><b>Title Deck Builder</b><em>Open this list as an unsaved title-screen builder deck.</em></span>'
-      +   '</button>'
-      + '</div></div>';
-    document.getElementById('modal-title').textContent = '';
+    const ids = new Set((d.ids || []).map(String));
+    const candidates = [d.faceCardId, ...(Array.isArray(d.displayCardIds) ? d.displayCardIds : []), ...ids];
+    const preview = [...new Set(candidates.filter(Boolean).map(String))]
+      .filter(key => ids.has(key)).map(key => cardById(key)).filter(card => card?.img).slice(0, 3);
+    const art = preview.map((card, i) => {
+      const offset = i === 0 ? 0 : i === 1 ? -1 : 1;
+      return '<img style="--slot:' + offset + '" src="' + esc(card.img) + '" alt="' + esc(card.name || '') + '">';
+    }).join('');
+    function destination(key, label, description){
+      return '<button type="button" data-dest="' + key + '">' + publicDeckImportIcon(key)
+        + '<span><strong>' + label + '</strong><span>' + description + '</span></span>'
+        + '<span aria-hidden="true">→</span></button>';
+    }
+    document.getElementById('modal-title').textContent = 'Import Deck';
+    body.innerHTML = '<div class="pd-import-preview">'
+      + (art ? '<div class="pd-import-fan">' + art + '</div>' : '')
+      + '<strong translate="no">' + esc(d.name || 'Shared Deck') + '</strong>'
+      + '<span>' + total + ' cards　·　' + unique + ' unique</span></div>'
+      + '<div class="pd-import-options">'
+      + destination('challenger', 'Challenger Deck', 'Save the deck if you own every card. Otherwise, load only the cards you own.')
+      + destination('title', 'Title Deck Builder', 'Open the full deck as an unsaved draft in the title screen builder.')
+      + '</div>';
     const acts = document.getElementById('modal-acts');
-    acts.innerHTML = '';
-    const back = document.createElement('button');
-    back.className = 'btn sm';
-    back.textContent = 'Back';
-    back.onclick = function(){ viewPublicDeck(id); };
-    acts.appendChild(back);
-    const close = document.createElement('button');
-    close.className = 'btn sm';
-    close.textContent = 'Cancel';
-    close.onclick = closeModal;
-    acts.appendChild(close);
+    acts.innerHTML = '<button type="button"><span aria-hidden="true">← </span>Back</button>'
+      + '<span>Public Decks</span><button type="button">Cancel</button>';
+    acts.firstElementChild.onclick = function(){ viewPublicDeck(id); };
+    acts.lastElementChild.onclick = closeModal;
     const meta = {
       publicId:id,
       name:d.name || 'Shared Deck',

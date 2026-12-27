@@ -10,7 +10,7 @@
     const centered=canvas.style.position==='absolute';
     // Keep the CSS centering translation outside the scale.
     canvas.style.transformOrigin=centered?'0 0':'center';
-    let sub,frame=0;
+    let frame=0;
     function layout(){
       frame=0;
       if(!canvas.isConnected)return cleanup();
@@ -18,7 +18,8 @@
       const rect=canvas.getBoundingClientRect();
       if(!rect.height||!rect.width)return;
       const pad=Math.max(10,innerHeight*.018);
-      const bottom=Math.min(innerHeight-pad,sub?sub.getBoundingClientRect().top-pad:innerHeight-pad);
+      // Captions overlay the art. Only viewport edges constrain the stage.
+      const bottom=innerHeight-pad;
       const scale=Math.min(1,(bottom-pad)/rect.height,(innerWidth-2*pad)/rect.width);
       if(scale<=0)return;
       const dy=Math.min(bottom-rect.top-rect.height*(1+scale)/2,
@@ -29,19 +30,12 @@
       canvas.style.scale=String(scale);
     }
     function queue(){if(!frame)frame=requestAnimationFrame(layout)}
-    const size=new ResizeObserver(queue);
-    function bind(){
-      if(!canvas.isConnected)return cleanup();
-      const next=document.querySelector('.activation-dialogue');
-      if(!next||next===sub)return;
-      sub=next;size.observe(sub);queue();
-    }
-    const changes=new MutationObserver(bind);
-    function cleanup(){changes.disconnect();size.disconnect();cancelAnimationFrame(frame);removeEventListener('resize',queue);watchers.delete(canvas)}
+    const changes=new MutationObserver(()=>{if(!canvas.isConnected)cleanup()});
+    function cleanup(){changes.disconnect();cancelAnimationFrame(frame);removeEventListener('resize',queue);watchers.delete(canvas)}
     watchers.set(canvas,cleanup);
     changes.observe(document.body,{childList:true});
     addEventListener('resize',queue);
-    bind();layout();
+    layout();
   }
   function phase(p,ms,canvas){
     if(ms!==3000)return p;

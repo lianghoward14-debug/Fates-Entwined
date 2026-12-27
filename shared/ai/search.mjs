@@ -67,17 +67,17 @@ export function diverseCommands(commands, limit) {
 
 // This entry point searches hypothetical worlds. Live callers must use the
 // observation/belief boundary in policy.mjs, never pass a live hidden state.
-export function searchWorld(world, player, {nodeBudget=480,maxSteps=16,width=6,rootCommands,personality=personalityFor(),isolated=false}={}) {
+export function searchWorld(world, player, {nodeBudget=480,maxSteps=16,width=6,rootCommands,personality=personalityFor(),followUp=false,isolated=false}={}) {
   if (![0,1].includes(player)) throw new RangeError('Invalid player');
   if (![nodeBudget,maxSteps,width].every(n=>Number.isInteger(n)&&n>0)) throw new RangeError('Positive integer search limits required');
   // Allocate each root its own complete budget. Target-heavy effects must
   // not consume the resolution work reserved for later alternatives.
   if(!isolated && rootCommands?.length>1){
     const roots=diverseCommands(rootCommands,Math.min(rootCommands.length,nodeBudget));
-    const alternatives=[],trace={generated:0,simulated:0,rejected:0,pruned:0,budgetExhausted:false,maxDepth:0,opponentSimulations:0,resolutionSimulations:0,completedContinuations:0,incompleteContinuations:0};
+    const alternatives=[],trace={followUpActions:0,generated:0,simulated:0,rejected:0,pruned:0,budgetExhausted:false,maxDepth:0,opponentSimulations:0,resolutionSimulations:0,completedContinuations:0,incompleteContinuations:0};
     for(let i=0;i<roots.length;i++){
       const budget=Math.floor(nodeBudget/roots.length)+(i<nodeBudget%roots.length?1:0);
-      const result=searchWorld(world,player,{nodeBudget:budget,maxSteps,width:1,rootCommands:[roots[i]],personality,isolated:true});
+      const result=searchWorld(world,player,{nodeBudget:budget,maxSteps,width:1,rootCommands:[roots[i]],personality,followUp,isolated:true});
       alternatives.push(...(result.alternatives || []));
       for(const key of Object.keys(trace)){
         if(key==='maxDepth')trace[key]=Math.max(trace[key],result.trace[key]);
@@ -89,7 +89,7 @@ export function searchWorld(world, player, {nodeBudget=480,maxSteps=16,width=6,r
     const best=alternatives[0];
     return {...best,command:best?.command || null,principalVariation:best?.principalVariation || [],sequence:(best?.principalVariation || []).map(s=>s.command),alternatives,trace};
   }
-  const trace={generated:0,simulated:0,rejected:0,pruned:0,budgetExhausted:false,maxDepth:0,opponentSimulations:0,resolutionSimulations:0,completedContinuations:0,incompleteContinuations:0};
+  const trace={followUpActions:0,generated:0,simulated:0,rejected:0,pruned:0,budgetExhausted:false,maxDepth:0,opponentSimulations:0,resolutionSimulations:0,completedContinuations:0,incompleteContinuations:0};
   const rootTurn=world.turn;
   const values=new WeakMap();
   const transpositions=new Map();
@@ -109,16 +109,17 @@ export function searchWorld(world, player, {nodeBudget=480,maxSteps=16,width=6,r
   function visit(state,steps,budget,turnActions=0) {
     const score=evaluate(state);
     trace.maxDepth=Math.max(trace.maxDepth,steps);
-    if (state.outcome || state.turn>rootTurn+1 || budget<1) {
+    if (state.outcome || state.turn>rootTurn+(followUp?2:1) || budget<1) {
       if(budget<1)trace.budgetExhausted=true;
       return {score,unresolved:!!(state.pendingPrompt || state.pendingHandLimit),principalVariation:[]};
     }
     // Recursive width otherwise divides the remaining budget until every
     // leaf ends mid-combo. Spend the last branch budget finishing the turn
     // and a reply instead of opening another shallow layer.
-    if(steps>0 && (budget<=48 || steps>=maxSteps-4)){
-      const continuation=completeContinuation(state,player,{budget,personality,rootTurn,maxSteps:Math.max(4,maxSteps-steps),turnActions});
+    if(steps>0 && (state.turn>rootTurn+1 || budget<=48 || steps>=maxSteps-4)){
+      const continuation=completeContinuation(state,player,{budget,personality,rootTurn,followUp,maxSteps:Math.max(4,maxSteps-steps),turnActions});
       for(const key of ['simulated','rejected','opponentSimulations','resolutionSimulations'])trace[key]+=continuation.trace[key];
+      trace.followUpActions+=continuation.trace.followUpActions||0;
       trace[continuation.trace.completed?'completedContinuations':'incompleteContinuations']++;
       trace.maxDepth=Math.max(trace.maxDepth,steps+continuation.principalVariation.length);
       return continuation;

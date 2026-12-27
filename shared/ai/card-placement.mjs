@@ -1,10 +1,15 @@
 import {eligibleBoardTargets} from '../engine/prompts.mjs';
 import {placementPreview} from '../engine/legal-commands.mjs';
 import {cardRule} from '../engine/cards/registry.mjs';
-import {effectiveCardType,isEffectSourceSuppressed,runtimeRuleId} from '../engine/modifiers.mjs';
-import {controllerOf} from '../engine/selectors.mjs';
+import {adjacencyBonusMultiplier,effectiveCardType,isEffectImmutable,isEffectSourceSuppressed,runtimeRuleId} from '../engine/modifiers.mjs';
+import {controllerOf,squareStatuses} from '../engine/selectors.mjs';
 
 export function createPlacementPrior(state,player,entries){
+  const kings=entries.filter(e=>runtimeRuleId(e.card)==='bh12' && controllerOf(e.card)===player
+    && !e.card.faceDown && e.card.contributesAuras!==false && !isEffectSourceSuppressed(state,e));
+  const blessing=state.pendingPrompt?.type==='BOARD_DESTINATION' &&
+    kings.some(e=>e.card.iid===state.pendingPrompt.sourceIid);
+  const adjacent=(e,d)=>e.z===d.z && Math.abs(e.r-d.r)+Math.abs(e.c-d.c)===1;
   const gardens=entries.filter(e=>controllerOf(e.card)!==player && runtimeRuleId(e.card)==='136'
     && !e.card.faceDown && e.card.contributesAuras!==false && !isEffectSourceSuppressed(state,e))
     .map(e=>{
@@ -17,9 +22,27 @@ export function createPlacementPrior(state,player,entries){
     && !entry.card.faceDown && !isEffectSourceSuppressed(state,entry));
   return (command,card)=>{
     const p=command.payload || {};
+    if(blessing && command.type==='ANSWER_PROMPT' && p.destination){
+      const {z,r,c}=p.destination, target=state.board[z][r][c];
+      if(!target)return 0;
+      return controllerOf(target)===player && !isEffectImmutable(target) ? 6*adjacencyBonusMultiplier(state,z,player) : -8;
+    }
     if(!card || !p.destination || !['SET_CARD','CONSOLIDATE_CARD','SET_CARD_FROM_DECK'].includes(command.type))return 0;
     let score=card.id==='137' && state.turn<state.maxTurns && !state.statuses.some(s=>s.type==='TIME_STOP' && s.playerIndex!==player)?6:0;
     const z=p.destination.z;
+    if(!p.faceDown){
+      if(runtimeRuleId(card)==='bh12' && entries.some(e=>adjacent(e,p.destination) &&
+        controllerOf(e.card)===player && !isEffectImmutable(e.card) && !p.tributeIids?.includes(e.card.iid))){
+        score+=6*adjacencyBonusMultiplier(state,z,player);
+      }
+      if(kings.length && !isEffectImmutable(card)){
+        for(const status of squareStatuses(state,p.destination,'FLOWER_KING_BLESSED')){
+          if(kings.some(e=>e.card.iid===status.sourceIid && adjacent(e,p.destination) && !p.tributeIids?.includes(e.card.iid))){
+            score+=6*adjacencyBonusMultiplier(state,z,player);
+          }
+        }
+      }
+    }
     // The holder pays on their next draw, two side-turns from now.
     if(card.id==='parakeettoken' && state.turn+2<=state.maxTurns)score+=9;
     if(command.type==='CONSOLIDATE_CARD' && entries.some(e=>e.z===z && e.card.id==='138' && controllerOf(e.card)===player

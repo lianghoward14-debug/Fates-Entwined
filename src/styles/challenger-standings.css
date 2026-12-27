@@ -180,6 +180,7 @@ html body #modal .cs-modal #modal-body {
 #modal .cs-global .cs-identity .cs-name {font-size:1em}
 #modal .cs-self .cs-name {color:#ffde8b}
 #modal .cs-you {
+  margin-left:3px;
   flex:none;
   font:700 .65em var(--cs-title);
   color:#ffdf8f;
@@ -216,7 +217,7 @@ html body #modal .cs-modal #modal-body {
   max-width:100% !important;
   height:auto !important;
   min-height:2.25em !important;
-  padding:.25em .78em .25em .5em !important;
+  padding:.25em .5em !important;
   font:650 .7em/1 var(--cs-title) !important;
   letter-spacing:normal !important;
   border-width:1px !important;
@@ -224,6 +225,9 @@ html body #modal .cs-modal #modal-body {
 }
 #modal .cs-window .rank-badge-svg {display:none !important}
 #modal .cs-window .rank-badge .rank-badge-label {
+  transform:none !important;
+  width:auto !important;
+  max-width:none !important;
   display:flex !important;
   align-items:center;
   flex-direction:row !important;

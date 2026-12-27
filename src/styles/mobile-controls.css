@@ -54,7 +54,7 @@
     max-height: var(--fate-mobile-game-height, 100dvh) !important;
   }
   html.fate-mobile-fit body #s-game .hand-strip {
-    bottom: calc(44px + var(--fate-mobile-bottom-gap, 0px)) !important;
+    bottom: 44px !important;
   }
   #fate-mobile-zoom button {
     min-width: 44px;

@@ -1848,14 +1848,36 @@ const AI_ONLY_RANDOM_DECKS = [
   {"id":"ai_mill_race","baseStrategy":"ai_mill_race","name":"Mill Race","description":"Reveal the opposing hand with Maria before choosing when to commit Isaac.","pilot":"league","theme":"AI Only","faceCardId":"67","displayCardIds":["22","27","18","114"],"enabled":true,"ids":["bh01","67","67","67","22","22","16","61","61","61","27","27","27","06","06","06","28","28","28","98","98","98","09","09","09","74","74","73","18","18","18","114","114","114","32","32","32","31","31","31"],"reinforcementCost":19,"generation":3,"tactic":"silent_majority"},
   {"id":"ai_summer_rain","baseStrategy":"ai_summer_rain","name":"Summer Rain","description":"Put Dylan opposite a wide board and let Pony anchor a second zone.","pilot":"league","theme":"AI Only","faceCardId":"124","displayCardIds":["10","27","16","18"],"enabled":true,"ids":["07","124","124","124","10","47","32","13","13","13","27","27","27","06","06","06","28","28","28","98","98","98","09","09","09","74","74","114","16","16","16","18","18","18","73","73","73","68","68","68"],"reinforcementCost":18,"generation":3,"tactic":"quiet_occupation"},
   {"id":"ai_dark_horse","baseStrategy":"ai_dark_horse","name":"Dark Horse","description":"Use Cipher to thin the enemy hand before the Sorcerer skips their draw.","pilot":"league","theme":"AI Only","faceCardId":"126","displayCardIds":["137","61","32","60"],"enabled":true,"ids":["bh01","126","126","126","137","137","137","124","124","18","61","61","61","27","27","27","28","28","28","98","98","98","09","09","09","74","74","73","32","32","32","60","60","60","16","16","16","47","47","47"],"reinforcementCost":27,"generation":3,"tactic":"second_wind"},
-  {"id":"ai_keystone","baseStrategy":"ai_keystone","name":"Keystone","description":"Grow Alexander with Isaac or use Ellie to rebuild a losing zone.","pilot":"league","theme":"AI Only","faceCardId":"35","displayCardIds":["22","06","05","73"],"enabled":true,"ids":["07","35","35","35","22","22","22","122","122","18","06","06","06","124","124","124","28","28","28","98","98","98","09","09","09","74","74","16","05","05","05","73","73","73","47","47","47","50","50","50"],"reinforcementCost":24,"generation":3,"tactic":"double_exposure"}
+  {"id":"ai_keystone","baseStrategy":"ai_keystone","name":"Keystone","description":"Grow Alexander with Isaac or use Ellie to rebuild a losing zone.","pilot":"league","theme":"AI Only","faceCardId":"35","displayCardIds":["22","06","05","73"],"enabled":true,"ids":["07","35","35","35","22","22","22","122","122","18","06","06","06","124","124","124","28","28","28","98","98","98","09","09","09","74","74","16","05","05","05","73","73","73","47","47","47","50","50","50"],"reinforcementCost":24,"generation":3,"tactic":"double_exposure"},
+  {"id":"ai_oppression_old_elite_revised","baseStrategy":"ai_oppression_old_elite","name":"Oppression of the Old Elite (Revised)","description":"Keep thirty Eventide cards for Call to Arms. Use Don Julio to deny Supporter placements and Maria to weaken the opposing hand.","theme":"AI Only - Eventide Control","faceCardId":"109","displayCardIds":["36","113","115","07"],"enabled":true,"ids":["109","109","36","07","113","115","115","115","111","117","61","61","61","11","11","11","27","27","27","06","06","74","74","74","114","114","114","79","79","79","60","60","60","28","28","28","09","09","119","119"],"reinforcementCost":27,"pilot":"public","originalDeckId":"ai_oppression_old_elite"},
+  {"id":"ai_ai_bubble_2026_revised","baseStrategy":"ai_ai_bubble_2026","name":"The AI Bubble of 2026 (Revised)","description":"Double permanent Fate gains before Hugh returns cards to the deck. Draw them back with Kazumi.","theme":"AI Only - High-T Investments","faceCardId":"bh13","displayCardIds":["bh19","27","32","13"],"enabled":true,"ids":["bh13","bh13","bh13","bh19","bh19","27","27","27","13","06","124","124","124","120","94","69","32","32","73","73","73","61","61","61","07","28","28","28","98","98","98","09","09","09","74","74","74","16","16","16"],"reinforcementCost":25,"pilot":"public","originalDeckId":"ai_ai_bubble_2026"},
+  {"id":"ai_infantry_havano_revised","baseStrategy":"ai_infantry_havano","name":"Infantry of Havano (Revised)","description":"Delay enemy consolidations with Loyalists while Anne and the affiliation bonuses strengthen the infantry line.","theme":"AI Only","faceCardId":"114","displayCardIds":["07","37","66","34"],"ids":["114","114","114","37","34","34","66","07","13","13","27","27","11","11","11","124","124","124","68","68","16","16","16","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","60","60"],"enabled":true,"reinforcementCost":22,"pilot":"public","originalDeckId":"ai_infantry_havano"},
+  {"id":"ai_el_viaje_revised","baseStrategy":"ai_el_viaje","name":"El Viaje Del Hombre Pina (Revised)","description":"Protect a safe-row anchor for Jaime and turn healing into pressure with El Hombre Piña.","theme":"AI Only","faceCardId":"101","displayCardIds":["bh22","33","119","120"],"ids":["101","101","bh22","bh22","bh22","84","84","84","12","124","124","124","06","33","33","33","119","120","60","11","11","07","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","16","16","16"],"enabled":true,"reinforcementCost":27,"pilot":"public","originalDeckId":"ai_el_viaje"},
+  {"id":"ai_revolutionary_oaf_revised","baseStrategy":"ai_revolutionary_oaf","name":"The Revolutionary and the Oaf (Revised)","description":"Fill the discard pile through Jake and draw effects, then double Henry's Fate.","theme":"AI Only","faceCardId":"21","displayCardIds":["03","42","74","38"],"ids":["21","21","03","42","42","38","08","08","29","13","80","bh24","73","73","73","124","124","124","61","28","28","28","98","98","98","09","09","09","74","74","74","16","16","16","60","60","60","114","114","114"],"enabled":true,"reinforcementCost":29,"pilot":"public","originalDeckId":"ai_revolutionary_oaf"},
+  {"id":"ai_black_revolution_revised","baseStrategy":"ai_black_revolution","name":"The Black Revolution (Revised)","description":"Mark contested squares with Anne and force difficult placements with her fellow revolutionaries.","theme":"AI Only","faceCardId":"102","displayCardIds":["16","30","104","105"],"ids":["102","102","104","104","105","105","30","07","27","27","124","124","124","50","97","97","16","16","16","61","61","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","60","60","60","114"],"enabled":true,"reinforcementCost":22,"pilot":"public","originalDeckId":"ai_black_revolution"},
+  {"id":"ai_sunset_great_lakes_revised","name":"Sunset over the Great Lakes (Revised)","faceCardId":"45","ids":["45","63","76","76","bh22","33","33","30","40","07","11","11","11","27","27","27","06","16","16","16","124","124","124","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","60","60"],"baseStrategy":"ai_sunset_great_lakes","enabled":true,"theme":"AI Only","displayCardIds":["63","76","bh22","33"],"reinforcementCost":25,"pilot":"public","originalDeckId":"ai_sunset_great_lakes","description":"Give Chingachlook a zone of his own and build a second front with Anne and cheap Supporters."},
+  {"id":"ai_sad_tale_revised","name":"The Sad Tale of a Fat Man (Revised)","faceCardId":"bh17","ids":["bh17","bh17","bh17","48","43","66","04","07","27","27","27","124","124","11","11","73","28","28","28","98","98","98","09","09","09","74","74","74","73","73","16","16","16","60","60","60","114","114","114","18"],"baseStrategy":"ai_sad_tale","enabled":true,"theme":"AI Only","displayCardIds":["48","43","66","04"],"reinforcementCost":26,"pilot":"public","originalDeckId":"ai_sad_tale","description":"Establish a Fate lead with Pony before Jakob starts rewarding every consolidation."},
+  {"id":"ai_perez_stratagem_revised","baseStrategy":"ai_perez_stratagem","name":"The Perez Stratagem (Revised)","description":"Strengthen two allies with Isaac and use the 17th to build a second wave.","theme":"AI Only - Perez Space Control","faceCardId":"22","displayCardIds":["44","95","bh24","07"],"enabled":true,"ids":["22","22","22","44","44","95","bh24","07","11","11","11","13","27","27","124","124","124","05","05","61","61","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","16","16","16","60"],"reinforcementCost":23,"pilot":"public","originalDeckId":"ai_perez_stratagem"},
+  {"id":"ai_pierogi_barrage_revised","baseStrategy":"ai_pierogi_barrage","name":"Pierogi Barrage (Revised)","description":"Punish busy turns with Wojciech and station Pony beside Agent-K.","theme":"AI Only - Space Denial and Pierogi","faceCardId":"81","displayCardIds":["bh01","62","bh07","bh06"],"enabled":true,"ids":["81","81","81","62","bh07","bh06","bh01","124","124","124","06","06","27","27","18","16","16","16","11","11","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","60","60","60","114","114"],"reinforcementCost":27,"pilot":"public","originalDeckId":"ai_pierogi_barrage"},
+  {"id":"ai_real_estate_revised","baseStrategy":"ai_real_estate","name":"Not so Free Real Estate (Revised)","description":"Close off opposing squares with Carolyn and use Irvine to turn spare Characters into reinforcements.","theme":"AI Only - Space Denial","faceCardId":"17","displayCardIds":["04","14","49","48"],"enabled":true,"ids":["17","17","04","14","14","48","49","49","bh05","06","06","27","27","124","124","124","16","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","16","16","60","60","60","114","114","114"],"reinforcementCost":28,"pilot":"public","originalDeckId":"ai_real_estate"},
+  {"id":"ai_no_cards_sleeve_revised","baseStrategy":"ai_no_cards_sleeve","name":"I've got no Cards up my Sleeve (Revised)","description":"Steal from the opposing hand and turn Supporters into Characters to build up the front line.","theme":"AI Only - Hand Disruption","faceCardId":"72","displayCardIds":["88","99","71","13"],"enabled":true,"ids":["72","72","72","88","88","99","99","71","13","13","07","67","67","27","27","16","16","16","18","124","124","124","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","60","60","60"],"reinforcementCost":23,"pilot":"public","originalDeckId":"ai_no_cards_sleeve"},
+  {"id":"ai_snowball_fight_revised","baseStrategy":"ai_snowball_fight","name":"Snowball Fight!!! (Revised)","description":"Copy the Youth's recurring Fate reduction to grow the payoff from repeated snowball hits.","theme":"AI Only - Reduction Engines","faceCardId":"93","displayCardIds":["41","37","84","bh05"],"enabled":true,"ids":["93","93","93","37","37","41","41","84","84","84","bh05","10","10","10","13","13","124","124","18","18","18","72","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","16","16","16"],"reinforcementCost":22,"pilot":"public","originalDeckId":"ai_snowball_fight"},
+  {"id":"ai_adjacency_agency_revised","baseStrategy":"ai_adjacency_agency","name":"Adjacency with Agency (Revised)","description":"Double adjacency bonuses around Felicyta and reinforce neighboring Supporters.","theme":"AI Only - Adjacency Formation","faceCardId":"01","displayCardIds":["bh11","24","bh22","bh12"],"enabled":true,"ids":["01","01","01","bh11","bh11","bh12","bh12","24","24","24","bh22","07","27","27","124","124","44","44","68","68","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","16","16","16","60","60"],"reinforcementCost":23,"pilot":"public","originalDeckId":"ai_adjacency_agency"},
+  {"id":"ai_classic_coordinators_revised","baseStrategy":"ai_classic_coordinators","name":"Classic Coordinator Assault (Revised)","description":"Stack Coordinators in one zone, then amplify their bonuses with Zsofia and her allies.","theme":"AI Only - Coordinator Growth","faceCardId":"15","displayCardIds":["19","57","23","49"],"enabled":true,"ids":["15","15","15","19","19","19","57","23","49","07","27","27","68","68","68","24","59","11","11","11","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","16","16","16","60","60"],"reinforcementCost":26,"pilot":"public","originalDeckId":"ai_classic_coordinators"},
+  {"id":"ai_marine_jake_revised","baseStrategy":"ai_marine_jake","name":"Fat Fucking Pig (Marine Variation) (Revised)","description":"Suppress enemy Supporters with the Marines and feed spare troops to Jake before doubling his Fate.","theme":"AI Only - Marine Recycling","faceCardId":"38","displayCardIds":["03","08","18","58"],"ids":["38","38","67","08","08","03","18","18","18","58","13","97","27","27","16","16","16","124","124","124","11","11","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","114","114","114"],"enabled":true,"reinforcementCost":26,"pilot":"public","originalDeckId":"ai_marine_jake"},
+  {"id":"ai_indie_album_revised","baseStrategy":"ai_indie_album","name":"An Indie Czech Girl's Album Debut (Revised)","description":"Build a Supporter reserve before the ukulele performance and consolidate several Characters in succession.","theme":"AI Only - Ukulele Burst","faceCardId":"87","displayCardIds":["bh19","bh06","74","07"],"ids":["87","87","87","bh19","bh19","bh06","bh06","07","27","27","27","124","124","124","73","73","73","32","32","32","74","74","28","28","28","98","98","98","09","09","09","74","16","16","16","60","60","60","114","114"],"enabled":true,"reinforcementCost":24,"pilot":"public","originalDeckId":"ai_indie_album"},
+  {"id":"ai_test_of_time_revised","baseStrategy":"ai_test_of_time","name":"The Test of Time (Revised)","description":"Set Phil early and extend the game to collect extra draw phases and late Fate.","theme":"AI Only - Time and Growth","faceCardId":"46","displayCardIds":["95","bh20","bh25","08"],"ids":["46","46","46","95","95","95","bh20","bh20","bh25","bh25","08","06","06","27","27","07","124","124","124","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","16","16","16","60","60","60"],"enabled":true,"reinforcementCost":24,"pilot":"public","originalDeckId":"ai_test_of_time"},
+  {"id":"ai_zsofias_patience_revised","baseStrategy":"ai_zsofias_patience","name":"Zsofia's Patience (Revised)","description":"Keep Supporter activations low while Zsofia grows. Double a strong target before a Morale calculation.","theme":"AI Only - Zsofia Burst and Morale","faceCardId":"89","displayCardIds":["bh19","03","64","79"],"ids":["89","89","89","bh19","bh19","bh19","03","64","64","79","79","84","84","84","124","124","124","05","05","05","73","73","73","28","28","28","98","98","98","09","09","09","74","74","74","16","16","16","60","60"],"enabled":true,"reinforcementCost":23,"pilot":"public","originalDeckId":"ai_zsofias_patience"},
+  {"id":"ai_public_wintertide_revised","baseStrategy":"ai_public_wintertide","name":"Wintertide (Revised)","description":"Bring snow to the Carpathians and consolidate spent Characters into Felicyta and Květka.","theme":"AI Only - Snow and Youth Families","faceCardId":"100","displayCardIds":["82","84","89","88"],"ids":["100","100","100","82","84","84","84","89","89","88","92","06","06","bh05","124","124","97","97","97","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","16","16","16","60","60","60"],"enabled":true,"reinforcementCost":26,"pilot":"public","originalDeckId":"ai_public_wintertide"},
+  {"id":"ai_endless_sea_revised","baseStrategy":"ai_endless_sea","name":"The Endless Seas (Revised)","description":"Deploy Eventide allies across the field and save Li-Hua's charges for contested zones.","theme":"AI Only - Eventide Supporter Swarm","faceCardId":"bh16","displayCardIds":["74","31","bh04","30"],"ids":["bh16","bh16","74","74","74","31","31","bh04","30","02","53","52","27","27","06","06","61","61","61","11","11","28","28","28","98","98","98","09","09","09","73","73","73","16","16","16","60","60","60","114"],"enabled":true,"reinforcementCost":29,"pilot":"public","originalDeckId":"ai_endless_sea"},
+  {"id":"ai_university_counterbattery_revised","baseStrategy":"ai_university_counterbattery","name":"Mischievious Activities (Revised)","description":"Build around University Maja and interrupt opposing effects with Mr. Secules and the Marines.","theme":"AI Only - Suppression Formation","faceCardId":"bh08","displayCardIds":["67","79","56","18"],"ids":["bh08","bh08","67","67","67","79","79","56","18","18","18","06","06","06","27","27","27","124","124","bh23","60","60","60","28","28","28","98","98","98","09","09","09","74","74","74","73","73","73","16","16"],"reinforcementCost":23,"enabled":true,"pilot":"public","originalDeckId":"ai_university_counterbattery"}
 ];
 function isAIDeckEnabled(deck) {
   return !!deck && deck.enabled !== false;
 }
 function getAIDeckPoolForOpponent(opp) {
   // Historic lists remain resolvable by ID, but never enter matchmaking.
-  return AI_ONLY_RANDOM_DECKS.filter(deck=>deck.pilot==='league' && isAIDeckEnabled(deck));
+  return AI_ONLY_RANDOM_DECKS.filter(deck=>['league','public'].includes(deck.pilot) && isAIDeckEnabled(deck));
 }
 
 let _challengerAssetWarmupStarted = false;
@@ -3005,37 +3027,72 @@ function presetWindow(title, subtitle, body, back, save, setup) {
 }
 
 function showPresetSequence(titleMode, keys, back) {
-  const presets=titleMode ? PRESET_DECKS : USER_PROFILE.challengerPresets;
-  const list=keys.map((id,i)=>{
-    const deck=presets[id];
-    const {face,display}=presetArtwork(deck);
-    const portrait=face && window.FateActivationBanner?.portraitFor?.(face);
+  const presets = titleMode ? PRESET_DECKS : USER_PROFILE.challengerPresets;
+  const number = i => String(i + 1).padStart(2,'0');
+  const arrow = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg>';
+  const rows = keys.map(id=>{
+    const deck = presets[id];
+    const {face} = presetArtwork(deck);
     return `<article>
-      <b>${String(i+1).padStart(2,'0')}</b>
-      <div class="pe-avatar">${portrait?`<img src="${escapeHtml(portrait)}" alt="">`:presetImage(face)}</div>
-      <div class="pe-name"><h3>${escapeHtml(deck.name)}</h3><span>${deck.ids.length} cards · ${escapeHtml(normalizeDeckTheme(deck.theme))}</span></div>
-      ${presetStrip(display)}
-      <div class="pe-move"><button ${i===0?'disabled':''}>↑ Earlier</button><button ${i===keys.length-1?'disabled':''}>↓ Later</button></div>
+      <button class="rp-pick"><b></b><span class="rp-face">${presetImage(face)}</span>
+        <span class="rp-info"><strong>${escapeHtml(deck.name)}</strong>
+        <span>${deck.ids.length} cards &nbsp; · &nbsp; ${escapeHtml(normalizeDeckTheme(deck.theme))}</span></span>
+      </button>
+      <button data-step="-1" aria-label="Move ${escapeHtml(deck.name)} earlier">${arrow}</button>
+      <button data-step="1" aria-label="Move ${escapeHtml(deck.name)} later">${arrow}</button>
     </article>`;
   }).join('');
-  const body=`<section class="pe-order">${list||'<p>No presets to reorder.</p>'}</section>`;
-  presetWindow('Edit Preset Order',titleMode?'Title Presets':'Challenger Decks',body,back,back,root=>{
-    const panel=root.querySelector('.pe-order');
-    panel.querySelectorAll('article').forEach((row,i)=>{
-      row.querySelectorAll('button').forEach((button,j)=>button.onclick=()=>{
-        const delta=j===0?-1:1;
-        const top=panel.scrollTop;
-        if(titleMode) window.movePresetOrder(keys[i],delta);
-        else window.moveChallengerDeckOrder(keys[i],delta);
-        const updated=document.querySelector('#modal-body .pe-order');
-        if(!updated) return;
-        updated.scrollTop=top;
-        updated.children[i+delta]?.scrollIntoView({block:'nearest'});
+  const html = `<div class="rn pe royal-order">
+    <header><small>${titleMode?'My Presets':'Challenger Decks'} &nbsp; / &nbsp; ${String(keys.length).padStart(2,'0')}</small><h2>Edit Order</h2></header>
+    <button class="rn-x" aria-label="Close">×</button>
+    <div class="rp-layout"><section>${rows || 'No presets to reorder.'}</section>
+    <aside aria-live="polite"></aside></div>
+    <footer><span>Use the arrows to move a deck. Changes save automatically.</span>
+    <button class="pe-primary">Done</button></footer></div>`;
+  showModal('Edit Preset Order',html,[],{skipDecorate:true,onOpen(){
+    const root = document.querySelector('#modal-body .royal-order');
+    const list = root.querySelector('section');
+    const preview = root.querySelector('aside');
+    root.querySelector('.rn-x').onclick = closeModal;
+    root.querySelector('.pe-primary').onclick = back;
+    function select(index) {
+      Array.from(list.children).forEach((row,i)=>{
+        row.querySelector('b').textContent = number(i);
+        row.querySelector('.rp-pick').setAttribute('aria-pressed',String(i===index));
+        row.querySelector('[data-step="-1"]').disabled = i===0;
+        row.querySelector('[data-step="1"]').disabled = i===keys.length-1;
       });
-    });
-  });
+      const deck = presets[keys[index]];
+      if (!deck) return;
+      const {face,display} = presetArtwork(deck);
+      preview.innerHTML = `<small>Selected Deck &nbsp; / &nbsp; ${number(index)}</small>
+        ${presetImage(face)}<h3>${escapeHtml(deck.name)}</h3>${presetStrip(display)}`;
+    }
+    select(0);
+    list.onclick = event=>{
+      const button = event.target.closest('button');
+      if (!button || button.disabled) return;
+      const row = button.closest('article');
+      const i = Array.prototype.indexOf.call(list.children,row);
+      const step = Number(button.dataset.step || 0);
+      const next = i + step;
+      if (next<0 || next>=keys.length) return;
+      if (step) {
+        [keys[i],keys[next]] = [keys[next],keys[i]];
+        if (titleMode) resequencePresetOrder(keys);
+        else resequenceChallengerDeckOrder(keys);
+        if (step<0) row.previousElementSibling.before(row);
+        else row.nextElementSibling.after(row);
+      }
+      select(next);
+      if (step) {
+        (button.disabled ? row.querySelector('.rp-pick') : button).focus({preventScroll:true});
+        row.scrollIntoView({block:'nearest'});
+      }
+      window.playSfx?.(step?'uiClick':'cardPreview');
+    };
+  }});
 }
-
 
 function editLibraryPreset(pid, source) {
   const titleMode = source === 'title';

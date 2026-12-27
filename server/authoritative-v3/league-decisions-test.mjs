@@ -8,8 +8,8 @@ const {opponentDecks}=archive.getDeckCatalog();
 const {byId}=catalog.getCardCatalog();
 const sig=ids=>[...ids].sort().join(',');
 const active=new Set(opponentDecks.map(d=>sig(d.ids)));
-assert.equal(active.size,60);
-for(let i=0;i<60;i++){
+assert.equal(active.size,82);
+for(let i=0;i<opponentDecks.length;i++){
   assert(active.has(sig(warfrontAiDeck({id:'opponent-'+i}))));
 }
 

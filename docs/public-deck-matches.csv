@@ -1,0 +1,177 @@
+trial,revision,opponent,seed,seat,score,turn,landscape,reason
+Current 60,ai_oppression_old_elite_revised,ai_iron_orchard,legacy3-1-0,0,0,24,igb12,ZONES
+Current 60,ai_oppression_old_elite_revised,ai_iron_orchard,legacy3-1-0,1,0,24,igb12,ZONES
+Current 60,ai_ai_bubble_2026_revised,ai_high_meadow,legacy3-1-1,0,1,24,igb1,ZONES
+Current 60,ai_ai_bubble_2026_revised,ai_high_meadow,legacy3-1-1,1,1,24,igb1,ZONES
+Current 60,ai_infantry_havano_revised,ai_golden_mile,legacy3-1-2,0,0,24,igb18,ZONES
+Current 60,ai_infantry_havano_revised,ai_golden_mile,legacy3-1-2,1,0,24,igb18,ZONES
+Current 60,ai_el_viaje_revised,ai_broken_arrow,legacy3-1-3,0,0,24,igb7,ZONES
+Current 60,ai_el_viaje_revised,ai_broken_arrow,legacy3-1-3,1,0,24,igb7,ZONES
+Current 60,ai_revolutionary_oaf_revised,ai_harbour_lights,legacy3-1-4,0,1,24,igb24,MORALE_DEPLETED
+Current 60,ai_revolutionary_oaf_revised,ai_harbour_lights,legacy3-1-4,1,1,24,igb24,ZONES
+Current 60,ai_black_revolution_revised,ai_lost_signal,legacy3-1-5,0,1,24,igb21,ZONES
+Current 60,ai_black_revolution_revised,ai_lost_signal,legacy3-1-5,1,0,24,igb21,ZONES
+Current 60,ai_sunset_great_lakes_revised,ai_iron_meridian,legacy3-1-6,0,1,24,igb6,ZONES
+Current 60,ai_sunset_great_lakes_revised,ai_iron_meridian,legacy3-1-6,1,1,24,igb6,ZONES
+Current 60,ai_sad_tale_revised,ai_keystone,legacy3-1-7,0,0,22,igb11,MORALE_DEPLETED
+Current 60,ai_sad_tale_revised,ai_keystone,legacy3-1-7,1,0,14,igb11,MORALE_DEPLETED
+Current 60,ai_perez_stratagem_revised,ai_day_patrol,legacy3-1-8,0,0,18,igb20,MORALE_DEPLETED
+Current 60,ai_perez_stratagem_revised,ai_day_patrol,legacy3-1-8,1,0,22,igb20,MORALE_DEPLETED
+Current 60,ai_pierogi_barrage_revised,ai_cold_front,legacy3-1-9,0,1,24,igb17,TOTAL_FATE
+Current 60,ai_pierogi_barrage_revised,ai_cold_front,legacy3-1-9,1,0,24,igb17,ZONES
+Current 60,ai_real_estate_revised,ai_long_winter,legacy3-1-10,0,1,24,igb15,ZONES
+Current 60,ai_real_estate_revised,ai_long_winter,legacy3-1-10,1,0,24,igb15,ZONES
+Current 60,ai_no_cards_sleeve_revised,ai_white_pines,legacy3-1-11,0,1,24,igb18,ZONES
+Current 60,ai_no_cards_sleeve_revised,ai_white_pines,legacy3-1-11,1,1,24,igb18,ZONES
+Current 60,ai_snowball_fight_revised,ai_rolling_thunder,legacy3-1-12,0,1,24,igb1,ZONES
+Current 60,ai_snowball_fight_revised,ai_rolling_thunder,legacy3-1-12,1,0,24,igb1,ZONES
+Current 60,ai_adjacency_agency_revised,ai_cinder_lane,legacy3-1-13,0,0,24,igb12,MORALE_DEPLETED
+Current 60,ai_adjacency_agency_revised,ai_cinder_lane,legacy3-1-13,1,1,24,igb12,ZONES
+Current 60,ai_classic_coordinators_revised,ai_dark_horse,legacy3-1-14,0,1,14,igb3,MORALE_DEPLETED
+Current 60,ai_classic_coordinators_revised,ai_dark_horse,legacy3-1-14,1,0,20,igb3,MORALE_DEPLETED
+Current 60,ai_marine_jake_revised,ai_glass_river,legacy3-1-15,0,1,24,igb6,ZONES
+Current 60,ai_marine_jake_revised,ai_glass_river,legacy3-1-15,1,1,24,igb6,ZONES
+Current 60,ai_indie_album_revised,ai_east_wind,legacy3-1-16,0,1,24,igb21,ZONES
+Current 60,ai_indie_album_revised,ai_east_wind,legacy3-1-16,1,1,24,igb21,ZONES
+Current 60,ai_test_of_time_revised,ai_rookery,legacy3-1-17,0,0,20,igb24,MORALE_DEPLETED
+Current 60,ai_test_of_time_revised,ai_rookery,legacy3-1-17,1,0,24,igb24,MORALE_DEPLETED
+Current 60,ai_zsofias_patience_revised,ai_night_watch,legacy3-1-18,0,1,22,igb23,MORALE_DEPLETED
+Current 60,ai_zsofias_patience_revised,ai_night_watch,legacy3-1-18,1,1,18,igb23,MORALE_DEPLETED
+Current 60,ai_public_wintertide_revised,ai_black_ice,legacy3-1-19,0,1,24,igb1,ZONES
+Current 60,ai_public_wintertide_revised,ai_black_ice,legacy3-1-19,1,1,24,igb15,MORALE_DEPLETED
+Current 60,ai_endless_sea_revised,ai_bell_tower,legacy3-1-20,0,1,24,igb14,ZONES
+Current 60,ai_endless_sea_revised,ai_bell_tower,legacy3-1-20,1,0,24,igb14,ZONES
+Current 60,ai_university_counterbattery_revised,ai_summer_rain,legacy3-1-21,0,0,24,igb3,ZONES
+Current 60,ai_university_counterbattery_revised,ai_summer_rain,legacy3-1-21,1,0,24,igb3,ZONES
+Current 60,ai_oppression_old_elite_revised,ai_beacon_hill,legacy3-2-0,0,0,24,igb7,ZONES
+Current 60,ai_oppression_old_elite_revised,ai_beacon_hill,legacy3-2-0,1,0,26,igb7,ZONES
+Current 60,ai_ai_bubble_2026_revised,ai_radio_silence,legacy3-2-1,0,0,24,igb18,ZONES
+Current 60,ai_ai_bubble_2026_revised,ai_radio_silence,legacy3-2-1,1,0,24,igb18,ZONES
+Current 60,ai_infantry_havano_revised,ai_north_star,legacy3-2-2,0,0,24,igb1,ZONES
+Current 60,ai_infantry_havano_revised,ai_north_star,legacy3-2-2,1,0,24,igb1,ZONES
+Current 60,ai_el_viaje_revised,ai_banked_fire,legacy3-2-3,0,1,24,igb20,ZONES
+Current 60,ai_el_viaje_revised,ai_banked_fire,legacy3-2-3,1,1,24,igb20,ZONES
+Current 60,ai_revolutionary_oaf_revised,ai_late_harvest,legacy3-2-4,0,1,24,igb3,ZONES
+Current 60,ai_revolutionary_oaf_revised,ai_late_harvest,legacy3-2-4,1,0,24,igb3,ZONES
+Current 60,ai_black_revolution_revised,ai_firebreak,legacy3-2-5,0,1,24,igb22,ZONES
+Current 60,ai_black_revolution_revised,ai_firebreak,legacy3-2-5,1,1,24,igb22,ZONES
+Current 60,ai_sunset_great_lakes_revised,ai_mill_race,legacy3-2-6,0,0,24,igb5,ZONES
+Current 60,ai_sunset_great_lakes_revised,ai_mill_race,legacy3-2-6,1,0,24,igb5,ZONES
+Current 60,ai_sad_tale_revised,ai_winter_wheat,legacy3-2-7,0,0,24,igb8,ZONES
+Current 60,ai_sad_tale_revised,ai_winter_wheat,legacy3-2-7,1,0,24,igb8,ZONES
+Current 60,ai_perez_stratagem_revised,ai_knights_errant,legacy3-2-8,0,0,24,igb15,ZONES
+Current 60,ai_perez_stratagem_revised,ai_knights_errant,legacy3-2-8,1,0,24,igb15,ZONES
+Current 60,ai_pierogi_barrage_revised,ai_rose_window,legacy3-2-9,0,1,24,igb10,MORALE_DEPLETED
+Current 60,ai_pierogi_barrage_revised,ai_rose_window,legacy3-2-9,1,0,24,igb10,ZONES
+Current 60,ai_real_estate_revised,ai_walled_garden,legacy3-2-10,0,1,24,igb14,ZONES
+Current 60,ai_real_estate_revised,ai_walled_garden,legacy3-2-10,1,0,24,igb14,ZONES
+Current 60,ai_no_cards_sleeve_revised,ai_whiteout,legacy3-2-11,0,1,24,igb19,MORALE_DEPLETED
+Current 60,ai_no_cards_sleeve_revised,ai_whiteout,legacy3-2-11,1,1,24,igb19,ZONES
+Current 60,ai_snowball_fight_revised,ai_quiet_harbour,legacy3-2-12,0,1,24,igb24,ZONES
+Current 60,ai_snowball_fight_revised,ai_quiet_harbour,legacy3-2-12,1,1,24,igb24,ZONES
+Current 60,ai_adjacency_agency_revised,ai_crescent_bay,legacy3-2-13,0,1,24,igb21,MORALE_DEPLETED
+Current 60,ai_adjacency_agency_revised,ai_crescent_bay,legacy3-2-13,1,0,24,igb21,ZONES
+Current 60,ai_classic_coordinators_revised,ai_salt_wind,legacy3-2-14,0,1,20,igb10,MORALE_DEPLETED
+Current 60,ai_classic_coordinators_revised,ai_salt_wind,legacy3-2-14,1,1,24,igb10,ZONES
+Current 60,ai_marine_jake_revised,ai_alpine_pass,legacy3-2-15,0,0,24,igb7,ZONES
+Current 60,ai_marine_jake_revised,ai_alpine_pass,legacy3-2-15,1,0,24,igb7,ZONES
+Current 60,ai_indie_album_revised,ai_first_light,legacy3-2-16,0,0,24,igb20,TOTAL_FATE
+Current 60,ai_indie_album_revised,ai_first_light,legacy3-2-16,1,0,24,igb20,ZONES
+Current 60,ai_test_of_time_revised,ai_northbound,legacy3-2-17,0,1,26,igb17,MORALE_DEPLETED
+Current 60,ai_test_of_time_revised,ai_northbound,legacy3-2-17,1,1,24,igb17,ZONES
+Current 60,ai_zsofias_patience_revised,ai_breakwater,legacy3-2-18,0,1,18,igb22,MORALE_DEPLETED
+Current 60,ai_zsofias_patience_revised,ai_breakwater,legacy3-2-18,1,0,24,igb22,ZONES
+Current 60,ai_public_wintertide_revised,ai_hollow_reed,legacy3-2-19,0,1,24,igb3,ZONES
+Current 60,ai_public_wintertide_revised,ai_hollow_reed,legacy3-2-19,1,1,24,igb3,ZONES
+Current 60,ai_endless_sea_revised,ai_firewatch,legacy3-2-20,0,0,18,igb23,MORALE_DEPLETED
+Current 60,ai_endless_sea_revised,ai_firewatch,legacy3-2-20,1,1,24,igb23,ZONES
+Current 60,ai_university_counterbattery_revised,ai_redoubt,legacy3-2-21,0,1,24,igb10,ZONES
+Current 60,ai_university_counterbattery_revised,ai_redoubt,legacy3-2-21,1,1,24,igb10,ZONES
+Current 60,ai_oppression_old_elite_revised,ai_scarlet_letter,legacy3-3-0,0,0,24,igb22,ZONES
+Current 60,ai_oppression_old_elite_revised,ai_scarlet_letter,legacy3-3-0,1,0,24,igb22,ZONES
+Current 60,ai_ai_bubble_2026_revised,ai_kingfisher,legacy3-3-1,0,1,24,igb3,ZONES
+Current 60,ai_ai_bubble_2026_revised,ai_kingfisher,legacy3-3-1,1,0,20,igb3,MORALE_DEPLETED
+Current 60,ai_infantry_havano_revised,ai_blind_crossing,legacy3-3-2,0,1,22,igb8,MORALE_DEPLETED
+Current 60,ai_infantry_havano_revised,ai_blind_crossing,legacy3-3-2,1,1,24,igb8,ZONES
+Current 60,ai_el_viaje_revised,ai_turning_point,legacy3-3-3,0,1,24,igb5,ZONES
+Current 60,ai_el_viaje_revised,ai_turning_point,legacy3-3-3,1,0,24,igb5,ZONES
+Current 60,ai_revolutionary_oaf_revised,ai_ring_road,legacy3-3-4,0,1,24,igb10,ZONES
+Current 60,ai_revolutionary_oaf_revised,ai_ring_road,legacy3-3-4,1,1,24,igb10,ZONES
+Current 60,ai_black_revolution_revised,ai_high_noon,legacy3-3-5,0,0,24,igb7,ZONES
+Current 60,ai_black_revolution_revised,ai_high_noon,legacy3-3-5,1,0,24,igb7,ZONES
+Current 60,ai_sunset_great_lakes_revised,ai_low_cloud,legacy3-3-6,0,1,24,igb20,ZONES
+Current 60,ai_sunset_great_lakes_revised,ai_low_cloud,legacy3-3-6,1,1,24,igb20,ZONES
+Current 60,ai_sad_tale_revised,ai_floodplain,legacy3-3-7,0,1,24,igb1,ZONES
+Current 60,ai_sad_tale_revised,ai_floodplain,legacy3-3-7,1,1,24,igb1,ZONES
+Current 60,ai_perez_stratagem_revised,ai_sparrow_line,legacy3-3-8,0,0,20,igb22,MORALE_DEPLETED
+Current 60,ai_perez_stratagem_revised,ai_sparrow_line,legacy3-3-8,1,0,18,igb22,MORALE_DEPLETED
+Current 60,ai_pierogi_barrage_revised,ai_grey_tide,legacy3-3-9,0,0,14,igb11,MORALE_DEPLETED
+Current 60,ai_pierogi_barrage_revised,ai_grey_tide,legacy3-3-9,1,0,22,igb11,MORALE_DEPLETED
+Current 60,ai_real_estate_revised,ai_night_shift,legacy3-3-10,0,0,24,igb13,ZONES
+Current 60,ai_real_estate_revised,ai_night_shift,legacy3-3-10,1,1,24,igb13,ZONES
+Current 60,ai_no_cards_sleeve_revised,ai_iron_curtain,legacy3-3-11,0,1,22,igb16,MORALE_DEPLETED
+Current 60,ai_no_cards_sleeve_revised,ai_iron_curtain,legacy3-3-11,1,1,18,igb16,MORALE_DEPLETED
+Current 60,ai_snowball_fight_revised,ai_afterglow,legacy3-3-12,0,0,24,igb11,ZONES
+Current 60,ai_snowball_fight_revised,ai_afterglow,legacy3-3-12,1,1,24,igb11,ZONES
+Current 60,ai_adjacency_agency_revised,ai_last_tram,legacy3-3-13,0,1,24,igb6,ZONES
+Current 60,ai_adjacency_agency_revised,ai_last_tram,legacy3-3-13,1,1,22,igb6,MORALE_DEPLETED
+Current 60,ai_classic_coordinators_revised,ai_ember_coast,legacy3-3-14,0,0,24,igb17,MORALE_DEPLETED
+Current 60,ai_classic_coordinators_revised,ai_ember_coast,legacy3-3-14,1,0,22,igb17,MORALE_DEPLETED
+Current 60,ai_marine_jake_revised,ai_blue_ribbon,legacy3-3-15,0,1,20,igb4,MORALE_DEPLETED
+Current 60,ai_marine_jake_revised,ai_blue_ribbon,legacy3-3-15,1,0,24,igb4,ZONES
+Current 60,ai_indie_album_revised,ai_iron_orchard,legacy3-3-16,0,0,24,igb15,ZONES
+Current 60,ai_indie_album_revised,ai_iron_orchard,legacy3-3-16,1,0,24,igb15,ZONES
+Current 60,ai_test_of_time_revised,ai_high_meadow,legacy3-3-17,0,1,28,igb2,ZONES
+Current 60,ai_test_of_time_revised,ai_high_meadow,legacy3-3-17,1,1,28,igb2,ZONES
+Current 60,ai_zsofias_patience_revised,ai_golden_mile,legacy3-3-18,0,1,24,igb21,MORALE_DEPLETED
+Current 60,ai_zsofias_patience_revised,ai_golden_mile,legacy3-3-18,1,1,24,igb21,ZONES
+Current 60,ai_public_wintertide_revised,ai_broken_arrow,legacy3-3-19,0,0,24,igb15,ZONES
+Current 60,ai_public_wintertide_revised,ai_broken_arrow,legacy3-3-19,1,0,24,igb8,ZONES
+Current 60,ai_endless_sea_revised,ai_harbour_lights,legacy3-3-20,0,0,20,igb16,MORALE_DEPLETED
+Current 60,ai_endless_sea_revised,ai_harbour_lights,legacy3-3-20,1,0,22,igb16,MORALE_DEPLETED
+Current 60,ai_university_counterbattery_revised,ai_lost_signal,legacy3-3-21,0,1,22,igb5,MORALE_DEPLETED
+Current 60,ai_university_counterbattery_revised,ai_lost_signal,legacy3-3-21,1,0,22,igb5,MORALE_DEPLETED
+Originals,ai_oppression_old_elite_revised,ai_oppression_old_elite,legacy3-0-0,0,1,18,igb5,MORALE_DEPLETED
+Originals,ai_oppression_old_elite_revised,ai_oppression_old_elite,legacy3-0-0,1,1,24,igb1,ZONES
+Originals,ai_ai_bubble_2026_revised,ai_ai_bubble_2026,legacy3-0-1,0,1,20,igb8,MORALE_DEPLETED
+Originals,ai_ai_bubble_2026_revised,ai_ai_bubble_2026,legacy3-0-1,1,1,24,igb8,ZONES
+Originals,ai_infantry_havano_revised,ai_infantry_havano,legacy3-0-2,0,0,18,igb11,MORALE_DEPLETED
+Originals,ai_infantry_havano_revised,ai_infantry_havano,legacy3-0-2,1,0,18,igb11,MORALE_DEPLETED
+Originals,ai_el_viaje_revised,ai_el_viaje,legacy3-0-3,0,0,28,igb6,ZONES
+Originals,ai_el_viaje_revised,ai_el_viaje,legacy3-0-3,1,1,24,igb6,ZONES
+Originals,ai_revolutionary_oaf_revised,ai_revolutionary_oaf,legacy3-0-4,0,1,18,igb17,MORALE_DEPLETED
+Originals,ai_revolutionary_oaf_revised,ai_revolutionary_oaf,legacy3-0-4,1,1,24,igb17,ZONES
+Originals,ai_black_revolution_revised,ai_black_revolution,legacy3-0-5,0,1,18,igb4,MORALE_DEPLETED
+Originals,ai_black_revolution_revised,ai_black_revolution,legacy3-0-5,1,1,24,igb4,ZONES
+Originals,ai_sunset_great_lakes_revised,ai_sunset_great_lakes,legacy3-0-6,0,1,24,igb15,ZONES
+Originals,ai_sunset_great_lakes_revised,ai_sunset_great_lakes,legacy3-0-6,1,1,24,igb15,ZONES
+Originals,ai_sad_tale_revised,ai_sad_tale,legacy3-0-7,0,1,22,igb5,MORALE_DEPLETED
+Originals,ai_sad_tale_revised,ai_sad_tale,legacy3-0-7,1,0,22,igb5,MORALE_DEPLETED
+Originals,ai_perez_stratagem_revised,ai_perez_stratagem,legacy3-0-8,0,1,18,igb24,MORALE_DEPLETED
+Originals,ai_perez_stratagem_revised,ai_perez_stratagem,legacy3-0-8,1,0,24,igb24,ZONES
+Originals,ai_pierogi_barrage_revised,ai_pierogi_barrage,legacy3-0-9,0,1,24,igb8,ZONES
+Originals,ai_pierogi_barrage_revised,ai_pierogi_barrage,legacy3-0-9,1,1,24,igb8,TOTAL_FATE
+Originals,ai_real_estate_revised,ai_real_estate,legacy3-0-10,0,1,24,igb8,ZONES
+Originals,ai_real_estate_revised,ai_real_estate,legacy3-0-10,1,1,24,igb8,ZONES
+Originals,ai_no_cards_sleeve_revised,ai_no_cards_sleeve,legacy3-0-11,0,0,24,igb1,ZONES
+Originals,ai_no_cards_sleeve_revised,ai_no_cards_sleeve,legacy3-0-11,1,0,24,igb1,ZONES
+Originals,ai_snowball_fight_revised,ai_snowball_fight,legacy3-0-12,0,1,24,igb6,ZONES
+Originals,ai_snowball_fight_revised,ai_snowball_fight,legacy3-0-12,1,0,24,igb6,ZONES
+Originals,ai_adjacency_agency_revised,ai_adjacency_agency,legacy3-0-13,0,1,24,igb1,ZONES
+Originals,ai_adjacency_agency_revised,ai_adjacency_agency,legacy3-0-13,1,1,24,igb11,MORALE_DEPLETED
+Originals,ai_classic_coordinators_revised,ai_classic_coordinators,legacy3-0-14,0,0.5,18,igb12,MORALE_DOUBLE_KO
+Originals,ai_classic_coordinators_revised,ai_classic_coordinators,legacy3-0-14,1,1,22,igb12,MORALE_DEPLETED
+Originals,ai_marine_jake_revised,ai_marine_jake,legacy3-0-15,0,1,24,igb1,ZONES
+Originals,ai_marine_jake_revised,ai_marine_jake,legacy3-0-15,1,0,24,igb1,ZONES
+Originals,ai_indie_album_revised,ai_indie_album,legacy3-0-16,0,1,24,igb2,ZONES
+Originals,ai_indie_album_revised,ai_indie_album,legacy3-0-16,1,1,24,igb2,MORALE_DEPLETED
+Originals,ai_test_of_time_revised,ai_test_of_time,legacy3-0-17,0,1,32,igb15,MORALE_DEPLETED
+Originals,ai_test_of_time_revised,ai_test_of_time,legacy3-0-17,1,1,30,igb15,MORALE_DEPLETED
+Originals,ai_zsofias_patience_revised,ai_zsofias_patience,legacy3-0-18,0,0.5,16,igb16,MORALE_DOUBLE_KO
+Originals,ai_zsofias_patience_revised,ai_zsofias_patience,legacy3-0-18,1,0,18,igb16,MORALE_DEPLETED
+Originals,ai_public_wintertide_revised,ai_public_wintertide,legacy3-0-19,0,1,24,igb15,ZONES
+Originals,ai_public_wintertide_revised,ai_public_wintertide,legacy3-0-19,1,1,24,igb15,TOTAL_FATE
+Originals,ai_endless_sea_revised,ai_endless_sea,legacy3-0-20,0,1,24,igb5,MORALE_DEPLETED
+Originals,ai_endless_sea_revised,ai_endless_sea,legacy3-0-20,1,1,24,igb5,ZONES
+Originals,ai_university_counterbattery_revised,ai_university_counterbattery,legacy3-0-21,0,1,24,igb24,ZONES
+Originals,ai_university_counterbattery_revised,ai_university_counterbattery,legacy3-0-21,1,1,24,igb24,ZONES

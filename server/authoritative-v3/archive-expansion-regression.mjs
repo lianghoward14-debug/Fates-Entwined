@@ -7,19 +7,20 @@ import {runtimeRuleId} from '../../shared/engine/modifiers.mjs';
 import {warfrontAiDeck} from './warfront-simulation.mjs';
 const require=createRequire(import.meta.url);
 const catalog=require('../fate-card-catalog.js').getCardCatalog();
-const decks=require('../fate-deck-catalog.js').getDeckCatalog().decks;
-assert.equal(decks.length,66);
+const {decks,opponentDecks}=require('../fate-deck-catalog.js').getDeckCatalog();
+assert.equal(opponentDecks.length,82);
 // Warfront uses a stable identity hash, not Math.random. Exercise all
 // reachable slots without depending on a particular catalog ordering.
 const seen=new Set();
-for(let i=0;i<decks.length*30 && seen.size<decks.length;i++){
+for(let i=0;i<opponentDecks.length*30 && seen.size<opponentDecks.length;i++){
   const player={aiId:'archive-sample-'+i};
   const ids=warfrontAiDeck(player);
   assert.equal(ids.length,40);
   assert.deepEqual(warfrontAiDeck(player),ids);
   seen.add(ids.join(','));
 }
-for(const deck of decks)assert(seen.has(deck.ids.join(',')),deck.id+' missing from Warfront');
+assert.equal(seen.size,opponentDecks.length);
+for(const deck of opponentDecks)assert(seen.has(deck.ids.join(',')),deck.id+' missing from Warfront');
 for(const [id,kind] of [['ai_real_estate','estate'],['ai_no_cards_sleeve','sleeve'],['ai_snowball_fight','snowball'],['ai_adjacency_agency','adjacency'],['ai_classic_coordinators','classic']]){
   const d=decks.find(d=>d.id===id);assert(d);assert.equal(archiveArchetype(d.ids.map(id=>catalog.byId.get(id))),kind);
 }
@@ -58,4 +59,4 @@ s.pendingPrompt={type:'BOARD_DESTINATION',sourceIid:source.iid,playerIndex:0};
 const entries=boardEntries(s),cards=new Map([...s.players[0].hand,...entries.map(e=>e.card)].map(c=>[c.iid,c]));
 const prior=createArchiveExpansionPrior(s,0,entries,cards);
 assert(prior({type:'ANSWER_PROMPT',payload:{destination:{z:0,r:0,c:1}}})>prior({type:'ANSWER_PROMPT',payload:{destination:{z:0,r:2,c:1}}}));
-console.log('Archive expansion: 16 Warfront decks, five recognizers, Youth copies and enemy-space priority passed');
+console.log('Archive expansion: 82 Warfront decks, five recognizers, Youth copies and enemy-space priority passed');

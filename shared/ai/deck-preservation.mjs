@@ -46,15 +46,15 @@ export const PRESERVATION_PROFILES=[
   {"name":"elite","signature":["36","113","119"],"engines":["36","113"],"recover":[],"fuel":[]},
   {"name":"bubble","signature":["bh19","bh13","94"],"engines":["bh13","94"],"recover":[],"fuel":[]},
   {"name":"infantry","signature":["114","37","66"],"engines":["114","37"],"recover":[],"fuel":[]},
-  {"name":"viaje","signature":["101","bh22","bh20"],"engines":["101","bh22"],"recover":[],"fuel":[]},
+  {"name":"viaje","signature":["101","bh22","bh20"],"alternate":["101","bh22","119","120","124"],"engines":["101","bh22"],"recover":[],"fuel":[]},
   {"name":"oaf","signature":["21","bh24","38"],"engines":["21","38"],"recover":[],"fuel":[]},
   {"name":"revolution","signature":["102","104","105"],"engines":["102","104"],"recover":[],"fuel":[]},
   {"name":"sunset","signature":["45","40","bh22"],"engines":["45","40"],"recover":[],"fuel":[]},
-  {"name":"sad-tale","signature":["82","91","bh17"],"engines":["91","bh17"],"recover":[],"fuel":[]}
+  {"name":"sad-tale","signature":["82","91","bh17"],"alternate":["bh17","48","43","66","04","124"],"engines":["91","bh17"],"recover":[],"fuel":[]}
 ];
 export function preservationProfile(cards){
   const ids=new Set(cards.map(c=>c.id));
-  return PRESERVATION_PROFILES.find(p=>p.signature.every(id=>ids.has(id)));
+  return PRESERVATION_PROFILES.find(p=>p.signature.every(id=>ids.has(id)) || p.alternate?.every(id=>ids.has(id)));
 }
 export function createDeckPreservationPrior(state,player,entries,cards){
   const owner=state.players[player],hand=owner.hand || [];

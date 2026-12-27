@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import catalog from '../fate-card-catalog.js';
+import {createInitialState,stableStringify} from '../../shared/engine/index.mjs';
+import {completeContinuation} from '../../shared/ai/continuation.mjs';
+import {sampleWorld} from '../../shared/ai/belief.mjs';
+import {zoneScore} from '../../shared/engine/scoring.mjs';
+const s=createInitialState({matchId:'payoff',seed:'payoff',landscapeId:'igb1',handSize:3,
+ cardDefinitions:catalog.getCardCatalog().cards,players:[{id:'p0',deckIds:['09','73','11']},{id:'p1',deckIds:['98']}]});
+s.turn=7;s.supportCompanyUses=[1,1];
+const world=sampleWorld(s,0,0),before=stableStringify(world);
+const run=(extra={})=>completeContinuation(world,0,{rootTurn:5,budget:12,...extra});
+const base=run({followUp:false}),combo=run();
+assert.equal(base.principalVariation.length,0);
+assert(combo.score>base.score && combo.score<=base.score+30);
+assert(combo.trace.simulated+combo.trace.rejected<=12);
+assert.equal(combo.trace.rejected,0);
+assert.deepEqual(combo,run());
+assert.equal(stableStringify(world),before);
+assert.equal(run({budget:3}).principalVariation.length,0);
+assert.equal(run({maxSteps:1}).principalVariation.length,0);
+assert.equal(run({rootTurn:4}).principalVariation.length,0);
+assert([0,1,2].some(z=>zoneScore(combo.state,z,0)>0));
+console.log(combo.principalVariation.map(x=>x.command.type));

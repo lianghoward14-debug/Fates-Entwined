@@ -114,6 +114,35 @@ export function placementPreview(state, playerIndex, card, destination, tributeI
   return {state:{...state, board, players}, card:previewCard};
 }
 
+// Whiteboard Drawings accepts arbitrary non-Star selections in the reducer.
+// Offer bounded examples instead of enumerating millions of four-card sets.
+export function whiteboardOptions(state,player){
+  const side=state.players[player];
+  const collection=[...side.hand,...side.deck,...side.discard,
+    ...boardEntries(state).filter(e=>controllerOf(e.card)===player).map(e=>e.card)];
+  const ids=new Set(collection.map(c=>c.id));
+  const held=new Set(side.hand.map(c=>c.id));
+  const pool=state.cardCatalog.filter(c=>!c.token && !c.retired && !c.temporarilyDisabled &&
+    String(c.rarity).toLowerCase()!=='star' && Number.isFinite(c.fate));
+  const labels=c=>cardRule(c.id,state)?.effectLabels || [];
+  const counts=new Map();
+  for(const c of collection)for(const label of labels(c))counts.set(label,(counts.get(label)||0)+1);
+  const synergy=c=>Math.max(0,...labels(c).map(label=>label.endsWith('_MULTIPLIER')
+    ? Math.min(16,(counts.get(label.slice(0,-'_MULTIPLIER'.length))||0)*4)
+    : Math.min(5,counts.get(label)||0)));
+  const value=c=>synergy(c)+(ids.has(c.id)?5:0)+(held.has(c.id)?-3:0)+Math.min(6,c.fate)-c.cost*2;
+  const sorted=pool.map(c=>({c,score:value(c)})).sort((a,b)=>b.score-a.score).map(x=>x.c);
+  const supports=sorted.filter(c=>c.type==='Supporter');
+  const characters=sorted.filter(c=>c.type!=='Supporter');
+  const options=new Map();
+  for(const n of [2,4,1]){
+    const cards=[...new Set([...supports.slice(0,n),...characters.slice(0,4-n),...sorted])].slice(0,4);
+    const cardIds=cards.map(c=>c.id);
+    if(cardIds.length)options.set(cardIds.join(','),{type:'ACTIVATE_LANDSCAPE',payload:{cardIds}});
+  }
+  return [...options.values()];
+}
+
 export function legalCommandTemplates(state, playerIndex){
   const player = Number(playerIndex);
   if(player !== 0 && player !== 1) return [];
@@ -560,6 +589,9 @@ export function legalCommandTemplates(state, playerIndex){
       }
     }
   }
+  if(state.landscapeId==='igb21' && !state.landscapeState.oncePerGameUses[player]){
+    commands.push(...whiteboardOptions(state,player));
+  }
   if(state.landscapeId === 'igb16'){
     const handIids = discardableHandIids(state,player);
     const targets = boardEntries(state).filter(entry=>
@@ -579,7 +611,8 @@ export function legalCommandTemplates(state, playerIndex){
     const copyableIds = new Set(['10', '11', '15', '19', '23', '34', '57', '77', '106', '130', 'bh02', 'bh07', 'bh08', 'bh11']);
     const sources = boardEntries(state).filter(entry=>
       controllerOf(entry.card) === player
-      && effectiveCardType(state, entry.card) === 'Coordinator'
+      && (entry.card.counters?.bh14OriginalType || entry.card.type) === 'Coordinator'
+      && !isEffectImmutable(entry.card)
       && entry.card.counters?.whisperLandscapeToken !== true
       && copyableIds.has(runtimeRuleId(entry.card))
     );

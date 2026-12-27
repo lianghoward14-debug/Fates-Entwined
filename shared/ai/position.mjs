@@ -69,14 +69,16 @@ export function evaluatePosition(state, player, preferences=personalityFor()) {
   // Keep valuing net Fate while both sides are investing in the zone.
   if(!late) for(const [z,margin] of report.margins.entries()){
     const contested=Math.min(report.scores[player][z],report.scores[opponent][z]);
-    score+=margin*(.25+.45*Math.min(1,contested/12));
+    // Value Fate already on the board over unspent reinforcement. Keep
+    // extra pressure on close fronts without rewarding runaway overkill.
+    score+=margin*(1.35+.45*Math.min(1,contested/12));
   }
   if(Number(state.supportCompanyUses?.[player] || 0)===0){
     score+=callToArmsReserveValue(recruitmentContext(state,player,preferences,report));
   }
   // Preserve early access to the middle row, then favor converting it to Fate.
   const development=Math.min(1,Math.max(0,(state.turn-3)/9));
-  score += contestedSpaceValue(state,player)*preferences.zones*(1-.72*development);
+  score += contestedSpaceValue(state,player)*preferences.zones*(.70-.48*development);
   const wins = report.margins.filter(v=>v>0).length;
   const losses = report.margins.filter(v=>v<0).length;
   score += (wins-losses)*(late ? 80 : 8)*preferences.zones;
@@ -90,7 +92,7 @@ export function evaluatePosition(state, player, preferences=personalityFor()) {
     if (morale[player]<=0) score-=2000;
     if (morale[opponent]<=0) score+=2000;
   }
-  score += (report.resources[player].reinforcement-report.resources[opponent].reinforcement)*2*preferences.resources;
+  score += (report.resources[player].reinforcement-report.resources[opponent].reinforcement)*1.2*preferences.resources;
   score += ((state.players[player].hand?.length || 0)-(state.players[opponent].hand?.length || 0))*2*preferences.resources;
   const ownAccess=resourcePotential(state,player),enemyAccess=resourcePotential(state,opponent);
   score+=(ownAccess.access-enemyAccess.access)*preferences.development;

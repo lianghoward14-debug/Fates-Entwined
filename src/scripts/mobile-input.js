@@ -25,13 +25,13 @@
     const viewport = document.querySelector('meta[name="viewport"]');
     if(!viewport) return;
     fittedSize = key;
-    const fit = fitDimensions(width,Math.max(160,height-32));
+    // The WebView already excludes system bars and display cutouts.
+    const fit = fitDimensions(width,height);
     fit.width = Math.ceil(fit.width/mobileZoom);
     fit.scale = width/fit.width;
-    fit.height = Math.max(160,height-32)/fit.scale;
+    fit.height = height/fit.scale;
     fittedHeight = fit.height;
     document.documentElement.style.setProperty('--fate-mobile-game-height',fit.height+'px');
-    document.documentElement.style.setProperty('--fate-mobile-bottom-gap',(32/fit.scale)+'px');
     viewport.setAttribute('content','width='+fit.width+', initial-scale='+fit.scale.toFixed(6)+', minimum-scale='+fit.scale.toFixed(6)+', maximum-scale=6, user-scalable=yes');
     document.documentElement.classList.add('fate-mobile-fit');
     window.FateMatchRendererAdapter?.scheduleRender?.('mobile-fit-resize');
@@ -56,6 +56,13 @@
   }
   function installZoomControls(){
     if(!isTouchLayout() || document.getElementById('fate-mobile-zoom')) return;
+    if(location.hostname==='appassets.androidplatform.net'||/Android/i.test(navigator.userAgent)){
+      // Retire the saved manual offset so a pinch can always return to full fit.
+      if(window.fateGetGameZoom?.()!==1)window.fateResetGameZoom?.();
+      const hint=document.querySelector('#s-title .logo-sub');
+      if(hint)hint.textContent='Pinch to zoom. Drag cards with one finger.';
+      return;
+    }
     const root = document.createElement('div');
     root.id = 'fate-mobile-zoom';
     root.setAttribute('data-scene-input','ignore');

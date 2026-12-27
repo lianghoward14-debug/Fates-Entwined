@@ -1,3 +1,4 @@
+import {zoneScore} from '../engine/scoring.mjs';
 import {simulateCommand} from '../engine/reducer.mjs';
 import {legalCommandTemplates} from '../engine/index.mjs';
 import {evaluatePosition} from './position.mjs';
@@ -7,7 +8,7 @@ import {turnActionHorizon} from './turn-horizon.mjs';
 
 // Finish a candidate through turn handoff using actual legal commands. This is
 // an approximate continuation policy, not a proof of the opponent's best play.
-export function completeContinuation(initial,player,{budget=48,personality,rootTurn=initial.turn,maxActions=12,maxSteps=20,turnActions=0,resolutionOnly=false}={}){
+export function completeContinuation(initial,player,{budget=48,personality,rootTurn=initial.turn,maxActions=12,maxSteps=20,turnActions=0,resolutionOnly=false,followUp=true}={}){
   let state=initial,used=0,actions=turnActions,previousTurn=state.turn;
   const variation=[];
   const trace={simulated:0,rejected:0,opponentSimulations:0,resolutionSimulations:0,completed:false};
@@ -110,5 +111,49 @@ export function completeContinuation(initial,player,{budget=48,personality,rootT
     if(!pending)actions++;
   }
   trace.completed=!!state.outcome || state.turn>rootTurn+1;
-  return {state,score:evaluatePosition(state,player,personality),unresolved:pendingOf(state),principalVariation:variation,trace};
+  const base=evaluatePosition(state,player,personality);
+  let score=base;
+  // The reply has finished. Spend only unused budget on the next own turn.
+  // Compare two different openers, then try a payoff after each setup.
+  if(followUp && state.turn===rootTurn+2 && state.activePlayer===player &&
+    !state.outcome && !pendingOf(state) && budget-used>=4 && maxSteps-variation.length>=2){
+    const options=s=>{
+      const rank=createCommandOrderer(s,player,personality);
+      return filterAiTargets(legalCommandTemplates(s,player),s,player)
+        .filter(c=>!['END_TURN','CONCEDE','DISCARD_CARD'].includes(c.type) && c.payload?.ability!=='desperate')
+        .map(c=>({c,v:rank(c)})).sort((a,b)=>b.v-a.v).map(row=>row.c);
+    };
+    const family=c=>[c.type,c.payload?.cardIid||c.payload?.sourceIid||c.payload?.cardId].join(':');
+    const choices=options(state);
+    const roots=[choices[0],choices.find(c=>family(c)!==family(choices[0]))].filter(Boolean);
+    const share=Math.min(6,Math.floor((budget-used)/Math.max(1,roots.length)));
+    const total=t=>[0,1,2].reduce((n,z)=>n+zoneScore(t,z,player),0);
+    const startingFate=total(state);
+    let line=[],future=state;
+    for(const root of roots){
+      const stop=used+share,path=[];
+      let s=state;
+      for(let step=0;step<2 && used<stop && path.length+variation.length<maxSteps;step++){
+        const c=step===0?root:options(s)[0];
+        if(!c)break;
+        const next=apply(s,c);
+        if(!next)break;
+        path.push({player,command:c});
+        const resolved=settle(next,stop-used,maxSteps-variation.length-path.length);
+        s=resolved.state;
+        if(pendingOf(s))break;
+        path.push(...resolved.variation);
+        trace.followUpActions=(trace.followUpActions||0)+1;
+        // Discount uncertain future gains. A sampled win must never outrank
+        // a guaranteed finish this turn.
+        const net=total(s)-startingFate;
+        const projected=base+Math.min(30,.18*(resolved.score-base)+1.25*net);
+        if(projected>score){score=projected;line=path.slice();future=s;}
+        if(s.outcome || s.turn!==state.turn || s.activePlayer!==player)break;
+      }
+    }
+    variation.push(...line);
+    state=future;
+  }
+  return {state,score,unresolved:pendingOf(state),principalVariation:variation,trace};
 }

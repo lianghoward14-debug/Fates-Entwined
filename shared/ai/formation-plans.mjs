@@ -1,3 +1,4 @@
+import {publicRevisionPlans} from './public-revision-plans.mjs';
 import {leaguePlans} from './league-plans.mjs';
 import {controllerOf,rowOwner} from '../engine/selectors.mjs';
 import {isEffectSourceSuppressed} from '../engine/modifiers.mjs';
@@ -31,7 +32,9 @@ export function formationPlan(player) {
 
 export function createFormationPrior(state,player,entries,cards,source,margins,afterTributes){
   const p=state.players[player];
-  const variant=leaguePlans.get((p.originalDeck||[]).map(c=>c.id).sort().join(','));
+  const signature=(p.originalDeck||[]).map(c=>c.id).sort().join(',');
+  const revision=publicRevisionPlans.get(signature);
+  const variant=revision||leaguePlans.get(signature);
   const plan=variant||formationPlan(p);
   if(!plan)return ()=>0;
   const [strategy,lead,partner,setup,first,second]=plan;
@@ -100,6 +103,16 @@ export function createFormationPrior(state,player,entries,cards,source,margins,a
       if(tribute?.currentFate>=5)score-=3;
     }
     if(variant){
+      if(revision){
+        if(id==='28' && cmd.type==='SET_CARD_FROM_DECK')score+=6;
+        if(id==='09' && needsFuel)score+=6;
+        if(id==='27' && p.hand.length<=4 && p.deck.length>=3)score+=7;
+        if(id==='124' && margins[z]<=0 && margins[z]>-12)score+=5;
+        if(id==='11')score+=count('Supporter')*2;
+        if(id==='114' && !live('114') && early)score+=6;
+        if(id==='16' && !enemies.some(e=>e.card.type==='Supporter'))score-=6;
+        if(id==='73' && held(lead))score+=4;
+      }
       // Spend free placements before paid sets and avoid consuming live engines.
       if(id==='28' && cmd.type==='SET_CARD_FROM_DECK')score+=8;
       if(id==='09' && needsFuel)score+=4;

@@ -11304,7 +11304,7 @@ function playActivationDialogue(card,options={}){
       'font-size':'clamp(24px, 2.65vw, 36px)','line-height':'1.22',
       'font-weight':'600',color:'#fff',background:'transparent',
       padding:'0',border:'none','text-wrap':'balance',
-      'text-shadow':'0 2px 4px #000, 0 0 12px #0009','box-shadow':'none'
+      'text-shadow':'0 1px 2px #000, 0 2px 5px #000, 0 0 10px #000, 0 0 18px #000e, 0 0 28px #000c','box-shadow':'none'
     };
     for(const [name,value] of Object.entries(styles)) el.style.setProperty(name,value,'important');
   }

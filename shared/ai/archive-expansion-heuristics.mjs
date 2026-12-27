@@ -95,7 +95,7 @@ export function createArchiveExpansionPrior(state,player,entries,cards){
     if(source?.id==='bh05')score+=targets.reduce((n,c)=>n+(kind==='snowball'?(c.id==='93'?35:-15):kind==='estate'?(['17','14'].includes(c.id)?14:c.id==='04'?5:access(c)):access(c)),0);
     if(kind==='snowball' && source?.id==='37')score+=targets.reduce((n,c)=>n+(runtimeRuleId(c)==='93'?35:-10),0);
     if(q.destination && card && ['SET_CARD','CONSOLIDATE_CARD'].includes(command.type)){
-      const d=q.destination,formation=live.filter(e=>e.z===Number(d.z));
+      const d=q.destination,formation=live.filter(e=>e.z===Number(d.z) && !q.tributeIids?.includes(e.card.iid));
       score+=access(card)*.6;
       if(card.id==='79')score-=12;
       if(kind==='estate'){
@@ -126,9 +126,19 @@ export function createArchiveExpansionPrior(state,player,entries,cards){
         if(card.type==='Supporter')score+=formation.filter(e=>e.card.id==='24' && adjacent(e,d)).length*3;
       }
       if(kind==='adjacency'){
-        if(card.id==='01')score+=formation.filter(e=>adjacent(e,d)).length*5;
-        if(card.id==='bh11')score+=formation.filter(e=>['01','24','44'].includes(e.card.id)).length*4;
-        score+=formation.filter(e=>e.card.id==='01' && adjacent(e,d)).length*4;
+        const multiplier=1+formation.filter(e=>e.card.id==='bh11').length;
+        if(card.id==='01'){
+          score+=formation.filter(e=>adjacent(e,d)).length*5*multiplier;
+          // Preserve room for future allies on either side of The White Eagle.
+          if(state.turn<state.maxTurns-2 && d.c>0 && d.c<state.board[d.z][d.r].length-1)score+=3;
+        }
+        if(card.id==='bh11'){
+          for(const e of formation){
+            if(e.card.id==='01')score+=4*formation.filter(peer=>adjacent(peer,e)).length;
+            if(e.card.id==='44' && formation.some(peer=>peer.card.iid===e.card.counters?.sovietTargetIid && adjacent(peer,e)))score+=6;
+          }
+        }
+        score+=formation.filter(e=>e.card.id==='01' && adjacent(e,d)).length*4*multiplier;
         if(card.id==='44')score+=formation.filter(e=>adjacent(e,d)).length?6:-4;
         if(card.id==='bh22')score+=Math.min(12,Math.max(0,...formation.filter(e=>rowOwner(state,e.z,e.r)===player).map(e=>effectiveFate(state,e)*.5)));
       }

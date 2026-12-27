@@ -1366,7 +1366,7 @@ if(k!==2){D.forEach(j=>{let p=E(.36,.37);L([[-93,-93*j],[-93+186*p,(-93+186*p)*j
 let wave=(x,i)=>66+11*i+23*S(.015*x-u)+9*C(x*.033+u);
 each(5,i=>trace(98,l=>[548*l-274,wave(548*l-274,i)],i%2?a:b));
 if(k===0){moon(-126,-86,m);each(7,i=>house(X(i,7,64),32,.59+.19*S(i*8),.08+.14*i));treble(-227,51,m)}
-if(k===1){D.forEach(j=>{swan((134-53*E(1.63,.85))*j,48+9*S(u),-j,.95*m);ripple(j*132,99,t)});treble(0,-44,1.27*m)}
+if(k===1){D.forEach(j=>{swan(134*j,48+9*S(u),-j,.95*m);ripple(j*132,99,t)});treble(0,-44,1.27*m)}
 if(k===2)each(19,i=>at(X(i,19,25),-63+21*S(i*.29-u)+16*beat(.13+i*.083),.08*C(i),m,()=>{path('M-12 -53H12V46H-12Z',gold,'#b7d9e2');if(i%7!==2&&i%7!==6)path('M5 -53H19V7H5Z',a)}));
 if(k===3){moon(121,-97,m);ship(-215+395*t,62,.08*S(u*2),.83);each(5,i=>trace(81,l=>[-243+468*l,32-150*l+11*i+22*S(l*7+u)],gold,1))}
 if(k===4){D.forEach(j=>swan(j*(222-148*m+72*exit),43+9*S(2*u+j),-j,1.13*m));heart(0,-81,.66*B(.55,1.26))}

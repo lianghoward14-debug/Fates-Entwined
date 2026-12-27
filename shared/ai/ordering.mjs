@@ -1,4 +1,5 @@
 import {createFormationPrior} from './formation-plans.mjs';
+import {activeHandLimit} from '../engine/hand-limits.mjs';
 import {MAX_SUPPORTERS_SET_PER_TURN} from '../engine/constants.mjs';
 import {createExpeditionPrior,expeditionPlan} from './expedition-strategy.mjs';
 import {counterImprovisorPrior,canChargeSantiago} from './counter-improvisors.mjs';
@@ -9,7 +10,7 @@ import {createLakesMomentumPrior} from './lakes-momentum-heuristics.mjs';
 import {boardEntries,controllerOf} from '../engine/selectors.mjs';
 import {zoneScore} from '../engine/scoring.mjs';
 import {cardRule} from '../engine/cards/registry.mjs';
-import {canUseAsConsolidationTribute,effectiveConsolidationCost,runtimeRuleId} from '../engine/modifiers.mjs';
+import {isEffectSourceSuppressed,canUseAsConsolidationTribute,effectiveConsolidationCost,runtimeRuleId} from '../engine/modifiers.mjs';
 import {createIncelPrior} from './incel-heuristics.mjs';
 import {createAssaultPrior} from './assault-heuristics.mjs';
 import {createFreeWorldPrior} from './freeworld-heuristics.mjs';
@@ -34,6 +35,31 @@ export function createCommandOrderer(state,player,personality='balanced'){
   const enemyScores=[0,1,2].map(z=>zoneScore(state,z,1-player));
   const margins=enemyScores.map((enemy,z)=>zoneScore(state,z,player)-enemy);
   const own=entries.filter(e=>controllerOf(e.card)===player);
+  // Keep repeatable growth sources alive and build a second scoring zone
+  // once the first is secure. Never count a sacrificed body as a beneficiary.
+  const engines=new Set(['15','19','23','11','bh02','bh12','bh15','40']);
+  const active=own.filter(e=>!e.card.faceDown && !isEffectSourceSuppressed(state,e));
+  const growthSources=new Set(active.filter(e=>engines.has(e.card.id)).map(e=>e.card.iid));
+  const horizon=Math.min(1,Math.max(0,(state.maxTurns-state.turn)/6));
+  function growthPrior(card,p,z){
+    if(!card || p.faceDown)return 0;
+    const spent=p.tributeIids||[];
+    const allies=active.filter(e=>e.z===z&&!spent.includes(e.card.iid));
+    const coordinators=allies.filter(e=>e.card.type==='Coordinator').length;
+    const characters=allies.filter(e=>e.card.type!=='Supporter').length;
+    const count=id=>allies.filter(e=>e.card.id===id).length;
+    let bonus=0;
+    if(card.type==='Coordinator')bonus+=count('15')*allies.length+3*count('19');
+    if(card.type!=='Supporter')bonus+=2*count('23');
+    if(card.id==='19')bonus+=3*coordinators;
+    if(card.id==='23')bonus+=2*characters;
+    if(card.id==='bh02')bonus+=allies.length*horizon;
+    if(card.id==='15'||card.id==='bh02')bonus+=horizon*5;
+    if(card.id==='40'||card.id==='bh15')bonus+=horizon*6;
+    if(card.id==='09'||card.id==='73')bonus+=horizon*3;
+    if(card.id==='07')bonus+=12*horizon;
+    return Math.min(16,bonus)*(margins[z]>18 ? .35 : 1)-spent.filter(i=>growthSources.has(i)).length*7*horizon;
+  }
   const erbs=own.filter(e=>e.card.id==='40' && !e.card.faceDown && !e.card.statuses?.includes('EFFECTS_SUPPRESSED'));
   const armed=erbs.some(e=>e.card.statuses?.includes('NEXT_DRAW_GAINS_6'));
   const promptSource=cards.get(state.pendingPrompt?.sourceIid);
@@ -159,6 +185,28 @@ export function createCommandOrderer(state,player,personality='balanced'){
   };
   const order=command=>{
     const p=command.payload || {};
+    if(command.type==='ACTIVATE_LANDSCAPE'){
+      const hand=state.players[player].hand;
+      if(state.landscapeId==='igb21' && p.cardIds){
+        const room=activeHandLimit(state,player)-hand.length;
+        const wanted=hand.filter(c=>c.type==='Supporter').length<2 ? 2 : 1;
+        const supply=p.cardIds.filter(id=>state.cardCatalog.find(c=>c.id===id)?.type==='Supporter').length;
+        return 24-4*Math.abs(supply-wanted)-5*Math.max(0,p.cardIds.length-room);
+      }
+      if(state.landscapeId==='igb16'){
+        const z=zonesById.get(p.targetIid),cost=handValue(cards.get(p.discardIids?.[0]));
+        const close=margins[z]>=-4 && margins[z]<=0;
+        const last=state.turn>=state.maxTurns-1;
+        return (last?4:hand.length>activeHandLimit(state,player)?6:-5)+(close?(last?20:4):0)-cost;
+      }
+      if(state.landscapeId==='igb17'){
+        const z=zonesById.get(p.sourceIid);
+        const reach=own.filter(e=>e.z!==z && !e.card.faceDown).length;
+        // Copying discards the source and puts a zero-cost token in hand.
+        return reach>=3 && state.turn<state.maxTurns-1
+          ? 6+Math.min(12,reach*2)-departureValue([p.sourceIid]) : -10;
+      }
+    }
     if(command.type==='SUPPORT_COMPANY' || (command.type==='ANSWER_PROMPT' && state.pendingPrompt?.title==='Call to Arms'))return (supportCompanyPrior ||= createSupportCompanyPrior(state,player,personality))(command)+havanoViajePrior(command);
     const card=cards.get(p.cardIid || p.sourceIid || p.reactionIid || p.selectedIid || p.targetIid);
     if(command.type==='END_TURN')return -5;
@@ -202,6 +250,7 @@ export function createCommandOrderer(state,player,personality='balanced'){
       // cheap Fate. Do not require Ledger or Alondra to use the effect.
       const drawAvailable=(state.players[player].hand || []).some(c=>['27','32','42'].includes(c.id));
       score+=drawAvailable?9:3;
+      if(!armed && state.players[player].deck.length)score+=24;
     }
     if(armed && ['27','32','42'].includes(card?.id))score+=5;
     if(state.pendingPrompt?.ordered && promptSource?.id==='75' && p.selectedIids){
@@ -230,6 +279,14 @@ export function createCommandOrderer(state,player,personality='balanced'){
         if(operation.type==='MODIFY_FATE')
           score+=Math.max(0,-Number(operation.amount || 0));
       }
+    }
+    if(command.type==='ANSWER_PROMPT' && /^igb\d+$/.test(p.choice)){
+      const hand=state.players[player].hand,remaining=state.maxTurns-state.turn;
+      if(p.choice==='igb21' && !state.landscapeHistory?.igb21?.oncePerGameUses?.[player])score+=activeHandLimit(state,player)-hand.length>=3 ? 12 : 2;
+      if(p.choice==='igb16' && remaining<=2 && own.length)score+=hand.length*4;
+      if(p.choice==='igb3' && state.turn<11)score+=hand.filter(c=>c.type!=='Supporter').length*2;
+      if(p.choice==='igb10')score+=hand.filter(c=>c.type==='Supporter' && c.affiliation==='third_great_war').length*3;
+      if(p.choice==='igb9')score+=hand.filter(c=>cardRule(c.id,state)?.operations?.includes('DRAW_CARD')).length*4;
     }
     if(command.type==='ANSWER_PROMPT' && promptSource?.id==='130' && p.choice){
       const affinity=String(p.choice),ownCards=[...(state.players[player].hand||[]),...(state.players[player].deck||[])];
@@ -270,6 +327,17 @@ export function createCommandOrderer(state,player,personality='balanced'){
       score-=value(card);
       score+=selected.reduce((sum,iid)=>sum+handValue(cards.get(iid)),0);
     }else if(p.selectedIids)score+=selected.reduce((sum,iid)=>sum+2+value(cards.get(iid)),0);
+    // Tutor repeatable sources first while there is time for several triggers.
+    if(command.type==='ANSWER_PROMPT' && ['06','68','60'].includes(promptSource?.id)){
+      for(const iid of selected){
+        const pick=cards.get(iid);
+        if(!pick)continue;
+        const available=active.some(e=>e.card.id===pick.id)||state.players[player].hand.some(c=>c.id===pick.id);
+        if(!available && ['15','bh02','bh15','40'].includes(pick.id))score+=14*horizon;
+        if(pick.id==='74')score+=6;
+        if(pick.id==='19' && active.some(e=>e.card.id==='15'))score+=8;
+      }
+    }
     if(p.discardedIids)score-=p.discardedIids.reduce((sum,iid)=>sum+handValue(cards.get(iid)),0);
     if(p.destination){
       const margin=margins[Number(p.destination.z)] || 0;
@@ -279,7 +347,21 @@ export function createCommandOrderer(state,player,personality='balanced'){
       const spent=(p.tributeIids||[]).reduce((sum,id)=>sum+(zonesById.get(id)===z?Number(cards.get(id)?.currentFate||0):0),0);
       const delta=command.type==='MOVE_CARD' && zonesById.get(card?.iid)===z ? 0 : gain-spent;
       if(command.type==='CONSOLIDATE_CARD' || command.type==='SET_CARD'){
+        score+=growthPrior(card,p,z);
         const net=gain-(p.tributeIids?.length ? departureValue(p.tributeIids) : 0);
+        if(command.type==='CONSOLIDATE_CARD' && !p.faceDown){
+          // Account for ALPINE's transfer and the ongoing Fate gained by
+          // surviving Supporters when Anne arrives, not just printed Fate.
+          let growth=net;
+          for(const iid of p.tributeIids||[]){
+            const tribute=cards.get(iid);
+            if(tribute?.id==='73' && !tribute.faceDown)growth+=4;
+          }
+          if(card?.id==='11')growth+=3*own.filter(e=>e.z===z && e.card.type==='Supporter' &&
+            !e.card.faceDown && !p.tributeIids?.includes(e.card.iid)).length;
+          const weight=state.maxTurns-state.turn>2?1.1:.35;
+          score+=weight*Math.max(-6,Math.min(15,growth));
+        }
         const pressure=Math.min(1,enemyScores[z]/12);
         const close=Math.max(0,1-Math.abs(margin)/Math.max(12,gain+6));
         score+=Math.max(0,net)*(.45+.65*pressure*close);
@@ -291,7 +373,9 @@ export function createCommandOrderer(state,player,personality='balanced'){
     }
     if(p.tributeIids?.length){
       const {loss,after}=departureImpact(p.tributeIids);
+      // A large permanent buff can make a cheap Supporter worth keeping.
       score-=loss*.6;
+      if(!p.faceDown)score-=Math.max(0,loss-Number(card?.currentFate||0)-3)*1.8*horizon;
       // Losing a second zone can outweigh flipping the destination.
       for(let z=0;z<margins.length;z++){
         if(z!==p.destination?.z)score+=3*(Math.sign(after[z])-Math.sign(margins[z]));

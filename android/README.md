@@ -50,9 +50,21 @@ See [Play target SDK](https://developer.android.com/google/play/requirements/tar
 The standalone build uses a separate package ID ending in .standalone. It has independent saves. Run the following in PowerShell from the repository root for the next local build, increasing the code each time.
 
 ```powershell
-./tools/build-standalone.ps1 -Code 2
+./tools/build-standalone.ps1 -Code 12
 ```
 
 The script expects the portable JDK 17, SDK platform 36 and build tools 35 in android/build/sdk as staged on this computer. Back up android/local-signing securely outside the workspace. Never distribute that folder or share its contents. Reuse the same key for every update. Keep only the signed Fates-Entwined-Android-N.apk for distribution.
 
-The app checks the public GitHub release tagged android-standalone on launch. Use a dedicated non-latest release with that tag in lianghoward14-debug/Fates-Entwined and attach the signed file using its exact filename. Higher numeric codes prompt a full download. Desktop assets are ignored. Without a published release the app starts normally. Android 10+ uses Download Manager, older versions open the download in a browser. Open the downloaded APK to confirm installation. No automatic publication or silent installation is included.
+The app checks the public GitHub release tagged `android-standalone` on launch. Higher numeric codes prompt a full download. Android 10+ uses Download Manager. Open the downloaded APK to approve installation.
+
+### Main branch releases
+
+`.github/workflows/android-standalone.yml` runs independently of Fly and desktop deployment on pushes to main. A manual run on main can retry publication. The dedicated prerelease keeps the Android channel separate from desktop releases. This channel is public. Include only assets cleared for redistribution.
+
+The repository needs the Actions secrets `ANDROID_STANDALONE_P12` (base64 of the existing standalone.p12) and `ANDROID_STANDALONE_PASSWORD` (the existing password). Protect write access to workflows. Keep the original signing files outside version control. The workflow rejects certificates that differ from the installed Build 9 certificate.
+
+Include the workflow and tools/build-standalone.ps1 in the main push. The Android packager requires every explicit package.json build.files entry, including the five Voice Folder MP3s. Verify those files are tracked before pushing.
+
+The first automated version is 111. Run numbers and attempts determine future versions. Avoid assigning higher codes to local test builds. After the first push, check the Actions log and verify that the signed APK appears under the dedicated release tag. Launch a previous build with network access and confirm the update prompt.
+
+Run `node tools/android-touch-smoke.cjs --viewport` after staging to check mobile screen height at four landscape resolutions in Chrome.

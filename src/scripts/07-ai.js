@@ -1571,7 +1571,19 @@ function aiEvaluateMove(move,mixedPlan=null) {
     score += (effectBonus[card.id]||0);
   } else if(move.type==='consolidate'){
     const card = move.card;
-    score += (card.fate||0) * 1.5;
+    const printed=Number(card.currentFate ?? card.fate ?? 0);
+    score += printed * 1.5;
+    // Price the board left after consolidation, including spent Supporters.
+    let growth=printed;
+    for(const t of move.tributes){
+      growth-=Number(t.card.currentFate ?? t.card.fate ?? 0);
+      if(t.card.id==='73' && !t.card.faceDown)growth+=4;
+    }
+    if(card.id==='11'){
+      growth+=3*aiCountOwnCardsInZone(move.z,c=>c.type==='Supporter' &&
+        !c.faceDown && !move.tributes.some(t=>t.card===c || (c.iid!=null && t.card.iid===c.iid)));
+    }
+    score+=Math.max(-6,Math.min(15,growth))*(G.maxTurns-G.turn>2?1.1:.35);
     if(move.contested) score += 12;
     const charBonus = {'01':10,'46':10,'57':10,'03':8,'14':7,'30':10,'77':9,'10':8,'29':5,'04':5,'02':8};
     score += (charBonus[card.id]||0);

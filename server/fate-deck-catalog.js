@@ -54,7 +54,7 @@ function loadDeckCatalog(filePath){
   const decks = [...starter, ...aiOnly.filter(deck=>deck && deck.enabled !== false)].map(deck=>sanitizeDeck(deck, validIds)).filter(Boolean);
   const byId = new Map(decks.map(deck=>[deck.id, deck]));
   // Keep the archive for explicit references, including old match records.
-  const opponentDecks = aiOnly.filter(d=>d.pilot==='league' && d.enabled!==false)
+  const opponentDecks = aiOnly.filter(d=>['league','public'].includes(d.pilot) && d.enabled!==false)
     .map(d=>byId.get(d.id)).filter(Boolean);
   return {decks, byId, opponentDecks, sourcePath:target};
 }

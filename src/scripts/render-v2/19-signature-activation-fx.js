@@ -102,6 +102,79 @@ const studies={
  '130':['130','Nytress (Sasabiki)','Elemental Mastery','Sunward Seal','approved','#d9b881',2000]
 };
 const cardPalettes={"13":["#edb052","#ffdf9b"],"14":["#d68c9d","#ead1c0"],"17":["#b9d675","#f3e8b8"],"21":["#db6871","#ead4bb"],"22":["#e4c659","#a7d9f1"],"29":["#8cacd2","#ecbfc3"],"30":["#cedee4","#e5a48f"],"38":["#ed9e60","#eccc8e"],"39":["#dbc477","#92cbbd"],"40":["#bfc575","#e6a367"],"43":["#81b5df","#d2e6f5"],"45":["#d7b196","#edbe7d"],"48":["#ae99dc","#a2d2e6"],"51":["#88d19d","#d8edac"],"56":["#719ce8","#eed075"],"66":["#cbd170","#eece9c"],"67":["#b89de2","#d7e4fc"],"81":["#b5cd8a","#efd4a1"],"82":["#8bb8df","#e1efff"],"83":["#a8c878","#dfddb0"],"87":["#cf9dcd","#e8c58e"],"90":["#78acd1","#bae0db"],"99":["#e1a581","#f0d29e"],"01":["#fff1ee","#e25b65"],"bh11":["#f2ede8","#c74858"],"bh07":["#b4c4f0","#80d2db"],"02":["#77d6e3","#d9f1f2"],"03":["#e1ac56","#e7d1b3"],"04":["#b594ed","#e5c9ff"],"07":["#799feb","#d3e3f6"],"08":["#edce61","#a9d3f0"],"bh04":["#8faec9","#dcb184"],"bh05":["#d296ad","#e0bea5"],"bh06":["#8faeee","#dca6a2"],"bh09":["#b8d48e","#e6d9a6"],"bh10":["#8abea1","#ccd4b1"],"bh13":["#d2ad7a","#eed6a3"],"bh14":["#8caaeb","#bddff1"],"bh16":["#82cfff","#b2bff5"],"bh20":["#c2dbea","#e8ce9e"],"bh22":["#b8a1ec","#92cde9"]};
+function drawVictoryParade(c,t){
+c.save();c.translate(350,215);c.scale(1.24,1.24);
+let R='#ff5747',G='#ffda86',D='#321824',B='#af1827',P=Math.PI,S=Math.sin,C=Math.cos,E=(x,d=.22)=>1-(1-Math.min(1,Math.max(0,(t-x)/d)))**3;
+c.globalAlpha=E(0,.16)*(1-E(.91,.1));c.lineJoin=c.lineCap='round';
+function at(x,y,r,s,f){if(s<=0)return;c.save();c.translate(x,y);c.rotate(r);c.scale(s,s);f();c.restore()}
+function path(p,k=G,f='',w=1.4,b=5){let h=new Path2D(p);c.shadowBlur=b*2;c.shadowColor=k;c.lineWidth=w;if(f){c.fillStyle=f;c.fill(h)}c.strokeStyle=k;c.stroke(h)}
+function star(x,y,r){at(x,y,0,r/50,()=>path(Array.from({length:10},(_,i)=>(i?'L':'M')+S(i*P/5)*(i%2?21:50)+' '+(-C(i*P/5)*(i%2?21:50))).join(' ')+'Z',G,B,2))}
+function emblem(x,y,s){at(x,y,0,s,()=>{path('M-49 59L-32 33Q-20 44 -12 36Q51 64 46 -9Q43 -36 12 -62Q87 -24 59 31Q33 78 -23 52L-40 67Z',G,G,1);path('M-50 -17L-17 -49L7 -46L-10 -28L51 34L41 45L-20 -17L-37 0Z',G,G,1)})}
+function burst(x,y,u){if(!u||u===1)return;for(let j=0;j<36;j++)at(x,y,j*2.4,1,()=>{let z=u*(50+107*(j%9)/9);path('M'+z+' 0h'+(22*(1-u)),j%2?G:R,'',2*(1-u))})}
+let u=E(.28,.48);
+function mirror(d,f){c.save();c.scale(d,1);f();c.restore()}
+function medal(y,s){at(0,y,0,s,()=>{star(0,0,92);emblem(0,-2,.49)})}
+
+function dim(a,f){c.save();c.globalAlpha*=a;f();c.restore()}
+const y=-37;
+ at(0,y,0,E(.025,.48),()=>{
+ for(let j=0;j<32;j++)at(0,0,j*P/16+.08*S(t*6),1,()=>dim(.6,()=>path('M-3 -65L0 -'+(j%2?110:91)+'L3 -65Z',R,'#8f1e23',1,1)))
+ })
+for(let d of [-1,1])mirror(d,()=>{for(let j=1;j>=0;j--)at(79+j*43,85,.13+j*.215,E(.03+j*.075,.37),()=>{
+path('M0 10V-201',G,'',2,2);path('M0 -212L4 -201L0 -197L-4 -201Z',G,G,1,1)
+let ph=t*15-j*1.7+d*.25,W=85,ny=x=>-186+9*S(x*.084-ph)*x/W-9*S(x*.047)+x*.1
+function edge(y,back=false){return Array.from({length:35},(_,i)=>{let x=2+(back?34-i:i)*W/34;return (i||back?'L':'M')+x+' '+(ny(x)+y)}).join(' ')}
+let fill=c.createLinearGradient(0,0,W+2,0)
+for(let i=0;i<=32;i++){let l=35+11*S(i*.23-ph)+4*S(i*.48-ph);fill.addColorStop(i/32,'hsl(354,85%,'+l+'%)')}
+path(edge(0)+edge(68,true)+'Z','#ff8363',fill,1.4,1)
+for(let y of [5,63])path(edge(y),G,'',1.2,1)
+star(34,ny(34)+33,15);path('M3 -186v68',G,'',1,1)
+})})
+medal(-37,E(.14,.36));burst(0,-37,E(.39,.36))
+for(let i=-5;i<=5;i++){let v=E(.2+.04*Math.abs(i),.44),w=S(t*32+i*.12)*.53*(1-E(.62,.18));at(i*41,85+24*(1-v)+3*Math.abs(w),0,v,()=>{
+for(let d of [-1,1])at(0,6,w*d,1,()=>path('M'+(d*5)+' 0v29h6',G,'',4,2))
+path('M-12 9L-9 -20L0 -25L10 -20L13 9Z',R,D);path('M-9 -17L8 2M-10 0H11M-8 -34H9L6 -24H-6Z',G,D);path('M-9 -35L-11 -40H11L8 -35Z',R,B);path('M11 4L18 -54M16 -33L20 -35M-8 -15L5 -7L15 -15',G,'',2);star(0,-38,3)
+})}
+c.restore();
+}
+
+let ascensionSamples;
+function renderAscension(){
+ // Seeded swell, brass and bells. The medal lands at 39% of the three-second cut.
+ const R=48000,N=3*R,T=2*Math.PI;
+let a=new Float32Array(N),seed=47,rand=()=>((seed=seed*16807%2147483647)/1073741824-1)
+function ring(s,f,v,d,attack,type){let ph=0;for(let i=Math.round(s*R);i<N;i++){let t=i/R-s;if(t<0)continue;let env=(1-Math.exp(-t/attack))*Math.exp(-t/d),w=1+.002*Math.sin(t*28+f)-.018*Math.exp(-t*27);ph+=T*f*w/R;let y=Math.sin(ph);if(type===1)y+=.59*Math.sin(2*ph)+.38*Math.sin(3*ph)+.24*Math.sin(4*ph)+.12*Math.sin(5*ph);if(type===2)y+=.35*Math.sin(ph*2.72)*Math.exp(-4*t)+.19*Math.sin(ph*4.06)*Math.exp(-6*t);a[i]+=env*v*y}}
+let l=0,h=0;for(let i=0;i<N;i++){let t=i/R,u=Math.min(1,t/1.17);l+=(rand()-l)*(.018+.28*u);h+=(l-h)*.03;a[i]+=(l-h)*(.56*u**3*Math.exp(-3*Math.max(0,t-1.17))+.16*Math.exp(-7*Math.abs(t-1.17)))}
+for(let j=0;j<12;j++){let f=[146.83,220,293.66,370,440,587.33][j%6]*(1+rand()*.004);ring(1.17+rand()*.012,f,.17,1.08,.12,0)}
+for(let j=0;j<14;j++)ring(j*.063,[110,164.81,220,329.63][j%4]*(1+rand()*.013),.15,.68,.32,1)
+for(let f of [587.33,880,1174.66])ring(1.17,f,.12,.69,.006,2)
+ring(1.17,73.415,.49,.58,.028,0)
+for(let j=0;j<14;j++){let z=Math.floor(R*(.03+.22*(rand()+1)/2));for(let i=N-1;i>=z;i--)a[i]+=.064*a[i-z]}
+ let peak=0;
+ for(const x of a)peak=Math.max(peak,Math.abs(x));
+ for(let i=0;i<N;i++){
+   a[i]=Math.round(32000*Math.tanh(1.65*a[i]/peak)*Math.min(1,(N-i)/17000))/32768;
+ }
+ return a;
+}
+if(typeof requestIdleCallback==='function')requestIdleCallback(()=>{ascensionSamples??=renderAscension()});
+function playVictoryParade(ms){
+ if(typeof getAudioCtx!=='function'||typeof getSfxBus!=='function')return;
+ const ac=getAudioCtx();
+ ascensionSamples??=renderAscension();
+ const buffer=ac.createBuffer(1,ascensionSamples.length,48000);
+ buffer.copyToChannel(ascensionSamples,0);
+ const src=ac.createBufferSource(),gain=ac.createGain();
+ src.playbackRate.value=3000/ms;
+ gain.gain.value=.42*(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:.8);
+ src.buffer=buffer;
+ src.connect(gain);
+ gain.connect(getSfxBus(ac).input);
+ src.onended=()=>{src.disconnect();gain.disconnect()};
+ src.start();
+ return {stop(){src.stop()},finish(){}};
+}
+
 function drawMoonlitRiver(ctx,t){
 const q=ctx,P=Math.PI,S=Math.sin,C=Math.cos,cl=x=>Math.max(0,Math.min(1,x)),e=x=>1-(1-cl(x))**3,a=(s,d)=>e((t-s)/d),gold='#ffda87',blue='#85e0ee',w='#fff4cf',rose='#ffae89';
 q.save();q.translate(350,198);q.lineCap=q.lineJoin='round';q.shadowBlur=6;
@@ -164,6 +237,12 @@ q.restore();
 function mount(overlay,card,options){const id=String(card?.id||''),study=studies[id];if(!study||options?.perfLite)return null;
 try{if(document.documentElement.classList.contains('fate-reduced-motion')||localStorage.getItem('fateReducedMotion')==='1'||matchMedia?.('(prefers-reduced-motion: reduce)').matches)return null;}catch(e){}
 const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)return null;
+const mobile=window.FateMobileInput?.isTouchLayout?.();
+if(mobile){
+  // These cuts can stroke hundreds of paths per frame. Keep the authored
+  // color passes, but skip the native blur pass on this context alone.
+  Object.defineProperty(ctx,'shadowBlur',{get(){return 0},set(){}});
+}
  canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none';
 const previous=[...overlay.childNodes];overlay.replaceChildren(canvas);overlay.dataset.signatureActivation=id;
 overlay.style.background='transparent';
@@ -173,14 +252,35 @@ const cutMs=Number(options?.duration)||(window.FateCutTiming?.ms||2000);let raf=
  let fitted=false;
  function resize(){
    fitted=false;
-   canvas.style.scale=canvas.style.translate=canvas.style.maskImage='';
+   canvas.style.scale=canvas.style.translate='';
+   // Taper only scenery that ends in a broad filled rectangle. Keep the
+   // central subjects and the upper silhouette fully opaque.
+   if(id==='bh22'||id==='whisper17'){
+     const shore=id==='bh22';
+     const edge=shore?33:34;
+     canvas.style.maskImage=
+       'linear-gradient(to right, transparent '+(50-edge)+'%, black 27%, black 73%, transparent '+(50+edge)+'%),'+
+       (shore ? 'radial-gradient(ellipse 70% 60% at 50% 34%, black 64%, transparent 100%)'
+              : 'linear-gradient(black 82.6%, rgba(0,0,0,.9) 83.45%, transparent 84%)');
+     canvas.style.maskComposite='intersect';
+   }else if(id==='19'){
+     // Let the bridge reflection dissolve before its straight baseline.
+     canvas.style.maskImage='linear-gradient(black 76%, transparent 96%)';
+   }
    const vw=overlay.clientWidth||innerWidth||700,vh=overlay.clientHeight||innerHeight||430;
    const scale=Math.min(vw/stageWidth,vh/430)*(id==='27' ? .92 : 1);
-   const renderScale=scale*Math.min(3,devicePixelRatio||1);
+   // Mobile fits a desktop-sized layout into a smaller visual viewport.
+   // Budget the backing pixels, not the CSS stage or animation duration.
+   const dpr=devicePixelRatio||1;
+   const renderScale=mobile
+     ? Math.min(scale*dpr*Math.min(1,window.visualViewport?.scale||1),
+                Math.sqrt(1000000/(stageWidth*(430+2*bleed))))
+     : scale*Math.min(3,dpr);
    canvas.style.width=stageWidth*scale+'px';
    canvas.style.height=(430+2*bleed)*scale+'px';
-   canvas.width=Math.ceil(stageWidth*renderScale);
-   canvas.height=Math.ceil((430+2*bleed)*renderScale);
+   const width=Math.ceil(stageWidth*renderScale),height=Math.ceil((430+2*bleed)*renderScale);
+   if(canvas.width!==width)canvas.width=width;
+   if(canvas.height!==height)canvas.height=height;
    ctx.setTransform(renderScale,0,0,renderScale,side*renderScale,bleed*renderScale);
  }
 const PI=Math.PI,TAU=PI*2,clamp=x=>Math.max(0,Math.min(1,x)),seg=(t,a,b)=>clamp((t-a)/(b-a)),ease=t=>1-Math.pow(1-clamp(t),3);
@@ -196,6 +296,7 @@ function frame(x,y,w,h,col,a){line([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],col,a,1.5,t
 function draw(){const d=study,k=d[4],col=cardPalettes[id]?.[0]||d[5],gold=cardPalettes[id]?.[1]||'#efd29a',x=W/2,y=H*.50,s=Math.min(82,W*.235)*(["03","27","48"].includes(id)?1.45:id==='40'?1.65:id==='131'?1.65:1),a=ease(seg(t,0,.2))*(1-ease(seg(t,.8,1))),u=ease(seg(t,.08,.58));ctx.clearRect(-side,-bleed,stageWidth,H+2*bleed);
 
 if(false){ring(x,y,s*.7,s*.7,col,.65);txt('ACTIVATE EFFECT',x,y+5,18,gold);return;}
+if(id==='21')return drawVictoryParade(ctx,t);
 if(id==='whisper17')return drawMoonlitRiver(ctx,t*2);
 if(window.FateReviewedTakes?.handles(id))return window.FateReviewedTakes.draw(ctx,id,t);
 if(window.FateApprovedActivationArt?.handles(id)){window.FateApprovedActivationArt.draw(ctx,id,t,W,H,options);return;}
@@ -398,12 +499,17 @@ const motionTrim={
  bh14:.47,bh20:.61,bh21:.83,bh22:.47,whisper17:.82
 };
 function playSignatureSound(cardId){
+ if(cardId==='21'){
+   try{signatureSound=playVictoryParade(cutMs)}catch(error){console.warn('Victory Parade audio',error)}
+   return;
+ }
  if(Object.hasOwn(motionTrim,cardId) && typeof Audio!=='undefined'){
-   const cue=new Audio('assets/cinematic-motion/'+cardId+'.wav');
+   const pony=String(cardId)==='124';
+   const cue=new Audio('assets/cinematic-motion/'+cardId+'.wav'+(pony?'?v=hollow-taps1':''));
    cue.volume=Math.min(1,motionTrim[cardId]*(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1));
-   // The preview files include their lead-ins for the two-second cut.
+   // The egg taps were mixed for the three-second cut.
    cue.preservesPitch=true;
-   cue.playbackRate=2000/cutMs;
+   cue.playbackRate=(pony?3000:2000)/cutMs;
    cue.play().catch(()=>{});
    signatureSound={stop(){cue.pause()},finish(){}};
    return;

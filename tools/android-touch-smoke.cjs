@@ -44,9 +44,78 @@ server.listen(0,'127.0.0.1',async()=>{
     await send('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:2,mobile:true});
     await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
     await send('Page.addScriptToEvaluateOnNewDocument',{source:"localStorage.setItem('fate_reset_v9_playerdata_done','1')"});
+    if(process.argv.includes('--viewport')||process.argv.includes('--cinematics')){
+      await send('Emulation.setUserAgentOverride',{userAgent:'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/132.0.0.0 Mobile Safari/537.36'});
+      await send('Page.addScriptToEvaluateOnNewDocument',{source:"localStorage.setItem('fate_mobile_game_zoom','1.4')"});
+    }
     await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/index.html?soloNoSw=1'});
     await wait(4500);
     for(let i=0;i<60 && !await js('document.readyState==="complete" && typeof showDeckBuilder==="function"').catch(()=>false);i++) await wait(200);
+    if(process.argv.includes('--cinematics')){
+      if(process.argv.includes('--no-blur'))await js("Object.defineProperty(CanvasRenderingContext2D.prototype,'shadowBlur',{get(){return 0},set(v){}});void 0");
+      // Same backdrop, viewport and animation duration. Isolate the actual
+      // signature canvas from audio, gameplay and activation banners.
+      for(const id of ['idle','01','whisper17','bh11','full']){
+        const sample=await send('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
+          const id=${JSON.stringify(id)},overlay=document.createElement('div');
+          overlay.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:999998';
+          document.body.append(overlay);
+          const before=performance.now();
+          const fx=id==='idle'||id==='full'?null:FateSignatureActivationFx.mount(overlay,{id},{sfx:false,duration:3000});
+          if(id==='full'&&!FateSignatureActivationFx.playCoordinator(CARDS.find(c=>c.id==='01')))throw Error('Missing full activation');
+          if(id!=='idle'&&id!=='full'&&!fx)throw Error('Missing cinematic '+id);
+          const canvas=document.querySelector('[data-signature-activation] canvas'),times=[];
+          fx?.start();
+          const start=performance.now();
+          let first;
+          await new Promise(resolve=>requestAnimationFrame(function frame(t){
+            first??=performance.now()-before;
+            times.push(t);
+            if(t-start<3000)requestAnimationFrame(frame);else resolve();
+          }));
+          const gaps=times.slice(1).map((v,i)=>v-times[i]).sort((a,b)=>a-b);
+          const result={id,buffer:canvas&&[canvas.width,canvas.height],scale:visualViewport.scale,
+            fps:Math.round(gaps.length*1000/(times.at(-1)-times[0])),p95:Math.round(gaps[Math.floor(.95*gaps.length)]),
+            first:Math.round(first),maxGap:Math.round(Math.max(...gaps)),over33:gaps.filter(g=>g>33.5).length};
+          fx?.dispose();overlay.remove();return result;
+        })()`});
+        if(sample.exceptionDetails)throw Error(sample.exceptionDetails.exception.description);
+        console.log(sample.result.value);
+      }
+      return;
+    }
+    if(process.argv.includes('--viewport')){
+      assert.equal(await js("!!document.querySelector('#fate-mobile-zoom')"),false);
+      assert.equal(await js('fateGetGameZoom()'),1);
+      for(const [width,height] of [[844,390],[800,360],[960,540],[1024,768],[844,390]]){
+        await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
+        await wait(700);
+        const dimensions=await js(`(()=>{
+          const vv=visualViewport;
+          const title=document.querySelector('#s-title').getBoundingClientRect();
+          return [FateMobileInput.gameHeight()*vv.scale,title.bottom*vv.scale,vv.height*vv.scale];
+        })()`);
+        console.log(width,height,dimensions);
+        for(const value of dimensions)assert.ok(Math.abs(value-height)<2,'viewport height mismatch');
+      }
+      const initial=await js('visualViewport.scale');
+      for(const outward of [true,false]){
+        for(let i=0;i<=12;i++){
+          const scale=await js('visualViewport.scale');
+          const radius=outward?40+i*10:180-i*14;
+          const touchPoints=[-1,1].map((side,id)=>({id:id+1,x:(422+side*radius)/scale,y:195/scale}));
+          await send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints});
+          await wait(65);
+        }
+        await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await wait(450);
+        const scale=await js('visualViewport.scale');
+        console.log('Pinch',initial,scale);
+        if(outward)assert.ok(scale>initial*1.2,'pinch to zoom');
+        else assert.ok(Math.abs(scale-initial)<.01,'pinch to fit');
+      }
+      return;
+    }
     if(process.argv.includes('--companion')){
       const launch=async()=>{
         await js("document.querySelector('#title-companion')?.click()");

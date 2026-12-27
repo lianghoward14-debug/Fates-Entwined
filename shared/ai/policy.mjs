@@ -1,4 +1,5 @@
-import {reduceCommand,stableStringify} from '../engine/index.mjs';
+import {reduceCommand,simulateCommand,stableStringify} from '../engine/index.mjs';
+import {zoneScore} from '../engine/scoring.mjs';
 import {sampleWorld} from './belief.mjs';
 import {searchWorld,diverseCommands} from './search.mjs';
 import {createCommandOrderer} from './ordering.mjs';
@@ -10,9 +11,39 @@ import {recruitmentContext} from './recruitment-context.mjs';
 import {assessRecruitment} from './recruitment-timing.mjs';
 import {isOktaiConcealed,planConcealedDecision} from './oktai-concealment.mjs';
 
+// Check a bounded set of distinct placements before pruning. The reducer
+// accounts for auras, sacrifice losses in other zones and immediate effects.
+export function boardPriorities(commands,world,player,rank){
+  const scores=new Map(commands.map(c=>[c,rank(c)]));
+  if(world.pendingPrompt || world.pendingHandLimit || world.turn>=world.maxTurns-1)return scores;
+  let best;
+  for(const c of commands)if(!best || scores.get(c)>scores.get(best))best=c;
+  if(!best || !['SET_CARD','CONSOLIDATE_CARD','SET_CARD_FROM_DECK'].includes(best.type))return scores;
+  const slots=commands.filter(c=>c.type===best.type && c.payload.cardIid===best.payload.cardIid &&
+    !!c.payload.faceDown===!!best.payload.faceDown && scores.get(c)>=scores.get(best)-16)
+    .sort((a,b)=>scores.get(b)-scores.get(a)).slice(0,16);
+  if(slots.length<2)return scores;
+  const zones=[0,1,2],own=zones.map(z=>zoneScore(world,z,player));
+  const enemy=zones.map(z=>zoneScore(world,z,1-player));
+  let baseline;
+  for(const c of slots){
+    const result=simulateCommand(world,{type:c.type,payload:c.payload,commandId:'growth-'+world.revision,
+      matchId:world.matchId,expectedRevision:world.revision},{playerId:world.players[player].id});
+    if(!result.ok)continue;
+    let gain=0;
+    for(const z of zones){
+      const delta=zoneScore(result.state,z,player)-own[z];
+      gain+=delta>0 && own[z]-enemy[z]>15 ? delta*.35 : delta;
+    }
+    baseline ??= gain;
+    if(gain>baseline)scores.set(c,scores.get(c)+Math.min(16,(gain-baseline)*2));
+  }
+  return scores;
+}
+
 // Short deadline fallback. Rank from the same public information as search.
 // Vary equivalent squares by match without randomizing cards or responses.
-export function quickDecision(commands,state,player,style='balanced'){
+export function quickDecision(commands,state,player,style='balanced',options={}){
   const allowed=commands.filter(c=>c.type!=='CONCEDE');
   if(isOktaiConcealed(state,player))return planConcealedDecision(allowed,state,player)?.command;
   const world=sampleWorld(state,player,0);
@@ -25,9 +56,10 @@ export function quickDecision(commands,state,player,style='balanced'){
   const choices=filterAiTargets(allowed,world,player);
   const rank=createCommandOrderer(world,player,personalityFor(style));
   const free=choices.filter(c=>!(c.type==='SUPPORT_COMPANY' && c.payload?.ability==='desperate'));
+  const scores=options.previewGrowth ? boardPriorities(free.length?free:choices,world,player,rank) : null;
   let best,high=-Infinity,tie=-1;
   for(const command of free.length?free:choices){
-    const score=rank(command),p=command.payload||{},d=p.destination;
+    const score=scores ? scores.get(command) : rank(command),p=command.payload||{},d=p.destination;
     if(score<high)continue;
     let key=0;
     if(d)for(const ch of [state.matchId,player,d.z,d.r,d.c].join(':'))key=Math.imul(key^ch.charCodeAt(0),16777619)>>>0;
@@ -86,7 +118,8 @@ export function planDecision(commands,projection,context={}){
   // first sampled opponent hand happened to contain no such threat.
   const worlds=Array.from({length:samples},(_,sample)=>sampleWorld(state,player,sample));
   const orderers=worlds.map(world=>createCommandOrderer(world,player,personality));
-  const priorities=new Map(candidates.map(command=>[command,orderers.map(order=>order(command))]));
+  const boards=context.previewGrowth && orderers.map((order,i)=>boardPriorities(candidates,worlds[i],player,order));
+  const priorities=new Map(candidates.map(command=>[command,boards ? boards.map(board=>board.get(command)) : orderers.map(order=>order(command))]));
   // Give each match a repeatable preference among equally rated squares.
   // Keep card and response families in their original order on an exact tie.
   const familyOrder=new Map();
@@ -116,7 +149,7 @@ export function planDecision(commands,projection,context={}){
   const hold=ranked.find(c=>c.type==='ANSWER_PROMPT' && (c.payload?.choice==='DECLINE' || c.payload?.cancel===true));
   if(hold && !rootCommands.includes(hold) && rootCommands.length>1)rootCommands[rootCommands.length-1]=hold;
   for(const world of worlds){
-    results.push(searchWorld(world,player,{nodeBudget,maxSteps:allocation.maxSteps,width:rootCommands.length || 1,rootCommands,personality}));
+    results.push(searchWorld(world,player,{nodeBudget,followUp:context.followUp===true,maxSteps:allocation.maxSteps,width:rootCommands.length || 1,rootCommands,personality}));
   }
   const aggregate=new Map();
   for(const result of results)for(const option of result.alternatives || []){
@@ -143,6 +176,7 @@ export function planDecision(commands,projection,context={}){
   const sequence=[];
   for(const step of best.principalVariation){if(step.player!==player)break;sequence.push(step.command);if(step.command.type==='END_TURN')break;}
   const trace={policy:'rules-search-v2',allocation,personality,samples,simulations:results.reduce((n,r)=>n+r.trace.simulated,0),
+    followUpActions:results.reduce((n,r)=>n+r.trace.followUpActions,0),
     opponentSimulations:results.reduce((n,r)=>n+r.trace.opponentSimulations,0),
     resolutionSimulations:results.reduce((n,r)=>n+r.trace.resolutionSimulations,0),
     completedContinuations:results.reduce((n,r)=>n+(r.trace.completedContinuations || 0),0),

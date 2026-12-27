@@ -42,6 +42,28 @@ const decks = vm.runInNewContext(`(${literal})`, Object.create(null), {timeout:1
 assert(Array.isArray(decks), 'advanced AI deck pool should evaluate to an array');
 
 const expected = {
+  ai_oppression_old_elite_revised:{"strategy":"ai_oppression_old_elite","characters":15,"stars":1,"reinforcementCost":27},
+  ai_ai_bubble_2026_revised:{"strategy":"ai_ai_bubble_2026","characters":17,"stars":1,"reinforcementCost":25},
+  ai_infantry_havano_revised:{"strategy":"ai_infantry_havano","characters":14,"stars":1,"reinforcementCost":22},
+  ai_el_viaje_revised:{"strategy":"ai_el_viaje","characters":16,"stars":1,"reinforcementCost":27},
+  ai_revolutionary_oaf_revised:{"strategy":"ai_revolutionary_oaf","characters":12,"stars":1,"reinforcementCost":29},
+  ai_black_revolution_revised:{"strategy":"ai_black_revolution","characters":15,"stars":1,"reinforcementCost":22},
+  ai_sunset_great_lakes_revised:{"strategy":"ai_sunset_great_lakes","characters":15,"stars":1,"reinforcementCost":25},
+  ai_sad_tale_revised:{"strategy":"ai_sad_tale","characters":15,"stars":1,"reinforcementCost":26},
+  ai_perez_stratagem_revised:{"strategy":"ai_perez_stratagem","characters":15,"stars":1,"reinforcementCost":23},
+  ai_pierogi_barrage_revised:{"strategy":"ai_pierogi_barrage","characters":15,"stars":1,"reinforcementCost":27},
+  ai_real_estate_revised:{"strategy":"ai_real_estate","characters":14,"stars":1,"reinforcementCost":28},
+  ai_no_cards_sleeve_revised:{"strategy":"ai_no_cards_sleeve","characters":14,"stars":1,"reinforcementCost":23},
+  ai_snowball_fight_revised:{"strategy":"ai_snowball_fight","characters":13,"stars":1,"reinforcementCost":22},
+  ai_adjacency_agency_revised:{"strategy":"ai_adjacency_agency","characters":13,"stars":1,"reinforcementCost":23},
+  ai_classic_coordinators_revised:{"strategy":"ai_classic_coordinators","characters":14,"stars":1,"reinforcementCost":26},
+  ai_marine_jake_revised:{"strategy":"ai_marine_jake","characters":14,"stars":1,"reinforcementCost":26},
+  ai_indie_album_revised:{"strategy":"ai_indie_album","characters":14,"stars":1,"reinforcementCost":24},
+  ai_test_of_time_revised:{"strategy":"ai_test_of_time","characters":14,"stars":1,"reinforcementCost":24},
+  ai_zsofias_patience_revised:{"strategy":"ai_zsofias_patience","characters":13,"stars":1,"reinforcementCost":23},
+  ai_public_wintertide_revised:{"strategy":"ai_public_wintertide","characters":15,"stars":1,"reinforcementCost":26},
+  ai_endless_sea_revised:{"strategy":"ai_endless_sea","characters":14,"stars":1,"reinforcementCost":29},
+  ai_university_counterbattery_revised:{"strategy":"ai_university_counterbattery","characters":14,"stars":1,"reinforcementCost":23},
   ai_marble_siege:{"strategy":"ai_marble_siege","characters":16,"stars":1,"reinforcementCost":22},
   ai_quiet_occupation:{"strategy":"ai_quiet_occupation","characters":16,"stars":1,"reinforcementCost":22},
   ai_sun_dial:{"strategy":"ai_sun_dial","characters":16,"stars":1,"reinforcementCost":25},
@@ -207,6 +229,28 @@ for(const [deckId, design] of Object.entries(expected)){
 }
 
 const exactDeckCounts = {
+  ai_oppression_old_elite_revised:{"11":3,"27":3,"28":3,"36":1,"60":3,"61":3,"74":3,"79":3,"109":2,"111":1,"113":1,"114":3,"115":3,"117":1,"119":2,"07":1,"06":2,"09":2},
+  ai_ai_bubble_2026_revised:{"13":1,"16":3,"27":3,"28":3,"32":2,"61":3,"69":1,"73":3,"74":3,"94":1,"98":3,"120":1,"124":3,"bh13":3,"bh19":2,"06":1,"07":1,"09":3},
+  ai_infantry_havano_revised:{"11":3,"13":2,"16":3,"27":2,"28":3,"34":2,"37":1,"60":2,"66":1,"68":2,"73":3,"74":3,"98":3,"114":3,"124":3,"07":1,"09":3},
+  ai_el_viaje_revised:{"11":2,"12":1,"16":3,"28":3,"33":3,"60":1,"73":3,"74":3,"84":3,"98":3,"101":2,"119":1,"120":1,"124":3,"bh22":3,"06":1,"07":1,"09":3},
+  ai_revolutionary_oaf_revised:{"13":1,"16":3,"21":2,"28":3,"29":1,"38":1,"42":2,"60":3,"61":1,"73":3,"74":3,"80":1,"98":3,"114":3,"124":3,"03":1,"08":2,"bh24":1,"09":3},
+  ai_black_revolution_revised:{"16":3,"27":2,"28":3,"30":1,"50":1,"60":3,"61":2,"73":3,"74":3,"97":2,"98":3,"102":2,"104":2,"105":2,"114":1,"124":3,"07":1,"09":3},
+  ai_sunset_great_lakes_revised:{"11":3,"16":3,"27":3,"28":3,"30":1,"33":2,"40":1,"45":1,"60":2,"63":1,"73":3,"74":3,"76":2,"98":3,"124":3,"bh22":1,"07":1,"06":1,"09":3},
+  ai_sad_tale_revised:{"11":2,"16":3,"18":1,"27":3,"28":3,"43":1,"48":1,"60":3,"66":1,"73":3,"74":3,"98":3,"114":3,"124":2,"bh17":3,"04":1,"07":1,"09":3},
+  ai_perez_stratagem_revised:{"11":3,"13":1,"16":3,"22":3,"27":2,"28":3,"44":2,"60":1,"61":2,"73":3,"74":3,"95":1,"98":3,"124":3,"bh24":1,"07":1,"05":2,"09":3},
+  ai_pierogi_barrage_revised:{"11":2,"16":3,"18":1,"27":2,"28":3,"60":3,"62":1,"73":3,"74":3,"81":3,"98":3,"114":2,"124":3,"bh07":1,"bh06":1,"bh01":1,"06":2,"09":3},
+  ai_real_estate_revised:{"14":2,"16":3,"17":2,"27":2,"28":3,"48":1,"49":2,"60":3,"73":3,"74":3,"98":3,"114":3,"124":3,"04":1,"bh05":1,"06":2,"09":3},
+  ai_no_cards_sleeve_revised:{"13":2,"16":3,"18":1,"27":2,"28":3,"60":3,"67":2,"71":1,"72":3,"73":3,"74":3,"88":2,"98":3,"99":2,"124":3,"07":1,"09":3},
+  ai_snowball_fight_revised:{"10":3,"13":2,"16":3,"18":3,"28":3,"37":2,"41":2,"72":1,"73":3,"74":3,"84":3,"93":3,"98":3,"124":2,"bh05":1,"09":3},
+  ai_adjacency_agency_revised:{"16":3,"24":3,"27":2,"28":3,"44":2,"60":2,"68":2,"73":3,"74":3,"98":3,"124":2,"01":3,"bh11":2,"bh12":2,"bh22":1,"07":1,"09":3},
+  ai_classic_coordinators_revised:{"11":3,"15":3,"16":3,"19":3,"23":1,"24":1,"27":2,"28":3,"49":1,"57":1,"59":1,"60":2,"68":3,"73":3,"74":3,"98":3,"07":1,"09":3},
+  ai_marine_jake_revised:{"11":2,"13":1,"16":3,"18":3,"27":2,"28":3,"38":2,"58":1,"67":1,"73":3,"74":3,"97":1,"98":3,"114":3,"124":3,"08":2,"03":1,"09":3},
+  ai_indie_album_revised:{"16":3,"27":3,"28":3,"32":3,"60":3,"73":3,"74":3,"87":3,"98":3,"114":2,"124":3,"bh19":2,"bh06":2,"07":1,"09":3},
+  ai_test_of_time_revised:{"16":3,"27":2,"28":3,"46":3,"60":3,"73":3,"74":3,"95":3,"98":3,"124":3,"bh20":2,"bh25":2,"08":1,"06":2,"07":1,"09":3},
+  ai_zsofias_patience_revised:{"16":3,"28":3,"60":2,"64":2,"73":3,"74":3,"79":2,"84":3,"89":3,"98":3,"124":3,"bh19":3,"03":1,"05":3,"09":3},
+  ai_public_wintertide_revised:{"16":3,"28":3,"60":3,"73":3,"74":3,"82":1,"84":3,"88":1,"89":2,"92":1,"97":3,"98":3,"100":3,"124":2,"06":2,"bh05":1,"09":3},
+  ai_endless_sea_revised:{"11":2,"16":3,"27":2,"28":3,"30":1,"31":2,"52":1,"53":1,"60":3,"61":3,"73":3,"74":3,"98":3,"114":1,"bh16":2,"bh04":1,"02":1,"06":2,"09":3},
+  ai_university_counterbattery_revised:{"16":2,"18":3,"27":3,"28":3,"56":1,"60":3,"67":3,"73":3,"74":3,"79":2,"98":3,"124":2,"bh08":2,"06":3,"bh23":1,"09":3},
   ai_marble_siege:{"11":3,"13":3,"16":3,"18":3,"27":3,"28":3,"60":3,"61":3,"68":3,"74":3,"98":3,"06":3,"07":1,"09":3},
   ai_quiet_occupation:{"10":3,"12":3,"16":3,"27":3,"28":3,"31":3,"39":3,"50":3,"60":3,"74":3,"98":3,"06":3,"07":1,"09":3},
   ai_sun_dial:{"27":3,"28":3,"32":3,"40":3,"60":3,"68":3,"73":3,"74":3,"98":3,"124":3,"bh02":3,"06":3,"07":1,"09":3},
@@ -403,8 +447,8 @@ assert(aiSource.includes('eventideCount < 3 || (swing === 0 && eventideCount < 5
 assert(aiSource.includes("if(!resolvedOpp._deckStrategy && Array.isArray(resolvedOpp.deck)"), 'monthly and persisted AI decks should recover their built-in pilot by deck signature');
 const activePool = vm.runInNewContext(challengerSource.slice(challengerSource.indexOf('function isAIDeckEnabled('),
   challengerSource.indexOf('let _challengerAssetWarmupStarted')) + '\ngetAIDeckPoolForOpponent()', {AI_ONLY_RANDOM_DECKS:decks});
-assert.equal(activePool.length, 60);
-assert(activePool.every(d=>d.pilot==='league' && d.enabled!==false));
+assert.equal(activePool.length, 82);
+assert(activePool.every(d=>['league','public'].includes(d.pilot) && d.enabled!==false));
 assert.deepStrictEqual(Array.from(activePool,d=>d.id),Array.from(require('./fate-deck-catalog').getDeckCatalog().opponentDecks,d=>d.id));
 
 console.log('AI custom deck pool smoke test passed.');
