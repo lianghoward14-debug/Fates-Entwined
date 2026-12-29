@@ -3024,7 +3024,7 @@ function playCardSound(cardId) {
   if(!soundFile) return;
   if(AVAILABLE_CARD_SOUND_FILES && !AVAILABLE_CARD_SOUND_FILES.has(soundFile)) return;
   try {
-    let src = ['138','137','136','134','131'].includes(String(cardId)) ? 'Voice%20Folder/'+soundFile+'.mp3' : String(cardId)==='132'?'tanaka.mp3':SET_VOICELINE_PATH(soundFile);
+    let src = SET_VOICELINE_PATH(soundFile);
     const updatedSetVoices = new Set(['2set','11set','14set','15set','17set','alexander-consolidation-20261107','40set','61set','bh8']);
     if(updatedSetVoices.has(soundFile)) src += (src.indexOf('?') >= 0 ? '&' : '?') + (soundFile === '2set' ? 'v=20261008-anicka-replacement' : soundFile === 'bh8' ? 'v=20260723a' : 'v=20260615a');
     const audio = new Audio(src);
@@ -3262,7 +3262,11 @@ function usesLandscapeMusic(screen){
   return screen==='s-game' || (screen==='s-coin' && !!(window.expeditionMatchActive || (typeof G!=='undefined' && G?._expedition)));
 }
 
+function practiceMusicActive(){
+  return !!(document.getElementById('first-match-course')?.open || document.getElementById('game-companion')?.open);
+}
 function startMusic() {
+  if(practiceMusicActive())return playBgMusic();
   if(!_musicEnabled) return;
   const menuScreens = ['s-title','s-deck','s-coin','s-challenger','s-starter-pick','s-win','s-social','s-matchmaking'];
   if(usesLandscapeMusic(_currentScreen)){if(!_gameMusic)playGameMusic();return;}
@@ -3271,6 +3275,7 @@ function startMusic() {
 }
 
 function menuMusicBlocked(){
+  if(practiceMusicActive())return false;
   return usesLandscapeMusic(_currentScreen) || !!window.FATE_PENDING_WAR_MATCH;
 }
 window.stopMenuMusicForWarfrontStart=()=>{
@@ -3340,9 +3345,9 @@ function playBgMusic() {
   if(_gameMusic){ _gameMusic.pause(); _gameMusic.currentTime=0; _gameMusic=null; }
   try {
     const runId = ++_musicRunId;
-    const src = document.getElementById('first-match-course')?.open || document.getElementById('game-companion')?.open
-      ? 'Voice%20Folder/Hearts%20of%20Iron%20III%20United%20Nations.mp3'
-      : (_currentScreen==='s-expedition'||expeditionMenu(_currentScreen)) ? 'Voice%20Folder/expedition.mp3' : SET_VOICELINE_PATH('bgsong1');
+    const src = practiceMusicActive()
+      ? 'assets/audio/practice.mp3'
+      : (_currentScreen==='s-expedition'||expeditionMenu(_currentScreen)) ? 'assets/audio/expedition.mp3' : SET_VOICELINE_PATH('bgsong1');
     if(isBadMusicSource(src)) return;
     const audio = new Audio(src);
     audio.loop = true;

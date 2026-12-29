@@ -8,19 +8,19 @@ function copy(src,dest) {
   fs.copyFileSync(src,dest);
 }
 function stage(src) {
-  if (src==='setvoicelines/5.webm') return;
+  if (src==='tanaka.mp3' || src==='setvoicelines/5.webm') return;
   if (fs.lstatSync(src).isSymbolicLink()) throw Error('Unexpected link '+src);
   if (fs.statSync(src).isDirectory()) {
     for (const f of fs.readdirSync(src)) if (!f.startsWith('.') && src+'/'+f!=='setvoicelines/tutorialvideos') stage(src+'/'+f);
     return;
   }
-  if (!/\.(png|jpe?g|svg|webp|gif|mp3|ogg|wav|m4a|ttf|woff2?|mp4|webm|js|mjs|css|json|html|txt)$/i.test(src)) return;
+  if (!/\.(png|jpe?g|svg|webp|gif|mp3|ogg|flac|wav|m4a|ttf|woff2?|mp4|webm|js|mjs|css|json|html|txt)$/i.test(src)) return;
   const key = src.toLowerCase();
   if (paths.has(key)) {
     if(paths.get(key)!==src) throw Error('Case collision '+src);
     return;
   }
-  const root = /\.(png|jpe?g|webp|gif|mp3|ogg|wav|m4a|mp4|webm)$/i.test(src) ? media : base;
+  const root = /\.(png|jpe?g|webp|gif|mp3|ogg|flac|wav|m4a|mp4|webm)$/i.test(src) ? media : base;
   paths.set(key,src);
   bytes[root]+=fs.statSync(src).size;
   copy(src,root+'/'+src);

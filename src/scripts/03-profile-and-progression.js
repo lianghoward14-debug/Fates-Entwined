@@ -425,7 +425,7 @@ const SET_VOICELINE_EXTENSIONS = Object.freeze({
 });
 const SET_VOICELINE_PATH = name => {
   const key = String(name || '');
-  if(['128','landscape9','landscape24'].includes(key)){const versions={"128":"fab3913afc72","landscape9":"77cad534641d"};return 'Voice%20Folder/'+key+'.mp3'+(versions[key]?'?v='+versions[key]:'');}
+  if(["128","131","meromero","sorcerer","mikanchan","fua","landscape9","landscape24","expedition","cat","tanaka"].includes(key)){const versions={"128":"fab3913afc72","landscape9":"77cad534641d"};return 'assets/audio/'+key+'.mp3'+(versions[key]?'?v='+versions[key]:'');}
   const ext = SET_VOICELINE_EXTENSIONS[key] || 'mp3';
   const path = `setvoicelines/${key}.${ext}`;
   return key === 'board22' ? path + '?v=audio20260831-mexico' : path;

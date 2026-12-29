@@ -44,7 +44,7 @@
     const playingKey=typeof _bh19TurnSongKey!=='undefined'?_bh19TurnSongKey:null;
     if((songKey!==key || playingKey!==key) && Date.now()>=nextRetry){
       nextRetry=Date.now()+1000;
-      const started=playBh19TurnSongOnce(key,'Voice%20Folder/cat.mp3');
+      const started=playBh19TurnSongOnce(key,'assets/audio/cat.mp3');
       if(started)songKey=key;
     }
   }

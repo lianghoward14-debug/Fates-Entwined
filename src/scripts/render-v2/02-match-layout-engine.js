@@ -208,13 +208,15 @@
       12,
       16
     ) * Math.PI / 180;
-    const handBottom = winH - clamp(winH * .006, 6, 12);
+    const touchLayout = window.FateMobileInput?.isTouchLayout();
+    const handBottom = winH - (touchLayout ? 20 : clamp(winH * .006, 6, 12));
     const handCardScale = window.FATE_FOUR_PLAYER_MODE === true ? 0.85 : 0.95;
     const minHandCardW = 94 * handCardScale;
     const maxCardWByHeight = Math.max(minHandCardW, (winH * .292 / 1.4) * handCardScale);
     const preferredCardW = clamp(winW * 0.076, 102, 152) * handCardScale;
     let cardW = Math.min(preferredCardW, maxCardWByHeight);
-    const centerLaneW = winW >= 1040 ? winW - 620 : winW - 32;
+    // Leave space for both lower docks and the rotated outer card corners.
+    const centerLaneW = touchLayout ? winW - 880 : winW >= 1040 ? winW - 620 : winW - 32;
     const maxHandW = Math.max(320, Math.min(centerLaneW, winW * .86));
     const minStepFactor = denseHand ? .26 : .34;
     const maxStepFactor = denseHand ? .48 : .62;
@@ -225,10 +227,10 @@
       const fanNeedW = cardW + minStep * (handCount - 1) + Math.sin(handFanMaxAngle) * cardW * 1.4;
       if(fanNeedW > maxHandW) cardW *= maxHandW / fanNeedW;
     }
-    cardW = clamp(cardW, minHandCardW, preferredCardW);
+    cardW = clamp(cardW, touchLayout ? 1 : minHandCardW, preferredCardW);
     const cardH = Math.round(cardW * 1.4);
     const step = handCount > 1
-      ? Math.max(cardW * .18, Math.min(cardW * boostedMaxStepFactor, (maxHandW - cardW) / Math.max(1, handCount - 1)))
+      ? Math.max(touchLayout ? 0 : cardW * .18, Math.min(cardW * boostedMaxStepFactor, (maxHandW - cardW - (touchLayout ? Math.sin(handFanMaxAngle)*cardH : 0)) / Math.max(1, handCount - 1)))
       : 0;
     const totalHandW = handCount ? (cardW + step * Math.max(0, handCount - 1)) : 0;
     const handStartX = winW / 2 - totalHandW / 2;

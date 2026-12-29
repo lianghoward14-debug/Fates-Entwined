@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   const files={ocean:'ocean.flac',ocean2:'ocean2.flac',river:'river.mp3',birds:'birds.ogg',wind:'wind.wav',crickets:'crickets.mp3',machine:'machine.wav',engine:'engine.ogg',paper:'paper.mp3',boom:'boom.wav',gull1:'gull1.wav',gull2:'gull2.wav',gull3:'gull3.wav',conversation:'conversation.mp3',leaves:'leaves.mp3',tokyo:'tokyo.mp3'};
-  files.moffittRecording='../../Voice%20Folder/landscape24.mp3';
-  files.greatOakRecording='../../Voice%20Folder/landscape9.mp3?v=77cad534641d';
+  files.moffittRecording='../../assets/audio/landscape24.mp3';
+  files.greatOakRecording='../../assets/audio/landscape9.mp3?v=77cad534641d';
   const base=new URL('../../soundeffects/landscapes/',document.currentScript.src).href;
   for(const key of ['shipwood','canvas','marching','towerbell','nightcrickets','artillery','woodsteps','typing','pavement','dove','pinetrees','winterbird'])files[key]=key+'.mp3';
   const L=(key,volume,rate=1,pan=0,cutoff=18000)=>({key,volume,rate,pan,cutoff});

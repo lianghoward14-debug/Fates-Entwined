@@ -187,9 +187,7 @@ case 10:{
 if(J===1)each(3,i=>trace(80,k=>[k*510-255,100+i*11+6*S(k*31+i+u*2)],a,1));
 if(J===2)each(8,(i,d)=>at(0,0,d+u*.13,1,()=>{L([[0,-119],[0,-166*m]],a);star(0,-149*m,6,b)}));
 at(0,J===1?-23:0,0,m*(J===1?.83:1),()=>{O(0,0,125,gold);O(0,0,103);each(48,(i,d)=>at(0,0,d,1,()=>L([[0,-121],[0,i%4?-115:-104]],gold,i%4?1:3)));each(8,(i,d)=>at(0,0,d,1,()=>path('M-9 -17L0 '+(i%2?-56:-85)+'L9 -17Z',a)));
-// True North keeps turning through the fade, without a second burst.
-const glide=x=>x<0?1.5*x:x<.6?1.5*x-.1*Math.sin(Math.PI*x/.6)**2:.9+.55*(x-.6)+.65*(1-Math.exp(-2*(x-.6)));
-let r=v===30?T*(.9-glide(2*t-.58)):[-.35,.86,-1.08][J]+(1-step(.05,.56))*6+.14*S(7*u)*(1-h);at(0,0,r,1,()=>{path('M0 -89L13 0L0 79L-13 0Z',gold);path('M0 -89L13 0H-13Z',a,a);O(0,0,7,gold);if(v!==30){star(0,-124,12*h,b);burst(0,-124,(t-.56)*3,gold,13,48)}})});break}
+const p=t/1.5,tail=Math.max(0,1-p);let r=v===30?-.35+T*(.035*tail+2.09*tail**2.24):[-.35,.86,-1.08][J]+(1-step(.05,.56))*6+.14*S(7*u)*(1-h);at(0,0,r,1,()=>{path('M0 -89L13 0L0 79L-13 0Z',gold);path('M0 -89L13 0H-13Z',a,a);O(0,0,7,gold);if(v!==30){star(0,-124,12*h,b);burst(0,-124,(t-.56)*3,gold,13,48)}else star(0,-124,12*step(1.025,.204),b);if(v===30)burst(0,-124,(t-1.19)*3.7,gold,13,48)})});break}
 case 11:{
 each(3,i=>{let d=step(.05+i*.12,.35),x=(i-1)*135*d,y=150*(1-d)+(J===1?32*S(i*2):0);if(J===1)L([[0,0],[x,y]],gold);if(J===2)at(x,y,0,d,()=>{O(0,0,55);each(12,(_,r)=>at(0,0,r+u,1,()=>star(0,-49,4)));star(0,0,27,b)});else page(x,y,(i-1)*.12,d);burst(x,y,(t-.33-i*.12)*4,b,15,88)});
 plume(158-240*h,-89,.83,1.3);break}

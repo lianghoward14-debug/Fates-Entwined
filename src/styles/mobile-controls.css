@@ -1,6 +1,17 @@
 /* Keep mouse layout and controls unchanged. Reserve one-finger hand movement
    for card dragging while allowing the browser to own two-finger zoom. */
 @media (pointer: coarse) {
+  @font-face {
+    font-family: Georgia;
+    src: local("Georgia"), url("../../assets/fonts/crimson-pro-variable.ttf") format("truetype");
+    font-weight: 200 900;
+  }
+  @font-face {
+    font-family: Georgia;
+    src: local("Georgia Italic"), url("../../assets/fonts/crimson-pro-italic-variable.ttf") format("truetype");
+    font-style: italic;
+    font-weight: 200 900;
+  }
   html body #s-game #hand-cards,
   html body #s-game .hand-strip,
   html body #s-game #hand-cards *,
@@ -11,12 +22,15 @@
     user-select: none;
     -webkit-touch-callout: none;
   }
-  /* These hand surfaces were pointer-events:none on desktop, so the browser
-     never consulted their touch-action when deciding to cancel a swipe. */
-  html.fate-match-renderer-v2-mode body #s-game.fate-renderer-v2 .hand-strip,
-  html.fate-match-renderer-v2-mode body #s-game.fate-renderer-v2 #hand-cards {
-    pointer-events: auto !important;
-    touch-action: pinch-zoom !important;
+  /* Only real cards capture touches. Keep pinch available under the canvas fan. */
+  html.fate-mobile-fit body #s-game {
+    touch-action: pinch-zoom;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  html.fate-mobile-fit.fate-match-renderer-v2-mode body #s-game.fate-renderer-v2 .hand-strip,
+  html.fate-mobile-fit.fate-match-renderer-v2-mode body #s-game.fate-renderer-v2 #hand-cards {
+    pointer-events: none !important;
   }
   html body .btn, html body .db-filter,
   html body .modal button, html body .overlay button {

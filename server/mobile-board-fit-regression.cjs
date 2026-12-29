@@ -18,6 +18,9 @@ for(const [width,height] of [[568,320],[844,390],[800,360],[960,540],[932,430],[
    for(const team of [false,true]){
     window.FATE_FOUR_PLAYER_MODE=team;
     const result=window.FateMatchLayoutEngine.build(snap,{x:0,y:90,w,h:h-170,windowW:w,windowH:h});
+    for(const {visualBounds:b} of result.hand.cards){
+     assert.ok(b.x>=420 && b.x+b.w<=w-420 && b.y+b.h<=h,JSON.stringify({w,h,count,b}));
+    }
     const top=Math.min(...result.hand.cards.map(card=>card.hitRect.y));
     for(const zone of result.zones){
      const bottom=zone.rowsContentRect.y+zone.rowsContentRect.h;

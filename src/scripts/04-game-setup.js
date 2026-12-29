@@ -17,7 +17,14 @@ function useHostDeckInFreePlay(){
     && typeof G !== 'undefined' && !G._onlineRoomCode && !G._fourPlayer && G.p1Deck?.length === 40
     && window.fateGetFreePlayGameSettings?.().sameDeck === true;
 }
-function randomizeAIOpponentDeck(ai) {
+const recentDeckKey = 'fate.recentComputerDecks.v1';
+let recentComputerDecks = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(recentDeckKey));
+  if(Array.isArray(saved)) recentComputerDecks = saved.filter(id=>typeof id==='string').slice(-5);
+} catch {} // Storage can be unavailable in private browsing.
+
+function randomizeAIOpponentDeck(ai, startingMatch=false) {
   if(useHostDeckInFreePlay()) return {...ai,deckRef:null,deck:[...G.p1Deck],_sameDeck:true,_deckStrategy:''};
   if(typeof G!=='undefined' && G._freePlayRandomized && typeof CURRENT_MODE!=='undefined' && CURRENT_MODE==='free'){
     const deck=buildFreePlayRandomDeck();if(!deck)throw new Error('A randomized deck is unavailable right now.');
@@ -25,7 +32,19 @@ function randomizeAIOpponentDeck(ai) {
   }
   const pool = typeof getAIDeckPoolForOpponent === 'function' ? getAIDeckPoolForOpponent(ai) : [];
   if(!pool.length) return ai;
-  const picked = pool[Math.floor(Math.random() * pool.length)];
+  // Relax the oldest exclusion first if a mode has a smaller pool.
+  const recent = recentComputerDecks.slice();
+  let choices = pool.filter(deck=>!recent.includes(deck.id));
+  while(!choices.length && recent.length){
+    recent.shift();
+    choices = pool.filter(deck=>!recent.includes(deck.id));
+  }
+  const picked = choices[Math.floor(Math.random() * choices.length)];
+  // Opponent selection also calls this before the player confirms a deck.
+  if(startingMatch){
+    recentComputerDecks = [...recentComputerDecks, picked.id].slice(-5);
+    try { localStorage.setItem(recentDeckKey, JSON.stringify(recentComputerDecks)); } catch {}
+  }
   return {...ai, _randomizedDeck:false,_sameDeck:false,deckRef:picked.id, deck:[...picked.ids], _deckStrategy:picked.baseStrategy || picked.id};
 }
 function getPlayableAIDeck(aiSource, difficultyOverride=null) {
@@ -243,7 +262,7 @@ function startGame(vsAI=false, options={}) {
     }
     try{
       if(vsAI && G._selectedAI){
-        G._selectedAI = randomizeAIOpponentDeck(resolveCurrentAIOpponentState(G._selectedAI));
+        G._selectedAI = randomizeAIOpponentDeck(resolveCurrentAIOpponentState(G._selectedAI), true);
         G.p2Deck = [...G._selectedAI.deck];
       }
       return authority.startFromLegacyUi({vsAI:vsAI === true});
@@ -288,7 +307,8 @@ function startGame(vsAI=false, options={}) {
   delete G._supportCompanyPool;
   G.aiPlayer = 1; // AI is always player 2
   if(vsAI){
-    if(G._selectedAI) G._selectedAI = randomizeAIOpponentDeck(resolveCurrentAIOpponentState(G._selectedAI));
+    const ordinaryMatch = !options.expedition && !tutorialRunning && !options.tutorialPractice && !keepHowardDevMode && !G._fourPlayer;
+    if(G._selectedAI) G._selectedAI = randomizeAIOpponentDeck(resolveCurrentAIOpponentState(G._selectedAI), ordinaryMatch);
     if(!G.aiDifficulty) G.aiDifficulty = 'medium';
     const names = {easy:'AI - Rookie', medium:'AI - Apprentice', hard:'AI - Veteran', extreme:'AI - Master'};
     const selectedDeck = G._selectedAI ? getPlayableAIDeck(G._selectedAI, G.aiDifficulty) : [];
@@ -299,7 +319,7 @@ function startGame(vsAI=false, options={}) {
     } else {
       G.players[1].name = names[G.aiDifficulty] || 'AI';
       // Always use the hand-crafted deck for the AI — ensures good synergy
-      const aiDeck = typeof AI_DECKS !== 'undefined' ? AI_DECKS[G.aiDifficulty] : null;
+      const aiDeck = (ordinaryMatch && randomizeAIOpponentDeck({}, true).deck) || (typeof AI_DECKS !== 'undefined' ? AI_DECKS[G.aiDifficulty] : null);
       if(aiDeck && aiDeck.length === 40){
         G.p2Deck = [...aiDeck];
       }
