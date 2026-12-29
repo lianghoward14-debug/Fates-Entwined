@@ -436,7 +436,6 @@
   }
 
   function onPresentationFrame(callback){
-    if(!window.G?._fourPlayer && !window.G?._fourPlayerOnline)return requestAnimationFrame(callback);
     // A lost/throttled render frame must not hold an authoritative result (or
     // allied AI promise) until the live adapter's 30-second safety timeout.
     let completed=false,timer,frame;
@@ -459,6 +458,7 @@
     };
     const run = function(){
       onPresentationFrame(function(rafNow){
+        if(active!==tx)return;
         tx.schedule.firedAt = round(nowMs());
         tx.schedule.rafNow = round(Number(rafNow) || nowMs());
         tx.schedule.longTasksAtFire = longTaskSnapshot();
@@ -476,6 +476,7 @@
         const remaining = Math.max(0, finishDelay - delay);
         setTimeout(function(){
           onPresentationFrame(function(){
+            if(active!==tx)return;
             endAnimationPhase(tx);
             finish(tx, tx.degraded ? 'degraded-snap' : 'complete');
           });
@@ -983,7 +984,7 @@
     // simultaneous result overlays and the opponent renderer. Keep the bound
     // below the outer 9s fail-open deadline, but allow enough time to preserve
     // the required tribute-motion animation instead of snapping at 3s.
-    waitForPreflight(tx, 'CONSOLIDATE', payload, 6000).then(function(preflight){
+    waitForPreflight(tx, 'CONSOLIDATE', payload, typeof G!=='undefined' && G?.aiEnabled && !G._onlineRoomCode && !G._fourPlayer ? 500 : 6000).then(function(preflight){
       if(!active || active.id !== tx.id) return;
       let delay = 0;
       if(payload && consolidationMotionAllowed()){
@@ -1173,6 +1174,7 @@
   }
 
   window.FateActionPresentation = {
+    reset(){if(active)clearActive(active);recent.length=0;},
     version:VERSION,
     beginSetCard,
     beginBoardPlacement,

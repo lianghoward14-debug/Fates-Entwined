@@ -1,4 +1,4 @@
-import {quickDecision} from '../../shared/ai/policy.mjs';
+import {immediate} from '../../shared/ai-v4/immediate.mjs';
 import {zoneScore} from '../../shared/engine/scoring.mjs';
 import {headmasterRecruitmentBudget,allowAlliedDesperateReinforcement} from '../../shared/ai/headmaster-recruitment.mjs';
 import {commandTouchesProtectedCard} from '../../shared/engine/four-player.mjs';
@@ -66,7 +66,7 @@ export function createFourPlayerAiDriver({chooseCommand=chooseWarfrontCommand}={
   const playable=legal.find(isCardAction);
   const recover=options=>{
     const plays=options.filter(isCardAction);
-    return quickDecision(plays.length?plays:options,bound,side,state.campaign?.style||warfrontAiProfile(player).style);
+    return immediate(plays.length?plays:options,bound,side,state.campaign?.style||warfrontAiProfile(player).style);
   };
   // Search may return a cached move from before an ally changed the board.
   // Only dispatch a decision that is still in this seat's current legal list.

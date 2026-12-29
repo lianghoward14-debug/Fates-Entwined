@@ -154,7 +154,7 @@ function initCtrlWheelZoom(){
   window.__FATES_CTRL_WHEEL_ZOOM_INSTALLED = true;
 
   var touchZoom = !!window.matchMedia?.('(pointer: coarse)').matches && !window.FateElectronZoom;
-  var minZoom = touchZoom ? 0.35 : 0.75;
+  var minZoom = touchZoom ? 0.25 : 0.75;
   var maxZoom = 3;
   var zoomStorageKey = touchZoom ? 'fate_mobile_game_zoom' : 'fate_game_zoom';
   var zoom = readStoredZoom();

@@ -55,65 +55,11 @@
     return m ? {x:r.x/m.sx+m.rect.left, y:r.y/m.sy+m.rect.top, w:r.w/m.sx, h:r.h/m.sy} : r;
   }
   function installZoomControls(){
-    if(!isTouchLayout() || document.getElementById('fate-mobile-zoom')) return;
-    const root = document.createElement('div');
-    root.id = 'fate-mobile-zoom';
-    root.setAttribute('data-scene-input','ignore');
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    toggle.textContent = 'Zoom';
-    toggle.setAttribute('aria-expanded','false');
-    toggle.setAttribute('aria-controls','fate-mobile-zoom-panel');
-    const panel = document.createElement('div');
-    panel.id = 'fate-mobile-zoom-panel';
-    panel.hidden = true;
-    panel.setAttribute('role','group');
-    panel.setAttribute('aria-label','Game size');
-    const output = document.createElement('output');
-    output.setAttribute('aria-live','polite');
-    function sync(){
-      const zoom = window.fateGetGameZoom?.() || 1;
-      output.textContent = Math.round(zoom*100)+'%';
-      // Keep these controls finger-sized even when the game uses CSS zoom.
-      const nativeScale = window.visualViewport?.scale || 1;
-      root.style.zoom = String(1/nativeScale);
-    }
-    [['−','Make game smaller',-.1], ['Fit','Fit the whole game on screen',0], ['+','Make game larger',.1]].forEach(([text,label,delta])=>{
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = text;
-      button.setAttribute('aria-label',label);
-      button.addEventListener('click',event=>{
-        event.stopPropagation();
-        if(delta) window.fateSetGameZoom(window.fateGetGameZoom()+delta);
-        else { window.fateResetGameZoom(); fitViewport(true); }
-        sync();
-        window.dispatchEvent(new Event('resize'));
-      });
-      panel.appendChild(button);
-    });
-    panel.appendChild(output);
-    const hint = document.createElement('div');
-    hint.className = 'mobile-zoom-hint';
-    hint.textContent = 'Fit shows the whole game. Pinch to magnify. Drag cards with one finger.';
-    panel.appendChild(hint);
-    toggle.addEventListener('click',event=>{
-      event.stopPropagation();
-      panel.hidden = !panel.hidden;
-      toggle.setAttribute('aria-expanded',String(!panel.hidden));
-      sync();
-    });
-    root.append(toggle,panel);
-    document.body.appendChild(root);
-    window.visualViewport?.addEventListener('resize',sync);
-    window.addEventListener('fate-screen-changed',()=>{
-      panel.hidden = true;
-      toggle.setAttribute('aria-expanded','false');
-      sync();
-    });
-    const titleHint = document.querySelector('#s-title .logo-sub');
-    if(titleHint) titleHint.textContent = 'Pinch to zoom. Tap Zoom to adjust game size. Drag cards with one finger.';
-    sync();
+    if(!isTouchLayout()) return;
+    // Start at full fit and leave magnification to native pinch gestures.
+    if(window.fateGetGameZoom?.()!==1) window.fateResetGameZoom?.();
+    const hint=document.querySelector('#s-title .logo-sub');
+    if(hint) hint.textContent='Pinch to zoom. Drag cards with one finger.';
   }
   const touchSlop = (pixels=12)=>pixels/Math.max(.1,window.visualViewport?.scale || 1);
   window.FateMobileInput = {uiPoint,uiRectToClient,installZoomControls,fitDimensions,fitViewport,touchSlop,gameHeight,setZoom,isTouchLayout};

@@ -266,8 +266,7 @@ async function runAITurn() {
   log('p2','AI thinking...');
 
     try {
-      const settings = getAIDifficultySettings();
-      aiObserveOpponentAndPlan();
+
       if(!aiTurnTimeExpired() && typeof activateWhisperOfTheHeartLandscape === 'function') {
         await activateWhisperOfTheHeartLandscape({auto:true, playerIndex:G.aiPlayer});
       }
@@ -301,29 +300,11 @@ async function runAITurn() {
       if(moves.length===0) break;
 
       aiClearZoneScoreCache();
-      const choice = await aiChooseMoveWithMCTS(moves, settings, {
-        turnToken: aiTurnToken,
-        turnNumber: aiTurnNumber
-      });
-      // Search is time-sliced and may occasionally yield without a result on
-      // a busy frame. A legal turn must not become an accidental pass: fall
-      // back to the best immediate evaluation from the already-legal list.
-      let bestMove = choice ? choice.move : null;
-      let bestScore = choice ? choice.score : -Infinity;
-      if(!bestMove && !aiShouldAbortSearch({turnToken:aiTurnToken, turnNumber:aiTurnNumber})){
-        const fallback = moves.reduce(function(best, move){
-          let score = -Infinity;
-          try { score = Number(aiEvaluateMove(move)); } catch(e) {}
-          return !best || score > best.score ? {move, score} : best;
-        }, null);
-        if(fallback){
-          bestMove = fallback.move;
-          bestScore = fallback.score;
-        }
-      }
-      if(!bestMove) break;
-      // Only skip if score is catastrophically bad AND we've already placed at least one card
-      if(bestScore < -200 && actionsThisTurn > 1) break;
+      const {chooseLiveMove}=await import('./live-rival.mjs');
+      if(window.FATE_MATCH_EPOCH!==matchEpoch)return;
+      const bestMove=await chooseLiveMove(G,moves,window.getFateCardDefinitions(),matchEpoch);
+      if(window.FATE_MATCH_EPOCH!==matchEpoch)return;
+      if(!bestMove||aiShouldAbortSearch({turnToken:aiTurnToken,turnNumber:aiTurnNumber}))break;
 
       aiInvalidateZoneScoreCache();
 
@@ -455,348 +436,11 @@ async function aiWaitForInteractionAnimations(extraMs=0){
   if(total > 0) await aiSleep(Math.min(total, 3200));
 }
 
-function aiNowMs() {
-  return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-}
-
-const AI_SEARCH_QUEUE_FRAME_BUDGET_MS = 1.75;
-
-function aiRecordSearchQueueYield(reason, elapsedMs) {
-  try {
-    const perf = window.__fatePerf = window.__fatePerf || {};
-    perf.aiSearchQueueYields = (Number(perf.aiSearchQueueYields) || 0) + 1;
-    perf.aiSearchQueueLastYield = {
-      reason: reason || 'ai-search',
-      elapsedMs: Math.round((Number(elapsedMs) || 0) * 100) / 100,
-      at: Math.round(aiNowMs())
-    };
-  } catch(e) {}
-}
-
-function aiYieldToFrame(reason, elapsedMs) {
-  aiRecordSearchQueueYield(reason, elapsedMs);
-  return new Promise(resolve => {
-    // Animation frames can stop in a hidden/minimized window. Search must
-    // still resume to observe its cancellation/turn deadline and finish.
-    let finished = false;
-    let frame = null;
-    const finish = ()=>{
-      if(finished) return;
-      finished = true;
-      clearTimeout(fallback);
-      if(frame !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
-      resolve();
-    };
-    const fallback = setTimeout(finish, 100);
-    if(typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(()=>setTimeout(finish, 0));
-    else setTimeout(finish, 0);
-  });
-}
-
-async function aiRunSearchQueue(items, worker, ctx, reason, budgetMs) {
-  const list = Array.isArray(items) ? items : [];
-  const maxMs = Math.max(0.75, Number(budgetMs) || AI_SEARCH_QUEUE_FRAME_BUDGET_MS);
-  let chunkStart = aiNowMs();
-  for(let i = 0; i < list.length; i++){
-    if(aiShouldAbortSearch(ctx)) return false;
-    if(ctx?.searchDeadline != null && aiNowMs() >= ctx.searchDeadline) return false;
-    worker(list[i], i);
-    const elapsed = aiNowMs() - chunkStart;
-    if(elapsed >= maxMs){
-      await aiYieldToFrame(reason, elapsed);
-      chunkStart = aiNowMs();
-    }
-  }
-  return true;
-}
-
 function aiShouldAbortSearch(ctx) {
   return !!(aiTurnTimeExpired() || G._aiAborted || G._aiAbort ||
     (ctx && (G.currentPlayer !== G.aiPlayer || G.turn !== ctx.turnNumber || G._aiTurnToken !== ctx.turnToken)));
 }
 
-function aiGetMCTSConfig() {
-  const d = G.aiDifficulty || 'medium';
-  // Keep every AI horizon inside the shared 2-4 action planning contract.
-  // More difficult opponents search wider and more often instead of relying
-  // on brittle five-to-seven-action forecasts.
-  if(aiHasPerfectHandKnowledge()) return {enabled:true, budgetMs:620, maxCandidates:10, maxChunkMs:2.25, minVisits:72, exploration:0.92, depth:4};
-  if(d === 'extreme') return {enabled:true, budgetMs:430, maxCandidates:9, maxChunkMs:2.25, minVisits:42, exploration:1.08, depth:4};
-  if(d === 'hard') return {enabled:true, budgetMs:310, maxCandidates:8, maxChunkMs:2, minVisits:28, exploration:1.2, depth:4};
-  if(d === 'medium') return {enabled:true, budgetMs:200, maxCandidates:6, maxChunkMs:1.75, minVisits:18, exploration:1.34, depth:3};
-  return {enabled:true, budgetMs:115, maxCandidates:5, maxChunkMs:1.5, minVisits:10, exploration:1.55, depth:2};
-}
-
-async function aiChooseMoveWithMCTS(moves, settings, ctx) {
-  const cfg = aiGetMCTSConfig();
-  // Share one wall-clock budget across every search stage.
-  ctx = {...ctx, searchDeadline:aiNowMs() + Math.max(350, cfg.budgetMs)};
-  const moveScores = [];
-  const bestCompleted = ()=>{
-    if(aiShouldAbortSearch(ctx)) return null;
-    const best = moveScores.reduce((best, ms)=>!best || ms.combined > best.combined ? ms : best, null);
-    return best ? {move:best.move, score:best.combined} : null;
-  };
-  let bestBaseScore = -Infinity;
-
-  const expeditionPrior = G._expedition?.prior?.(G,G.aiPlayer,G._expedition.stage.bossDeckId);
-  const mixedPlan=aiMixedDeckActive()?aiMixedPlan():null;
-  const scored = await aiRunSearchQueue(moves, function(move){
-    const baseScore = aiEvaluateMove(move,mixedPlan) + (expeditionPrior?.(move.card,move,(move.tributes||[]).map(t=>t.card)) || 0);
-    moveScores.push({ move, baseScore, combined: baseScore });
-    if(baseScore > bestBaseScore) bestBaseScore = baseScore;
-  }, ctx, 'score-moves', cfg.maxChunkMs);
-  if(!scored) return bestCompleted();
-
-  const pruneThreshold = bestBaseScore - 25;
-  const setupCandidates = new Set();
-  const setupFamilies = new Set();
-  for(const ms of [...moveScores].sort((a,b)=>b.baseScore-a.baseScore)){
-    const family = `${ms.move.type}:${ms.move.card?.iid || ms.move.card?.id || ''}`;
-    if(setupFamilies.has(family)) continue;
-    setupFamilies.add(family);
-    setupCandidates.add(ms);
-    if(setupCandidates.size >= cfg.maxCandidates) break;
-  }
-  const viable = moveScores.filter(ms => ms.baseScore >= pruneThreshold || setupCandidates.has(ms));
-  if(!viable.length) return null;
-
-  let bestCombined = -Infinity;
-  const simulated = await aiRunSearchQueue(viable, function(ms){
-    ms.combined = ms.baseScore + aiSimulateOutcome(ms.move);
-    if(ms.combined > bestCombined) bestCombined = ms.combined;
-  }, ctx, 'simulate-moves', cfg.maxChunkMs);
-  if(!simulated) return bestCompleted();
-
-  if(viable.length > 1){
-    const deepThreshold = bestCombined - 5;
-    const deepEvaluated = await aiRunSearchQueue(viable, function(ms){
-      if(ms.combined >= deepThreshold) ms.combined += aiDeepEval(ms.move);
-    }, ctx, 'deep-eval-moves', cfg.maxChunkMs);
-    if(!deepEvaluated) return bestCompleted();
-  }
-
-  viable.sort((a,b)=>b.combined-a.combined);
-  const candidates = [];
-  const candidateFamilies = new Set();
-  for(const ms of viable){
-    const family = `${ms.move.type}:${ms.move.card?.iid || ms.move.card?.id || ''}`;
-    if(candidateFamilies.has(family)) continue;
-    candidates.push(ms);
-    candidateFamilies.add(family);
-    if(candidates.length >= cfg.maxCandidates) break;
-  }
-  // Compare alternative zones before filling the search with adjacent squares.
-  const zoneKey=ms=>[ms.move.type,ms.move.card?.iid||ms.move.card?.id,ms.move.z].join(':');
-  const covered=new Set(candidates.map(zoneKey));
-  for(const ms of viable){
-    if(candidates.length>=cfg.maxCandidates)break;
-    const key=zoneKey(ms);
-    if(!covered.has(key)){covered.add(key);candidates.push(ms);}
-  }
-  for(const ms of viable){
-    if(candidates.length >= cfg.maxCandidates) break;
-    if(!candidates.includes(ms)) candidates.push(ms);
-  }
-  if(cfg.enabled && candidates.length > 1){
-    await aiRunRootMCTS(candidates, cfg, ctx);
-  }
-
-  let best = null;
-  let bestScore = -Infinity;
-  const finalCandidates = [];
-  for(const ms of candidates){
-    const mctsScore = ms.mctsVisits ? (ms.mctsValue / ms.mctsVisits) : 0;
-    const finalScore = ms.combined + mctsScore;
-    finalCandidates.push({move:ms.move,finalScore,search:ms});
-    if(finalScore > bestScore){
-      bestScore = finalScore;
-      best = ms.move;
-    }
-  }
-  const intelligence = aiIntelligence();
-  if(intelligence){
-    const selected = intelligence.selectCandidate(finalCandidates, {
-      mistakeChance:Math.max(0, (Number(settings.mistakeChance) || 0) + (Number(settings.mistakeChanceMod) || 0)),
-      perfect:aiHasPerfectHandKnowledge()
-    });
-    if(selected){
-      best = selected.move;
-      bestScore = selected.finalScore;
-    }
-  }
-  return best ? {move:best, score:bestScore} : null;
-}
-
-async function aiRunRootMCTS(candidates, cfg, ctx) {
-  const started = aiNowMs();
-  let totalVisits = 0;
-  let chunkStart = started;
-  candidates.forEach((ms, idx)=>{
-    ms.mctsVisits = 0;
-    ms.mctsValue = 0;
-    ms.mctsPrior = Number(ms.combined) || 0;
-    ms.mctsIndex = idx;
-  });
-
-  while(!aiShouldAbortSearch(ctx)){
-    if(aiNowMs() - started >= cfg.budgetMs || (ctx?.searchDeadline != null && aiNowMs() >= ctx.searchDeadline)) break;
-    const child = aiSelectMCTSChild(candidates, totalVisits, cfg.exploration);
-    const reward = aiMCTSPlayout(child.move, cfg.depth);
-    child.mctsVisits++;
-    child.mctsValue += reward;
-    totalVisits++;
-    if(aiNowMs() - chunkStart >= cfg.maxChunkMs){
-      await aiYieldToFrame('mcts-root', aiNowMs() - chunkStart);
-      chunkStart = aiNowMs();
-    }
-  }
-}
-
-function aiSelectMCTSChild(candidates, totalVisits, exploration) {
-  for(const child of candidates) if(!child.mctsVisits) return child;
-  const logVisits = Math.log(Math.max(2, totalVisits));
-  let best = candidates[0];
-  let bestScore = -Infinity;
-  for(const child of candidates){
-    const avg = child.mctsValue / Math.max(1, child.mctsVisits);
-    const prior = Math.max(-12, Math.min(12, (child.mctsPrior || 0) / 18));
-    const ucb = avg + prior + exploration * Math.sqrt(logVisits / child.mctsVisits);
-    if(ucb > bestScore){
-      bestScore = ucb;
-      best = child;
-    }
-  }
-  return best;
-}
-
-function aiMCTSPlayout(rootMove, depth) {
-  const state = aiMCTSStateAfterMove(rootMove);
-  const cp = G.aiPlayer;
-  const opp = 1 - cp;
-  let player = opp;
-  const steps = Math.max(1, depth || 2);
-  for(let i=0; i<steps; i++){
-    aiApplyAbstractMCTSMove(state, player);
-    player = player === cp ? opp : cp;
-  }
-  return aiEvaluateMCTSState(state);
-}
-
-function aiMCTSStateAfterMove(move) {
-  const cp = G.aiPlayer;
-  const opp = 1 - cp;
-  const state = {
-    score: [[0,0,0],[0,0,0]],
-    handOptions: [aiMCTSHandOptions(0), aiMCTSHandOptions(1)],
-    memory:G._aiOpponentMemory || null,
-    handKnowledgeMode:aiHasPerfectHandKnowledge() ? 'perfect' : 'belief'
-  };
-  for(let z=0; z<3; z++){
-    state.score[cp][z] = aiCachedZoneScore(z, cp);
-    state.score[opp][z] = aiCachedZoneScore(z, opp);
-  }
-  if(move.type === 'place'){
-    state.score[cp][move.z] += aiProjectedMoveFate(move);
-    aiMCTSConsumeHandCard(state, cp, move.card);
-  } else if(move.type === 'consolidate'){
-    state.score[cp][move.z] += aiProjectedMoveFate(move);
-    for(const t of move.tributes || []) state.score[cp][t.z] -= Math.max(1, Number(t.card?.currentFate ?? t.card?.fate) || 1);
-    aiMCTSConsumeHandCard(state, cp, move.card);
-  }
-  return state;
-}
-
-function aiMCTSHandOptions(player) {
-  const intelligence = aiIntelligence();
-  const cp = G.aiPlayer;
-  const hand = G.players?.[player]?.hand || [];
-  if(player !== cp){
-    const model = G._aiOpponentHandModel || aiBuildOpponentHandModel();
-    return (model.cards || []).map(card=>({...card}));
-  }
-  if(intelligence) return hand.map(card=>intelligence.profileCard(card)).sort((a,b)=>b.responsePower-a.responsePower).slice(0,12);
-  return hand.map(card=>({id:card.id,iid:card.iid,fate:Math.max(1,Number(card.currentFate ?? card.fate)||1),responsePower:Math.max(1,Number(card.currentFate ?? card.fate)||1),type:card.type,cost:card.cost||0,disruption:0,draw:0,scaling:0})).slice(0,12);
-}
-
-function aiMCTSConsumeHandCard(state, player, card) {
-  const options = state.handOptions?.[player];
-  if(!card || !options) return;
-  const fate = Math.max(1, Number(card.currentFate ?? card.fate) || 1);
-  let idx = options.findIndex(option=>card.iid && option.iid === card.iid);
-  if(idx < 0) idx = options.findIndex(option=>card.id && option.id === card.id);
-  if(idx < 0) idx = options.findIndex(option=>Math.abs((Number(option.fate)||1)-fate)<=1);
-  if(idx >= 0) options.splice(idx, 1);
-}
-
-function aiApplyAbstractMCTSMove(state, player) {
-  const cp = G.aiPlayer;
-  const opp = 1 - cp;
-  const intelligence = aiIntelligence();
-  const options = state.handOptions?.[player] || [];
-  if(intelligence && options.length){
-    const action = intelligence.chooseProjectedAction({
-      cards:options,
-      ownScores:state.score[player],
-      enemyScores:state.score[player === cp ? opp : cp],
-      memory:player === opp ? state.memory : null,
-      mode:player === opp ? state.handKnowledgeMode : 'known'
-    });
-    if(action){
-      state.score[player][action.zone] += action.addFate;
-      state.score[player === cp ? opp : cp][action.zone] = Math.max(0, state.score[player === cp ? opp : cp][action.zone]-action.reduceEnemy);
-      if(action.cardIndex >= 0 && action.cardIndex < options.length) options.splice(action.cardIndex,1);
-      return;
-    }
-  }
-  const values = options.map(option=>Math.max(1,Number(option.fate)||1));
-  const fate = values.length ? values[Math.floor(Math.random() * Math.min(values.length, 4))] : (2 + Math.floor(Math.random() * 3));
-  let bestZone = 0;
-  let bestWeight = -Infinity;
-  for(let z=0; z<3; z++){
-    const my = state.score[player][z];
-    const enemy = state.score[player === cp ? opp : cp][z];
-    const diff = my - enemy;
-    const flipBonus = diff <= 0 && diff + fate > 0 ? 10 : 0;
-    const contestBonus = Math.max(0, 7 - Math.abs(diff));
-    const twoZoneBonus = aiMCTSZonesWon(state, player) < 2 ? 2 : 0;
-    const weight = flipBonus + contestBonus + twoZoneBonus + Math.random() * 4;
-    if(weight > bestWeight){
-      bestWeight = weight;
-      bestZone = z;
-    }
-  }
-  state.score[player][bestZone] += fate;
-  if(options.length) options.splice(0,1);
-}
-
-function aiMCTSZonesWon(state, player) {
-  const other = 1 - player;
-  let won = 0;
-  for(let z=0; z<3; z++) if(state.score[player][z] > state.score[other][z]) won++;
-  return won;
-}
-
-function aiEvaluateMCTSState(state) {
-  const cp = G.aiPlayer;
-  const opp = 1 - cp;
-  let score = 0;
-  let won = 0;
-  let lost = 0;
-  for(let z=0; z<3; z++){
-    const diff = state.score[cp][z] - state.score[opp][z];
-    score += diff * 0.8;
-    if(diff > 0) won++;
-    else if(diff < 0) lost++;
-    if(Math.abs(diff) <= 2) score += 1.5;
-  }
-  if(won >= 2) score += 18;
-  if(won === 3) score += 7;
-  if(lost >= 2) score -= 16;
-  return score;
-}
-
-// Generate all legal moves for AI this action
 function aiGenerateAllMoves() {
   const cp = G.aiPlayer, opp = 1-cp;
   const hand = G.players[cp].hand;
@@ -853,7 +497,7 @@ function aiGenerateAllMoves() {
         for(const r of rowOrder){
           if(sup.contestedOnly && r!==1) continue;
           if(!G.board[z][r]) continue;
-          for(let c=0;c<(G._fourPlayer ? G.board[z][r].length : 3);c++){
+          for(let c=0;c<getBoardRowCapacity(z,r);c++){
             if(G.board[z][r][c]!==null) continue;
             if(isBlocked(z,r,c)) continue;
             if(sup.id!=='76' && sup.id!=='20' && isBlockedByAlondra(z,r,c,cp)) continue;
@@ -942,6 +586,7 @@ function aiGenerateAllMoves() {
           type:'consolidate',
           card:ch,
           cost:targetCost,
+          tributePool:uniquePool,
           tributes,
           z:target.z,
           r:target.r,
@@ -951,100 +596,20 @@ function aiGenerateAllMoves() {
       }
     }
   }
-  return aiFilterIndieComboMoves(moves);
+  return moves;
 }
 
-// Pick tributes for consolidation — sacrifice from lowest-value zones
-function aiPickTributes(mySups, cost, preferredTarget=null) {
-  const strat = G._selectedAI?._deckStrategy || '';
-  const protectRalph = ['ai_royal_flush','ai_coordinators_dream','ai_crown_of_five'].includes(strat);
-  const preservationPenalty = function(entry){
-    const id = String(entry?.card?.id || '');
-    const onlyCopy = aiOwnBoardCardsById(id).length <= 1;
-    if(aiMixedDeckActive() && ['24','49','93'].includes(id)) return onlyCopy?18:6;
-    if(G._expedition?.plan?.keep.includes(id)) return onlyCopy ? 2400 : 750;
-    if(strat === 'ai_crown_of_five') {
-      if(onlyCopy && ['15','19','57','01','77'].includes(id)) return 5000;
-      if(id === '24') return onlyCopy ? 1700 : 650;
-      if(id === '49') return onlyCopy ? 1300 : 480;
-      if(id === '09') return onlyCopy ? 900 : 260;
-      if(id === '92') return onlyCopy ? 500 : 120;
-    }
-    if(strat === 'ai_snowball_fight_club') {
-      const copiesSnowball = typeof cardActsAsPassive === 'function' && cardActsAsPassive(entry.card, '93');
-      if(copiesSnowball) return onlyCopy ? 2600 : 1050;
-      if(id === '31') return onlyCopy ? 650 : 180;
-      if(id === '58') return onlyCopy && G.players[G.aiPlayer].discard.some(c=>c.id === '31') ? 520 : 80;
-    }
-    if(strat === 'ai_wintertide_family_reunion') {
-      const conversionActive = typeof isBlameGameActive === 'function' && isBlameGameActive(G.aiPlayer);
-      if(id === '99' && conversionActive) return onlyCopy ? 6000 : 2200;
-      if(onlyCopy && ['84','88','89','100'].includes(id)) return 2800;
-      if(id === '82') return onlyCopy ? 1800 : 450;
-      if(id === '90') return onlyCopy ? 900 : 220;
-      if(id === '92') return onlyCopy ? 700 : 180;
-    }
-    return 0;
-  };
-  const tributeFate=entry=>Math.max(0,Number(entry.card.currentFate ?? entry.card.fate) || 0);
-  const zoneLoss=(fate,margin)=>fate + 8*(Math.sign(margin)-Math.sign(margin-fate));
-  // Sort by least valuable first (sacrifice cheap supporters from zones we're winning)
-  const sorted = [...mySups].sort((a,b)=>{
-    if(protectRalph && a.card.id !== b.card.id){
-      if(a.card.id === '24') return 1;
-      if(b.card.id === '24') return -1;
-    }
-    const preserveDiff = preservationPenalty(a) - preservationPenalty(b);
-    if(preserveDiff) return preserveDiff;
-    const za = aiCachedZoneScore(a.z, G.aiPlayer) - aiCachedZoneScore(a.z, 1-G.aiPlayer);
-    const zb = aiCachedZoneScore(b.z, G.aiPlayer) - aiCachedZoneScore(b.z, 1-G.aiPlayer);
-    return zoneLoss(tributeFate(a),za)-zoneLoss(tributeFate(b),zb) || zb-za;
-  });
-
-  // Try multiple tribute combinations and pick the one with lowest sacrifice penalty.
-  // The preferredTarget (placement cell) is always included since the character lands there.
-  const others = sorted.filter(t => !preferredTarget || t.card.iid !== preferredTarget.card.iid);
-  const secondStarts = others.slice(0, Math.min(3, others.length));
-  const attempts = [null, ...secondStarts];
-  let bestTributes = null, bestPenalty = Infinity;
-
-  for(const forcedSecond of attempts){
-    const selected = [];
-    let remaining = cost;
-    if(preferredTarget){ selected.push(preferredTarget); remaining -= preferredTarget.reinforcement; }
-    if(forcedSecond && remaining > 0){ selected.push(forcedSecond); remaining -= forcedSecond.reinforcement; }
-    for(const t of sorted){
-      if(remaining <= 0) break;
-      if(selected.some(s => s.card.iid === t.card.iid)) continue;
-      selected.push(t);
-      remaining -= t.reinforcement;
-    }
-    if(remaining > 0) continue;
-    // Trim to exact cost
-    const trimmed = [];
-    let rem2 = cost;
-    if(preferredTarget){ trimmed.push(preferredTarget); rem2 -= preferredTarget.reinforcement; }
-    if(forcedSecond && rem2 > 0){ trimmed.push(forcedSecond); rem2 -= forcedSecond.reinforcement; }
-    for(const t of selected){
-      if(rem2 <= 0) break;
-      if(trimmed.some(s => s.card.iid === t.card.iid)) continue;
-      trimmed.push(t);
-      rem2 -= t.reinforcement;
-    }
-    // Score this combination
-    let penalty = 0;
-    const fatePaid=[0,0,0];
-    for(const t of trimmed){
-      penalty+=preservationPenalty(t);
-      if(preferredTarget && t.card.iid===preferredTarget.card.iid)continue;
-      fatePaid[t.z]+=tributeFate(t);
-    }
-    for(let z=0;z<fatePaid.length;z++){
-      if(fatePaid[z])penalty+=zoneLoss(fatePaid[z],aiCachedZoneScore(z,G.aiPlayer)-aiCachedZoneScore(z,1-G.aiPlayer));
-    }
-    if(penalty < bestPenalty){ bestPenalty = penalty; bestTributes = trimmed; }
-  }
-  return bestTributes;
+// Supply one valid payment for a local-only move. The V4 planner also
+// considers the engine's alternatives from this same legal tribute pool.
+function aiPickTributes(pool,cost,target){
+ const paid=[target];
+ let left=cost-target.reinforcement;
+ for(const t of pool.filter(t=>t!==target).sort((a,b)=>b.reinforcement-a.reinforcement)){
+   if(left<=0)break;
+   paid.push(t);
+   left-=t.reinforcement;
+ }
+ return left<=0?paid:null;
 }
 
 function aiLandscapeTargetZone() {
@@ -1277,109 +842,6 @@ function aiLearnedMoveBonus(move) {
 // Evaluate offered cards using the same legal placements and deck strategy as
 // normal local play. The temporary hand is restored synchronously, before UI
 // work or an awaited animation can observe it.
-function aiRankSupportCompanyOffers(offers, ability='call', cost=0){
-  const cp=G.aiPlayer, original=G.players[cp].hand;
-  aiClearZoneScoreCache();
-  const existingMoves=aiGenerateAllMoves();
-  const baseline=Math.max(0,...existingMoves.map(move=>aiEvaluateMove(move)));
-  const morale=Number(G._moralePressure?.morale?.[cp] || 0);
-  const timing=typeof window!=='undefined' ? window.FateAIRecruitmentTiming : null;
-  const board=(G.board || []).flat(3).filter(Boolean);
-  const ownBoard=board.filter(c=>Number(c.controller ?? c.owner)===cp);
-  const enemyBoard=board.filter(c=>Number(c.controller ?? c.owner)!==cp && !c.faceDown);
-  const ownScores=[0,1,2].map(z=>aiCachedZoneScore(z,cp));
-  const enemyScores=[0,1,2].map(z=>aiCachedZoneScore(z,1-cp));
-  const intelligence=aiIntelligence();
-  const recruitment={...G.players[cp],hand:original,ownBoard,enemyBoard,
-    placements:typeof isSupporterHardCapReached==='function' && isSupporterHardCapReached(cp)?0:
-      Math.max(0,Number(G.maxSupportsPerTurn ?? 2)+Number(G.extraSupportsThisTurn || 0)-Number(G.supportsPlacedThisTurn || 0)),
-    open:(G.board || []).reduce((n,zone)=>n+zone.reduce((count,row,r)=>count+
-      (r===(cp===0?0:2)?0:row.filter(c=>!c).length),0),0),
-    margins:ownScores.map((v,z)=>v-enemyScores[z]),morale:morale || 200,
-    incoming:intelligence?.moraleCycleDamage(ownScores,enemyScores).incoming || 0,
-    reinforcement:ownBoard.filter(c=>c.type==='Supporter' && !['62','76'].includes(String(c.id)))
-      .reduce((n,c)=>n+(Number(c.reinforcement) || (c.id==='09'?2:1)),0),
-    handLimit:typeof getActiveHandLimit==='function'?getActiveHandLimit(cp):12,
-    drawAvailable:(G.players[cp].deck || []).length>0 && (G.board || []).some((zone,z)=>zone.some((row,r)=>row.some((card,c)=>
-      card && Number(card.controller ?? card.owner)===cp && !card.faceDown && intelligence?.profileCard?.(card)?.draw
-      && typeof canShowBoardActivateEffect==='function' && canShowBoardActivateEffect(card,z,r,c,cp)))),
-    turn:G.turn,maxTurns:G.maxTurns,style:G._selectedAI?.style || 'balanced'};
-  const reserve=timing?.callToArmsReserveValue(recruitment) || 0;
-  const viaje=G._selectedAI?._deckStrategy==='ai_el_viaje';
-  const bubble=G._selectedAI?._deckStrategy==='ai_ai_bubble_2026';
-  const bubbleDrawIds=new Set(['27','32','42','80','86','103','108']);
-  const bubbleSearchIds=new Set(['06','07','08','13','29','48','58','60','68','69','72','78','84','90','91','94','105','115','118','119','120','bh05','bh10']);
-  const viajeRecruitBonus=card=>{
-    if(!viaje)return 0;
-    const has=id=>ownBoard.some(c=>c.id===id && !c.faceDown), held=id=>original.some(c=>c.id===id);
-    let value=0;
-    if(card.id==='101')value+=has('101')?40:320;
-    if(card.id==='bh22')value+=(G.blockedCells || []).some(s=>s.type==='jaime' && s.owner===cp)?20:has('101')?350:200;
-    if(card.id==='12')value+=has('101')?220:0;
-    if(['79','56'].includes(card.id))value+=held(card.id)?-100:has('101')?180:60;
-    if(card.id==='33')value+=Math.min(250,Math.max(0,200-morale)*5);
-    if(card.id==='16')value+=enemyBoard.some(c=>c.type==='Supporter')?220:-100;
-    if(['30','61','bh16','10','36'].includes(card.id))value+=recruitment.margins.some(m=>m<0)?160:0;
-    if(['60','84','72','118'].includes(card.id))value+=original.length<4?160:20;
-    if(card.id==='58')value+=G.players[cp].discard.some(c=>['33','120','60'].includes(c.id)) && morale>35?140:-100;
-    if(card.id==='119')value-=140;
-    if(held(card.id))value-=60;
-    if(original.length>=recruitment.handLimit)value-=160;
-    return value;
-  };
-  const ranked=[];
-  const values=new Map();
-  try{
-    for(const offer of offers){
-      if(!values.has(offer.card.id)){
-        const card={...offer.card,iid:'ai-support-preview',owner:cp,controller:cp,currentFate:Number(offer.card.fate)||0,faceDown:false};
-        G.players[cp].hand=[...original,card];
-        const moves=aiGenerateAllMoves().filter(move=>move.card===card);
-        let value=-Infinity;
-        for(const move of moves){
-          let score=aiEvaluateMove(move);
-          score+=viajeRecruitBonus(card);
-          if(bubble)score+=bubbleDrawIds.has(card.id)?420:bubbleSearchIds.has(card.id)?260:0;
-          if(ability==='call'){
-            score+=timing?.assessRecruitment ? timing.assessRecruitment(card,{...recruitment,playable:true}).score
-              : timing?.recruitmentDeckFit(card,[...original,...(G.players[cp].deck || [])]) || 0;
-            score-=baseline+reserve;
-          }
-          if(ability==='desperate'){
-            if(morale-cost<=0)continue;
-            const intelligence=aiIntelligence();
-            if(!intelligence)continue;
-            if(intelligence){
-              const own=[0,1,2].map(z=>aiCachedZoneScore(z,cp));
-              const enemy=[0,1,2].map(z=>aiCachedZoneScore(z,1-cp));
-              const before=intelligence.moraleCycleDamage(own,enemy).incoming;
-              const winsBefore=own.filter((score,z)=>score>enemy[z]).length;
-              own[move.z]+=aiProjectedMoveFate(move);
-              for(const t of move.tributes || [])own[t.z]-=Number(t.card.currentFate ?? t.card.fate ?? 0);
-              if(intelligence.moraleCycleDamage(own,enemy).incoming>=morale-cost)continue;
-              const winningFinish=Number(G.turn)>=Number(G.maxTurns) && winsBefore<2 && own.filter((score,z)=>score>enemy[z]).length>=2;
-              if(before<morale && !winningFinish)continue;
-            }
-            score-=cost*1.5+baseline;
-          }
-          value=Math.max(value,score);
-        }
-        // A triggered call must choose a card even if this turn's placements
-        // are exhausted. Plan next-turn development and keep reaction answers.
-        if(viaje && ability==='triggered' && !Number.isFinite(value)){
-          value=viajeRecruitBonus(card)*.4+Number(card.fate || 0)-Number(card.cost || 0)*10;
-          if(G.maxTurns-G.turn<=1 && !['79','56'].includes(card.id))value-=300;
-        }
-        if(bubble && ability==='triggered' && !Number.isFinite(value))
-          value=(bubbleDrawIds.has(card.id)?360:bubbleSearchIds.has(card.id)?220:0)+Number(card.fate||0);
-        values.set(offer.card.id,value);
-      }
-      ranked.push({...offer,score:values.get(offer.card.id)+(bubble?(offer.category==='draw'?280:offer.category==='search'?180:0):0)});
-    }
-  }finally{G.players[cp].hand=original;aiClearZoneScoreCache();}
-  return ranked.sort((a,b)=>b.score-a.score);
-}
-
 function aiRecentCardMoveBonus(move){
   const id=String(move?.card?.id||''),cp=G.aiPlayer,opp=1-cp;
   if(!['121','122','123','124','125','126','127','130'].includes(id))return 0;
@@ -4613,7 +4075,7 @@ async function aiDoConsolidate(choice) {
     });
   }
   if(!presented) commitAiConsolidation(0);
-  playAfterLanding?.();
+  try{playAfterLanding?.();}catch(error){console.error('AI placement presentation failed',error);}
   await resolveSetCardAfterPlacement(inst, target.z, target.r, target.c);
   if(typeof renderBoardActionForPlayer === 'function') renderBoardActionForPlayer(cp, {hand:false, piles:false, blocks:false, topbar:false, effects:false, hover:false});
   else renderGame({board:true, scores:true});
@@ -6044,16 +5506,14 @@ async function aiResolveAutomaticBoardEffects() {
 }
 
 async function aiActivateEffects() {
+  const epoch=window.FATE_MATCH_EPOCH;
   if(G.currentPlayer !== G.aiPlayer) return;
   const cp = G.aiPlayer;
   await aiResolveAutomaticBoardEffects();
   if(aiTurnTimeExpired()) return;
   const activated = new Set();
-  const settings = getAIDifficultySettings();
-  // Style personality modifiers
-  const _style = G._selectedAI ? (G._selectedAI.style || '') : '';
-  const _sm = typeof getAIStyleModifiers === 'function' ? getAIStyleModifiers(_style) : {};
-
+  const {orderAbilities}=await import('./live-rival.mjs');
+  if(epoch!==window.FATE_MATCH_EPOCH)return;
   const faceDownCards = [];
   forEachBoardCard((card,z,r,c)=>{
     if(card.owner===cp && isFaceDownCard(card)) faceDownCards.push({card,z,r,c});
@@ -6078,27 +5538,10 @@ async function aiActivateEffects() {
       toActivate.push({card,z,r,c});
     }
   });
-  // Sort: activate high-impact effects first (doublers, halvers, buff-all)
-  const effectPriority = {'134':14,'40':13,'bh16':12,'07':12,'21':11,'03':10,'bh01':10,'30':9,'01':8,'46':8,'57':8,'29':7,'27':7,'08':7,'06':7,'38':7,'23':6,'11':6,'15':6,'19':6,'10':5,'bh25':14};
-  // A less experienced player may swap two similar actions, but still
-  // recognizes a high-priority setup. Roll once per card, never per comparison.
-  const priorities=new Map(toActivate.map(({card})=>{
-    const id=typeof getCardRuntimeEffectId==='function'?getCardRuntimeEffectId(card):String(card.id||'');
-    const variation=Math.random()<settings.mistakeChance?Math.random()*2:0;
-    return [card,(effectPriority[id]||0)+variation];
-  }));
-  toActivate.sort((a,b)=>priorities.get(b.card)-priorities.get(a.card));
+  orderAbilities(G,CARDS,toActivate);
   for(const {card,z,r,c} of toActivate){
     if(aiTurnTimeExpired()) return;
     activated.add(card.iid);
-    // Easier AIs sometimes skip activating a useful effect
-    const automaticEffect = typeof automaticBoardEffectsEnabled === 'function'
-      && automaticBoardEffectsEnabled()
-      && !window.fateEffectRequiresManualActivationId?.(card);
-    if(!automaticEffect && priorities.get(card)<8 && toActivate.length>1 && Math.random() < settings.skipEffectChance){
-      log('p2',`AI skipped ${card.name}'s effect`);
-      continue;
-    }
     if(getCardRuntimeEffectId(card)==='38' && !aiJakeSacrifice(card,cp))continue;
     await aiRunEffect(card, z, r, c);
     await aiResolveAutomaticBoardEffects();
@@ -6113,14 +5556,7 @@ async function aiActivateEffects() {
       supporterActions.push({card,z,r,c});
     }
   });
-  supporterActions.sort((a,b)=>{
-    const priority = function(entry){
-      if(typeof cardActsAsPassive === 'function' && cardActsAsPassive(entry.card, '93')) return 3;
-      if(typeof cardActsAsPassive === 'function' && cardActsAsPassive(entry.card, '73')) return 2;
-      return ({'20':5,'52':4,'54':1}[entry.card.id]||0);
-    };
-    return priority(b) - priority(a);
-  });
+  orderAbilities(G,CARDS,supporterActions);
   for(const action of supporterActions){
     if(aiTurnTimeExpired()) return;
     const activated = await aiRunSupporterBoardAbility(action.card, action.z, action.r, action.c);

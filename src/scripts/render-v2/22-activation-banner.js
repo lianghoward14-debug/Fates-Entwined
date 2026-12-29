@@ -283,5 +283,5 @@
       return function(){out.gain.setTargetAtTime(0,ctx.currentTime,.01);setTimeout(()=>out.disconnect(),40);};
     } catch(e) { return null; }
   }
-  window.FateActivationBanner = {portraitFor, play, pickerConfirmation, dismiss, isActive:()=>!!active};
+  window.FateActivationBanner = {reset(){dismiss();shown.clear();shownMatch=null;},portraitFor, play, pickerConfirmation, dismiss, isActive:()=>!!active};
 })();

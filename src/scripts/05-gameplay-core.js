@@ -5973,6 +5973,7 @@ function finalizeConsolidate(card, tributes, targetIdx, conContext) {
     consumePendingPlacementFlags(card, inst);
     if(window.fateCanvasPreseedFate && !useFaceDown) window.fateCanvasPreseedFate(inst.iid, basePrintedFate);
 
+    const placementEpoch=window.FATE_MATCH_EPOCH;
     let finishConsolidationPlacement;
     function commitConsolidationAfterPresentation(tx, presentationDelay){
       var _consolidationMotionMs = Math.max(0, Number(presentationDelay) || 0);
@@ -6042,17 +6043,28 @@ function finalizeConsolidate(card, tributes, targetIdx, conContext) {
       requestAnimationFrame(() => { requestAnimationFrame(() => showConsolidateVisual(targetZ,targetR,targetC)); });
     }
     if(window.FATE_SKIP_CONSOLIDATION_CINEMATICS && tributes.length){
+      // Local rules must still run if a presentation misses its completion callback.
+      let landingFallback;
+      const stillHere=()=>placementEpoch===window.FATE_MATCH_EPOCH && G.board?.[targetZ]?.[targetR]?.[targetC]===inst;
       finishConsolidationPlacement = function(){
+        clearTimeout(landingFallback);
+        if(!stillHere())return;
+        try {
         finishConsolidationPlacement = null;
         if(!useFaceDown && typeof showConsolidationCinematic==='function'){
           showConsolidationCinematic(inst,{playVoice:true,playSfx:true,allowRenderV2Cinematic:true,tributes});
         }
-        const resolvePlacement=()=>resolveSetCardAfterPlacement(inst,targetZ,targetR,targetC);
+        } catch(error) {
+          console.error('Character presentation failed',error);
+        }
+        const resolvePlacement=()=>stillHere() && resolveSetCardAfterPlacement(inst,targetZ,targetR,targetC);
         const wait=getInteractionAnimationDelayMs();
         if(wait>0)setTimeout(resolvePlacement,wait);
         else resolvePlacement();
       };
       if(!cinematicWaitsForPresentation) finishConsolidationPlacement();
+      else if(!G._onlineRoomCode && !G._phase7CurrentMultiplayer)
+        landingFallback=setTimeout(()=>finishConsolidationPlacement?.(),350);
       return;
     }
     const resolveSetEffectAfterCinematic = function(){
@@ -7262,6 +7274,7 @@ async function triggerWhenSet(inst, z, r, c, opts = {}) {
   const finishHiddenPresentation = typeof beginHiddenEffectPresentation === 'function' ? beginHiddenEffectPresentation(inst) : function(){};
   try {
   const match = G;
+  const effectEpoch=window.FATE_MATCH_EPOCH;
   match._whenSetEffectsResolving = (Number(match._whenSetEffectsResolving) || 0) + 1;
   try {
     const resolved=await resolveWhenSetEffect(inst, z, r, c, opts);
@@ -7274,8 +7287,8 @@ async function triggerWhenSet(inst, z, r, c, opts = {}) {
     }
     return resolved;
   } finally {
-    match._whenSetEffectsResolving = Math.max(0, match._whenSetEffectsResolving - 1);
-    if(G === match && !match._whenSetEffectsResolving && typeof enforceHandLimit === 'function') {
+    if(effectEpoch===window.FATE_MATCH_EPOCH)match._whenSetEffectsResolving = Math.max(0, match._whenSetEffectsResolving - 1);
+    if(effectEpoch===window.FATE_MATCH_EPOCH && G === match && !match._whenSetEffectsResolving && typeof enforceHandLimit === 'function') {
       match.players.forEach((_, player)=>enforceHandLimit(player));
     }
   }
@@ -10738,6 +10751,12 @@ function automaticBoardEffectsEnabled(){
 let automaticBoardEffectTimer = null;
 let automaticBoardEffectBusy = false;
 const automaticBoardEffectAttempted = new Set();
+window.resetBoardEffectResolution=function(){
+  clearTimeout(automaticBoardEffectTimer);
+  automaticBoardEffectTimer=null;
+  automaticBoardEffectBusy=false;
+  automaticBoardEffectAttempted.clear();
+};
 function queueAutomaticBoardEffectResolution(reason){
   if(!automaticBoardEffectsEnabled() || !G || G._phase7CurrentMultiplayer === true) return false;
   if(automaticBoardEffectTimer || automaticBoardEffectBusy) return false;
@@ -10767,13 +10786,14 @@ function queueAutomaticBoardEffectResolution(reason){
     if(!candidate) return;
     automaticBoardEffectAttempted.add(candidate.key);
     if(automaticBoardEffectAttempted.size > 800) automaticBoardEffectAttempted.clear();
+    const epoch=window.FATE_MATCH_EPOCH;
     automaticBoardEffectBusy = true;
     try {
       await triggerCharacterEffect(candidate.card, candidate.z, candidate.r, candidate.c, {autoActivation:true, autoReason:reason || 'automatic'});
     } catch(error) {
       console.warn('Automatic board effect failed open', error);
     } finally {
-      automaticBoardEffectBusy = false;
+      if(epoch===window.FATE_MATCH_EPOCH)automaticBoardEffectBusy = false;
     }
   }, 0);
   return true;

@@ -10,7 +10,7 @@ import {resolveOpeningHandArrivals} from '../../shared/engine/reducer.mjs';
 import {chooseStrategicV3AiCommand} from './authoritative-v3-ai-policy.mjs';
 import {AiSearchWorker} from './new-ai-worker-client.mjs';
 
-import {quickDecision} from '../../shared/ai/policy.mjs';
+import {immediate} from '../../shared/ai-v4/immediate.mjs';
 import {FateAuthoritativeV3SinglePlayerScreen} from './authoritative-v3-single-player-screen.mjs?v=seal20';
 
 export const FATE_V3_SINGLE_PLAYER_QUERY_FLAG = 'fateV3SinglePlayer';
@@ -64,7 +64,7 @@ export function chooseDeterministicV3AiCommand(commands = []){
 function recoverAiCommand(legal, state, player, finishTurn=false, style){
   const pass=legal.find(command=>command.type==='END_TURN');
   if(finishTurn && pass)return pass;
-  return quickDecision(legal,state,player,style) || pass || null;
+  return immediate(legal,state,player,style) || pass || null;
 }
 
 // The first decision gets the full strategic search. After a command has
@@ -290,9 +290,14 @@ export class FateAuthoritativeV3SinglePlayerAdapter {
           }catch(error){
             if(this.disposed)return {ok:true,results,cancelled:true};
             if(!this.searchWorker?.worker)this.searchWorker=null;
-            console.warn('[Fate AI] worker unavailable; using bounded rules search',error);
+            console.warn('[Fate AI] worker unavailable; using V4 recovery',error);
             await new Promise(resolve=>setTimeout(resolve,0));
-            selected=recoverAiCommand(legal,canonical,aiIndex,false,this.aiStyle);
+            if(error.message==='AI worker unavailable'){
+              selected=this.aiPolicy(legal,projection,{...context,planCache:this.aiPlanCache,onDecision:t=>{this.lastDecision=t;}});
+            }else{
+              this.lastDecision={policy:'rival-v4-recovery',reason:error.message};
+              selected=recoverAiCommand(legal,canonical,aiIndex,false,this.aiStyle);
+            }
           }
         }
         if(this.disposed)return {ok:true,results,cancelled:true};
@@ -569,7 +574,7 @@ export function installFateV3SinglePlayerBrowserAdapter(windowRef = globalThis.w
           },
           {
             id:String(options.aiPlayerId || 'local-ai'),
-            name:String(options.aiName || game.players?.[1]?.name || 'AI'),
+            name:String(options.aiName || game._selectedAI?.name || game._selectedAI?.username || game.players?.[1]?.name || 'AI'),
             deckIds:[...(game.p2Deck || [])]
           }
         ]

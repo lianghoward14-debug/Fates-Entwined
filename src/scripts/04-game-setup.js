@@ -233,10 +233,6 @@ window.resetSpectatorStateBeforeGame = resetSpectatorStateBeforeGame;
 function startGame(vsAI=false, options={}) {
   if(!options.spectatorBootstrap) resetSpectatorStateBeforeGame();
   clearCompletedOnlineSessionBeforeLocalGame();
-  const keepHowardDevMode = !!window.__fateHowardDevLaunchPending;
-  G._devRewardsDisabled=keepHowardDevMode;
-  window.__fateHowardDevLaunchPending = false;
-  if(!keepHowardDevMode) clearHowardDevMode();
   const authoritativeV3SinglePlayerRequested = new URLSearchParams(window.location.search || '')
     .get('fateV3SinglePlayer') === '1';
   if(authoritativeV3SinglePlayerRequested&&!options.expedition){
@@ -257,6 +253,10 @@ function startGame(vsAI=false, options={}) {
       return false;
     }
   }
+  const keepHowardDevMode = !!window.__fateHowardDevLaunchPending;
+  G._devRewardsDisabled=keepHowardDevMode;
+  window.__fateHowardDevLaunchPending = false;
+  if(!keepHowardDevMode) clearHowardDevMode();
   if(typeof window.invalidateFateRenderCaches === 'function') window.invalidateFateRenderCaches();
   if(typeof playSfx==='function') playSfx('startGame');
   const tutorialRunning = options.tutorialPractice === true || (typeof _tutorialActive !== 'undefined' && _tutorialActive && typeof CURRENT_MODE !== 'undefined' && CURRENT_MODE === 'tutorial');

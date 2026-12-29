@@ -1,6 +1,6 @@
 // Compatibility entry points for the local session and server takeover callers.
-// All decisions belong to the shared replacement policy; no cached legacy plan.
-import {planDecision,chooseCommand} from '../../shared/ai/policy.mjs';
+// The adapter owns the match-local continuation cache.
+import {planDecision,chooseCommand} from '../../shared/ai-v4/runtime.mjs';
 import {searchWorld,diverseCommands} from '../../shared/ai/search.mjs';
 import {sampleWorld} from '../../shared/ai/belief.mjs';
 import {createCommandOrderer} from '../../shared/ai/ordering.mjs';

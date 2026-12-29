@@ -11,6 +11,7 @@ import {categoryPaths} from './category-icons.mjs';
 window.fateCategoryPaths=categoryPaths;
 const categoryIcon=id=>`<span class="sc-category-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${categoryPaths[id]||categoryPaths.tactics}"/></svg></span>`;
 let busy = false;
+window.addEventListener('fate-match-reset',()=>{busy=false;seenEvents.clear();});
 const seenEvents = new Set();
 let dismissCategoryRoster = null;
 
@@ -156,10 +157,10 @@ window.presentSupportCompanyUse = async function(event, key=''){
 
 // Shared category window for normal orders and card-triggered free calls.
 window.showSupportCompanyCategoryWindow = function(options){
-  if(window.getSupportCompanyPresentationDelayMs?.()>0){
+  if(!options.manualOrder && !options.presentationWaited && window.getSupportCompanyPresentationDelayMs?.()>0){
     const game=G;
     window.waitForSupportCompanyPresentation(()=>G===game && (!options.isCurrent || options.isCurrent())).then(ready=>{
-      if(ready)window.showSupportCompanyCategoryWindow(options);
+      if(ready)window.showSupportCompanyCategoryWindow({...options,presentationWaited:true});
     });
     return;
   }
@@ -220,12 +221,15 @@ window.openSupportCompany = function(ability,player,category){
           command?.type==='SUPPORT_COMPANY' && command.payload?.ability===ability
           && command.payload?.category===item.id))
       : SUPPORT_COMPANY_CATEGORIES;
-    window.showSupportCompanyCategoryWindow({ability,cost:original.available.cost,categories:offeredCategories.length?offeredCategories:SUPPORT_COMPANY_CATEGORIES,
+    window.showSupportCompanyCategoryWindow({manualOrder:true,ability,cost:original.available.cost,categories:offeredCategories.length?offeredCategories:SUPPORT_COMPANY_CATEGORIES,
       onSelect:category=>window.openSupportCompany(ability,player,category)});
     return;
   }
   // Browsing categories is allowed off-turn; revealing an offer is not.
-  if(!original.active || !original.available[ability])return;
+  if(!original.active || !original.available[ability]){
+    if(typeof toast==='function')toast(game.currentPlayer!==player?'Choose a recruit on your turn.':'Finish the current action before recruiting.');
+    return;
+  }
   const categoryInfo=SUPPORT_COMPANY_CATEGORIES.find(c=>c.id===category);
   if(!categoryInfo)return;
   game._supportCompanyOfferSeed ||= `${Date.now()}:${Math.random()}`;
@@ -264,7 +268,7 @@ window.openSupportCompany = function(ability,player,category){
     if(c?.game!==game || !c.own || !c.active || !c.available[ability] || !cards.includes(card) || !supportCompanyCardEligible(card))return;
     // A changed Morale total needs a refreshed price, not a silent larger payment.
     if(ability==='desperate' && c.available.cost!==cost){window.openSupportCompany(ability,player);return;}
-    busy=true;
+    const ticket=busy={};
     try{
       if(c.authority){
         await window.fatePhase7UseSupportCompany(ability,card.id,category);
@@ -287,12 +291,12 @@ window.openSupportCompany = function(ability,player,category){
       closeModal();
       if(typeof log==='function')log('sys',`${game.players[player].name} used ${SUPPORT_COMPANY_NAMES[ability]}.`);
       await window.presentSupportCompanyUse({ability,playerIndex:player,category});
-      if(typeof G==='undefined'||G!==game)return;
+      if(typeof G==='undefined'||G!==game||busy!==ticket)return;
       window.refreshLegacyMoralePressure?.({announce:false});
       renderGame({hand:true,piles:true,scores:true,topbar:true});
       if(cost && game._moralePressure.morale[player]<=0)checkWin();
       else if(typeof enforceHandLimit==='function')enforceHandLimit(player);
-    }finally{busy=false;}
+    }finally{if(busy===ticket)busy=false;}
   });
 };
 
@@ -301,8 +305,7 @@ window.openSupportCompany = function(ability,player,category){
 // picker. Authoritative matches execute their own legal SUPPORT_COMPANY command.
 window.tryAiSupportCompany = async function(player){
   const c=context(player);
-  if(!c || c.authority || c.local || !c.active || !c.game.aiEnabled || player!==c.game.aiPlayer
-    || typeof aiRankSupportCompanyOffers!=='function')return false;
+  if(!c || c.authority || c.local || !c.active || !c.game.aiEnabled || player!==c.game.aiPlayer)return false;
   const ability=c.available.call?'call':c.available.desperate?'desperate':null;
   if(!ability)return false;
   const game=c.game;
@@ -321,11 +324,14 @@ window.tryAiSupportCompany = async function(player){
   const offers=SUPPORT_COMPANY_CATEGORIES.flatMap(category=>supportCompanyOffers(CARDS,seed,player,category.id)
     .map(id=>({category:category.id,card:CARDS.find(card=>String(card.id)===id)})));
   const cost=ability==='desperate'?c.available.cost:0;
-  const best=aiRankSupportCompanyOffers(offers,ability,cost)[0];
+  const epoch=window.FATE_MATCH_EPOCH;
+  const {rankRecruits}=await import('./live-rival.mjs');
+  if(epoch!==window.FATE_MATCH_EPOCH||G!==game||game.currentPlayer!==player)return false;
+  const best=rankRecruits(game,CARDS,offers,ability)[0];
   // Save a limited use when no offered card improves the current turn.
   if(!best || !(best.score>0))return false;
   if(game._fourPlayer && player===1)game._headmasterRecruitmentsThisTurn=(game._headmasterRecruitmentsThisTurn||0)+1;
-  busy=true;
+  const ticket=busy={};
   try{
     game._supportCompanyUses ||= [0,0];
     game._supportCompanyUses[player]++;
@@ -334,12 +340,12 @@ window.tryAiSupportCompany = async function(player){
     addCardToHand(player,createCardInstance(best.card,player),{arrivalKind:'support-company',announce:false,animate:false,skipHandLimit:true});
     if(typeof log==='function')log('sys',`${game.players[player].name} used ${SUPPORT_COMPANY_NAMES[ability]}.`);
     await window.presentSupportCompanyUse({ability,playerIndex:player,category:best.category});
-    if(G!==game)return true;
+    if(G!==game||busy!==ticket)return true;
     window.refreshLegacyMoralePressure?.({announce:false});
     renderGame({hand:true,piles:true,scores:true,topbar:true});
     if(typeof enforceHandLimit==='function')enforceHandLimit(player);
     return true;
-  }finally{busy=false;}
+  }finally{if(busy===ticket)busy=false;}
 };
 
 // Card-triggered Call to Arms uses the normal category offers without spending either order.
@@ -353,7 +359,7 @@ window.resolveHopliteCallToArms = async function(source,player,options={}){
   const categories=SUPPORT_COMPANY_CATEGORIES.filter(category=>supportCompanyOffers(CARDS,seed,player,category.id,callIndex).length);
   if(!categories.length)return false;
   const ai=game.aiEnabled && player===game.aiPlayer;
-  const ranked=ai && typeof aiRankSupportCompanyOffers==='function' ? aiRankSupportCompanyOffers(categories.flatMap(category=>
+  const ranked=ai ? (await import('./live-rival.mjs')).rankRecruits(game,CARDS,categories.flatMap(category=>
       supportCompanyOffers(CARDS,seed,player,category.id,callIndex).map(id=>({category:category.id,card:CARDS.find(card=>String(card.id)===id)}))), 'triggered') : [];
   const category=ai ? (ranked[0]?.category || categories[0].id) : await new Promise(resolve=>{
     window.showSupportCompanyCategoryWindow({categories,cancellable:options.cancellable===true,onSelect:category=>{closeModal();resolve(category);},onCancel:()=>resolve(null)});

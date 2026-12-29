@@ -264,6 +264,8 @@
     const handRect = rect(fanBounds.x, fanBounds.y, fanBounds.w, fanBounds.h);
     const hand = {
       rect:handRect,
+      // Reserve the fan even between draws so the board stays still.
+      clearanceY:handBaseY - Math.max(handCurve, Math.ceil(cardH * .1)) - 12,
       style:'fan',
       cards:handRects
     };
@@ -428,11 +430,14 @@
     const innerX = vp.x + pad;
     const innerY = vp.y + (cssMetrics ? cssMetrics.boardPadTop : pad);
     const innerW = Math.max(1, vp.w - pad * 2);
-    const innerH = Math.max(1, vp.h - (cssMetrics ? cssMetrics.boardPadTop + cssMetrics.boardPadBottom : pad * 2));
+    const peripheral = buildPeripheralLayout(snap, Object.assign({}, vp, {windowW:vp.windowW, windowH:vp.windowH}), cssMetrics || {});
+    let innerH = Math.max(1, vp.h - (cssMetrics ? cssMetrics.boardPadTop + cssMetrics.boardPadBottom : pad * 2));
     // Mobile must fit every standard zone row inside the actual board height.
     // Desktop card sizing intentionally remains unchanged.
     if(cssMetrics && window.FateMobileInput?.isTouchLayout()){
-      const count = expandedContestedRow && !zoneLayout444 ? 4 : 3;
+      // Board coordinates and hand bounds share the same viewport origin.
+      innerH = Math.max(1, Math.min(innerH, peripheral.hand.clearanceY - innerY));
+      const count = expandedContestedRow && (!zoneLayout444 || window.FATE_FOUR_PLAYER_MODE === true) ? 4 : 3;
       const available = Math.max(1, innerH - cssMetrics.zonePadTop - headerH - cssMetrics.zonePadBottom - rowGap*(count-1));
       const scale = Math.min(1, available/(cssMetrics.rowH*count));
       cssMetrics.rowH *= scale;
@@ -451,7 +456,7 @@
       const rowsSource = Array.isArray(zone.rows) ? zone.rows : [];
       const rowsOrdered = rowDisplayOrder(rowsSource, snap.viewer, zoneLayout444);
       const rowCount = Math.max(1, rowsOrdered.length || 3);
-      const visibleRowCount = Math.min(expandedContestedRow && !zoneLayout444 ? 4 : 3, Math.max(1, rowCount));
+      const visibleRowCount = Math.min(expandedContestedRow && (!zoneLayout444 || (window.FateMobileInput?.isTouchLayout() && window.FATE_FOUR_PLAYER_MODE === true)) ? 4 : 3, Math.max(1, rowCount));
       const rowH = cssMetrics
         ? cssMetrics.rowH
         : (rowsOrdered.length ? Math.max(1, (innerH - headerH - rowGap * rowsOrdered.length) / rowsOrdered.length) : innerH);
@@ -536,7 +541,6 @@
       };
     });
 
-    const peripheral = buildPeripheralLayout(snap, Object.assign({}, vp, {windowW:vp.windowW, windowH:vp.windowH}), cssMetrics || {});
     const layout = {
       version:LAYOUT_VERSION,
       snapshotSignature:snap.signature || '',

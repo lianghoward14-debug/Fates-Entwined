@@ -1533,6 +1533,13 @@ function cleanupTransientGameTimers() {
 }
 
 function resetMatchTransientState() {
+  // G and instance IDs are reused. Invalidate callbacks before resetting IDs.
+  window.FATE_MATCH_EPOCH=(window.FATE_MATCH_EPOCH||0)+1;
+  if(typeof window.Event==='function')window.dispatchEvent?.(new window.Event('fate-match-reset'));
+  window.FateMatchHandDragBridge?.reset?.();
+  window.FateActionPresentation?.reset?.();
+  window.FateActivationBanner?.reset?.();
+  window.resetBoardEffectResolution?.();
   window.FateIdleChatter?.reset();
   if (typeof G === 'undefined' || !G) return;
   cleanupTransientGameTimers();
@@ -1589,7 +1596,21 @@ function resetMatchTransientState() {
   G._aiAborted = false;
   G._aiRunning = false;
   G._turnInputLockUntil = 0;
-  G._aiTurnToken = 0;
+  G._aiTurnToken = (Number(G._aiTurnToken)||0)+1;
+  clearTimeout(G._aiKickoffTimer);
+  clearInterval(G._aiRecoveryTimer);
+  G._aiKickoffTimer=G._aiRecoveryTimer=null;
+  G._whenSetEffectsResolving=G._deferredCardPickers=0;
+  G._pickerExpiryEpoch=(G._pickerExpiryEpoch||0)+1;
+  G._cinematicUiLockUntil=G._setEffectModalLockUntil=0;
+  G._effectActivationPresentationLockUntil=G._coordinatorSignatureUntil=0;
+  G._actionPresentationLockUntil=0;
+  G._actionPresentationActive=null;
+  G._effectActivationCinematicActive=false;
+  G._supportCompanyOfferSeed=null;
+  G._callToArmsOfferCounts=[0,0];
+  G._supportCompanyUses=[0,0];
+  delete G._lastAiDecision;
   G._custardStatuses = [];
   G._yachimataStatuses = [];
   G._southWindMoraleBlocks = [];

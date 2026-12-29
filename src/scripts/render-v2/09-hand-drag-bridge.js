@@ -1313,6 +1313,11 @@
   });
 
   window.FateMatchHandDragBridge = {
+    reset(){
+      if(state||pendingHover||moveRaf||hoverRaf)cleanup({keepDeparting:true});
+      closeHandOrganizer('reset');
+      blockClickUntil=activePhase7OptimisticDragSetPreviewToken=0;
+    },
     version:BRIDGE_VERSION,
     usesDomHand:false,
     usesHitMap:true,

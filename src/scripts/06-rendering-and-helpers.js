@@ -3260,7 +3260,8 @@ function showCanvasCardGalleryModal(title, cards, opts) {
       const local = i - start;
       const x = pad + (local % cols) * (cardW + gap);
       const y = pad + Math.floor(local / cols) * (cardH + gap);
-      hitboxes.push({x,y,w:cardW,h:cardH,card,visual});
+      const box={x,y,w:cardW,h:cardH,card,visual};
+      hitboxes.push(box);
       ctx.save();
       roundPath(x,y,cardW,cardH,8);
       ctx.clip();
@@ -3288,20 +3289,9 @@ function showCanvasCardGalleryModal(title, cards, opts) {
       roundPath(x+1,y+1,cardW-2,cardH-2,8);
       ctx.stroke();
       if(opts.showHandInfo){
-        const fate=getLiveCardFate(card);
-        const printed=Number(card.fate);
-        if(Number.isFinite(fate) && fate!==printed){
-          ctx.fillStyle='rgba(12,18,27,.94)';
-          roundPath(x+7,y+7,50,25,6);ctx.fill();
-          ctx.fillStyle='#f4db91';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-          ctx.fillText(String(fate),x+32,y+20);
-        }
-        const modifiers=typeof getHandCardEffectModifiers==='function'?getHandCardEffectModifiers(card):[];
-        if(modifiers.length){
-          ctx.fillStyle='#d6b459';ctx.beginPath();ctx.arc(x+cardW-18,y+18,12,0,Math.PI*2);ctx.fill();
-          ctx.fillStyle='#111827';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-          ctx.fillText('i',x+cardW-18,y+18);
-        }
+        const handEffectModifiers=getHandCardEffectModifiers(card);
+        box.effects=handEffectModifiers;
+        box.iconRect=window.FateMatchRendererAdapter?.drawHandEffectIcon(ctx,{handEffectModifiers},box);
       }
     }
     footer.innerHTML = '';
@@ -3325,18 +3315,50 @@ function showCanvasCardGalleryModal(title, cards, opts) {
     const h = hit(ev);
     if(h) { if(opts.onInspect) opts.onInspect(h.card); else openCardDetail(h.card); }
   };
+  let tooltip=null;
+  function hideModifier(){
+    if(!tooltip)return;
+    tooltip.remove();
+    tooltip=null;
+  }
+  function showModifier(h){
+    if(tooltip)return;
+    removeHoverPreview();
+    const rect=canvas.getBoundingClientRect();
+    const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+    const scale=dpr*rect.width/canvas.width;
+    const cardRect={x:rect.left+h.x*scale,y:rect.top+h.y*scale,w:h.w*scale,h:h.h*scale};
+    tooltip=document.createElement('canvas');
+    tooltip.width=Math.ceil(innerWidth*dpr);
+    tooltip.height=Math.ceil(innerHeight*dpr);
+    tooltip.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483646';
+    const layer=tooltip.getContext('2d');
+    layer.scale(dpr,dpr);
+    window.FateMatchRendererAdapter.drawHandEffectTooltip(layer,{kind:'hand-card',rect:cardRect,cardRect,effects:h.effects});
+    document.body.appendChild(tooltip);
+    const current=tooltip;
+    const observer=new MutationObserver(()=>{
+      if(!current.isConnected){observer.disconnect();return;}
+      if(!canvas.isConnected || !canvas.getClientRects().length || !document.querySelector('#modal.on'))hideModifier();
+    });
+    observer.observe(document.getElementById('modal'),{attributes:true,childList:true,subtree:true});
+    observer.observe(document.body,{childList:true});
+  }
   canvas.onmousemove = function(ev) {
-    const h = hit(ev);
-    canvas.style.cursor = h ? 'pointer' : 'default';
-    if(h) {
-      showHoverPreview(h.visual, ev); positionHoverPreview(ev);
-      const rows=opts.showHandInfo && typeof getHandCardEffectModifiers==='function'?getHandCardEffectModifiers(h.card):[];
-      canvas.title=rows.map(row=>row.name+': '+row.text).join('\n');
+    const h=hit(ev), icon=h?.iconRect, p=point(ev);
+    canvas.style.cursor=h?'pointer':'default';
+    if(icon && Math.hypot(p.x-icon.x-icon.w/2,p.y-icon.y-icon.h/2)<=icon.w/2+2){
+      showModifier(h);
+      return;
     }
-    else {removeHoverPreview();canvas.removeAttribute('title');}
+    hideModifier();
+    if(h){showHoverPreview(h.visual,ev);positionHoverPreview(ev);}
+    else removeHoverPreview();
   };
-  canvas.onmouseleave = function(){ removeHoverPreview(); canvas.style.cursor = 'default'; };
+  canvas.onmouseleave=function(){hideModifier();removeHoverPreview();canvas.style.cursor='default';};
+  canvas.addEventListener('click',hideModifier,true);
   canvas.oncontextmenu = function(ev) {
+    hideModifier();
     const h = hit(ev);
     if(!h) return;
     ev.preventDefault();
@@ -8651,11 +8673,13 @@ function getSupportCompanyPresentationDelayMs(){
   return Math.max(0,120-(now-supportCompanyQuietSince));
 }
 function waitForSupportCompanyPresentation(isCurrent=()=>true){
+  const deadline=Date.now()+5000;
+  const epoch=window.FATE_MATCH_EPOCH;
   return new Promise(resolve=>{
     function check(){
-      if(!isCurrent()){resolve(false);return;}
+      if(epoch!==window.FATE_MATCH_EPOCH||!isCurrent()){resolve(false);return;}
       const remaining=getSupportCompanyPresentationDelayMs();
-      if(remaining<=0){resolve(true);return;}
+      if(remaining<=0 || Date.now()>=deadline){resolve(true);return;}
       setTimeout(check,Math.min(80,Math.max(16,remaining)));
     }
     check();
@@ -11360,6 +11384,16 @@ if(typeof window !== 'undefined' && !window.__fateLegacyConsolidationQueueCleanu
   const previousConsolidationQueueCleanup = window.clearConsolidationCinematicQueues;
   window.clearConsolidationCinematicQueues = function(){
     if(typeof previousConsolidationQueueCleanup === 'function') previousConsolidationQueueCleanup();
+    clearTimeout(placementSignatureTimer);
+    clearTimeout(_effectActivationCinematicDrainTimer);
+    _effectActivationCinematicDrainTimer=0;
+    _effectActivationCinematicShowing=false;
+    _lastEffectActivationCinematicAt=_lastConsolidationCinematicEndedAt=0;
+    _lastEffectActivationCinematicKey='';
+    _recentEffectActivationCinematicKeys.clear();
+    for(const entry of _effectActivationCinematicQueue.splice(0))entry.resolve(false);
+    document.querySelectorAll('.cc-overlay-v2,.support-company-cinematic').forEach(el=>el.remove());
+    document.body.classList.remove('cinematic-lock');
     _consolidationCinematicQueue.length = 0;
     _consolidationCinematicShowing = false;
     _scheduledCharacterSetCinematicCount = 0;
@@ -11371,6 +11405,7 @@ if(typeof window !== 'undefined' && !window.__fateLegacyConsolidationQueueCleanu
   window.__fateLegacyConsolidationQueueCleanupInstalled = true;
 }
 function showConsolidationCinematic(card, opts) {
+  const presentationEpoch=window.FATE_MATCH_EPOCH;
   if(card&&Number(card.owner)!==Number(getPerspectivePlayerIndex())&&window.FateSaboteurClouds?.veilKey(G,getPerspectivePlayerIndex()))return false;
   if(typeof G !== 'undefined' && G && G._aiAbort && !document.getElementById('s-game')?.classList.contains('active')) return false;
   if(!card) return false;
@@ -11612,6 +11647,7 @@ function showConsolidationCinematic(card, opts) {
     if(rarityFx) rarityFx.dispose();
     overlay.remove();
     if(!document.querySelector('.cc-overlay-v2')) document.body.classList.remove('cinematic-lock');
+    if(presentationEpoch!==window.FATE_MATCH_EPOCH)return;
     _consolidationCinematicShowing = false;
     _lastConsolidationCinematicEndedAt = Date.now();
     playPlacementSignature(card,opts);
@@ -11665,8 +11701,10 @@ function requestCharacterSetCinematic(card, opts) {
       G._cinematicUiLockUntil = Math.max(G._cinematicUiLockUntil || 0, Date.now() + delayMs + getConsolidationCinematicTotalMs());
     }
   } catch(e) {}
+  const requestEpoch=window.FATE_MATCH_EPOCH;
   _scheduledCharacterSetCinematicCount += 1;
   setTimeout(function(){
+    if(requestEpoch!==window.FATE_MATCH_EPOCH)return;
     _scheduledCharacterSetCinematicCount = Math.max(0, _scheduledCharacterSetCinematicCount - 1);
     const shown = showConsolidationCinematic(card, {
       playVoice:options.playVoice !== false,
@@ -11834,7 +11872,7 @@ function scheduleEffectActivationCinematicDrain() {
         _reservedEffectActivationCinematic:true,
         _effectActivationDedupeKey:next.key
       });
-      showEffectActivationCinematic(next.card, queuedOptions).then(next.resolve);
+      Promise.resolve(showEffectActivationCinematic(next.card, queuedOptions)).then(next.resolve);
     }
   }, Math.max(0, delay));
 }
@@ -11885,7 +11923,21 @@ function showEffectActivationCinematic(card, opts) {
   }
   _lastEffectActivationCinematicKey = key;
   _lastEffectActivationCinematicAt = now;
+  const activationEpoch=window.FATE_MATCH_EPOCH;
   _effectActivationCinematicShowing = true;
+  let activationOverlay,signatureActivation=null;
+  function releaseActivation(){
+    activationOverlay?.remove();
+    if(activationEpoch!==window.FATE_MATCH_EPOCH)return;
+    if(!document.querySelector('.cc-overlay-v2')) document.body.classList.remove('cinematic-lock');
+    _effectActivationCinematicShowing=false;
+    scheduleEffectActivationCinematicDrain();
+    finishEffectActivationPresentationHold();
+  }
+  function disposeSignature(allowAudioTail){
+    try{signatureActivation?.dispose({allowAudioTail});}
+    catch(error){console.error('Signature cleanup failed',error);}
+  }
   return new Promise(function(resolve){
     const perfLite = document.documentElement.classList.contains('fate-animations-off')
       || document.documentElement.classList.contains('fate-super-performance-mode')
@@ -11934,7 +11986,7 @@ function showEffectActivationCinematic(card, opts) {
     const color = '#ffd966';
     const imgSrc = card.img ? (typeof getRuntimeCardImageSrc === 'function' ? getRuntimeCardImageSrc(card.img, 'board') : card.img) : '';
     const activationCardSize = {w:'min(24vw,260px)', h:'min(43vh,364px)', frameScale:'1.18'};
-    const overlay = document.createElement('div');
+    const overlay = activationOverlay = document.createElement('div');
     overlay.className = 'cc-overlay-v2 effect-activation-cinematic rarity-' + rarity + (perfLite ? ' perf-lite' : '');
     overlay.setAttribute('style',
       'position:fixed;inset:0;z-index:999998;display:flex;align-items:center;justify-content:center;' +
@@ -12007,7 +12059,7 @@ function showEffectActivationCinematic(card, opts) {
     label.textContent = 'Activate Effect';
     cardWrap.appendChild(label);
     overlay.appendChild(cardWrap);
-    let signatureActivation = null;
+
     try {
       signatureActivation = window.FateSignatureActivationFx?.mount(overlay, card, {
         duration,
@@ -12036,15 +12088,11 @@ function showEffectActivationCinematic(card, opts) {
     function finish(result) {
       if(done) return;
       done = true;
-      if(signatureActivation) signatureActivation.dispose({allowAudioTail:result===true && !document.hidden});
+      disposeSignature(result===true && !document.hidden);
       overlay.style.opacity = '0';
       setTimeout(function(){
-        if(overlay.parentNode) overlay.remove();
-        if(!document.querySelector('.cc-overlay-v2')) document.body.classList.remove('cinematic-lock');
-        _effectActivationCinematicShowing = false;
-        scheduleEffectActivationCinematicDrain();
-        finishEffectActivationPresentationHold();
-        resolve(result);
+        releaseActivation();
+        resolve(activationEpoch===window.FATE_MATCH_EPOCH && result);
       }, overlayFadeMs);
     }
 
@@ -12078,6 +12126,11 @@ function showEffectActivationCinematic(card, opts) {
     }, Math.max(320, duration - outroFadeMs));
     setTimeout(function(){ finish(true); }, duration);
     setTimeout(function(){ finish(false); }, duration + 900);
+  }).catch(error=>{
+    console.error('Activation cinematic failed',card.id,error);
+    disposeSignature(false);
+    releaseActivation();
+    return false;
   });
 }
 

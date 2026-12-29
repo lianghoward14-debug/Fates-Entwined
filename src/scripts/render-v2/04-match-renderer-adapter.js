@@ -7097,6 +7097,8 @@
     resetBoardViewport,
     scheduleVfxFrame,
     presentFateDelta,
+    drawHandEffectIcon,
+    drawHandEffectTooltip,
     getHitMap,
     getSquareViewportRect,
     setHoverHit,

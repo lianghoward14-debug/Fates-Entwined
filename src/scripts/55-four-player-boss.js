@@ -429,8 +429,10 @@
       G.aiPlayer = 0;
       select(seat,true);
       const moves = aiGenerateAllMoves().filter(m=>(m.type==='consolidate' || m.type==='place') && !(m.tributes||[]).some(t=>window.isFourPlayerAIProtected(t.card)) && !window.isFourPlayerAIProtected(G.board?.[m.z]?.[m.r]?.[m.c]));
-      moves.sort((a,b)=>aiEvaluateMove(b)-aiEvaluateMove(a));
-      const move = moves[0];
+      const {chooseLiveMove}=await import('./live-rival.mjs');
+      if(team!==session)return;
+      const move=moves.length&&team.aiActions[seat]<6?await chooseLiveMove(G,moves,CARDS,window.FATE_MATCH_EPOCH,team.seats[seat]):null;
+      if(team!==session||G.currentPlayer!==0||team.view!==seat)return;
       if(move && team.aiActions[seat]<6){
         team.aiActions[seat]++;
         if(move.type==='place') await aiDoPlace(move);

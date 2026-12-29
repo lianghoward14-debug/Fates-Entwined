@@ -505,11 +505,13 @@ function playSignatureSound(cardId){
  }
  if(Object.hasOwn(motionTrim,cardId) && typeof Audio!=='undefined'){
    const pony=String(cardId)==='124';
-   const cue=new Audio('assets/cinematic-motion/'+cardId+'.wav'+(pony?'?v=hollow-taps1':''));
+   const marie=String(cardId)==='36';
+   const cue=new Audio('assets/cinematic-motion/'+cardId+'.wav'+(marie?'?v=divine-protection1':pony?'?v=hollow-taps1':''));
    cue.volume=Math.min(1,motionTrim[cardId]*(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1));
    // The egg taps were mixed for the three-second cut.
    cue.preservesPitch=true;
-   cue.playbackRate=(pony?3000:2000)/cutMs;
+   // Marie catches both cards at 740 ms in either cut.
+   cue.playbackRate=marie?1:(pony?3000:2000)/cutMs;
    cue.play().catch(()=>{});
    signatureSound={stop(){cue.pause()},finish(){}};
    return;

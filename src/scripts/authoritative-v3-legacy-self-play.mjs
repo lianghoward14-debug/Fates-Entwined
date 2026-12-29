@@ -90,15 +90,9 @@ function chooseEvaluatedMove(moves){
 
 async function chooseMove(state, moves, searchMode){
   if(searchMode !== 'mcts') return chooseEvaluatedMove(moves);
-  const chooseWithMcts = requireFunction('aiChooseMoveWithMCTS');
-  const settings = requireFunction('getAIDifficultySettings')();
-  const turnToken = (Number(state._aiTurnToken) || 0) + 1;
-  state._aiTurnToken = turnToken;
-  const choice = await chooseWithMcts(moves, settings, {
-    turnToken,
-    turnNumber:state.turn
-  });
-  return choice?.move || chooseFallbackMove(moves);
+  const {chooseLiveMove}=await import('./live-rival.mjs');
+  const choice=await chooseLiveMove(state,moves,window.getFateCardDefinitions(),window.FATE_MATCH_EPOCH);
+  return choice||chooseFallbackMove(moves);
 }
 
 async function playLegacyAction(state, recorder, move){
