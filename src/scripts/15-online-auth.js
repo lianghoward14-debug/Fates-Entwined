@@ -599,11 +599,32 @@ function renderElectronExternalAuthPrompt(mode='ready', message=''){
   }
   if(error) console.warn('[FateOnline] Electron external auth prompt error', message);
 }
+const androidShell = location.origin === 'https://appassets.androidplatform.net' &&
+  new URLSearchParams(location.search).has('androidLogin');
+async function signInAndroid(){
+  const payload = await new Promise((resolve,reject)=>{
+    const id=crypto.randomUUID();
+    const finish=data=>{
+      clearTimeout(timeout);
+      delete window.fateAndroidLoginResult;
+      delete window.fateAndroidLoginCancel;
+      if(data)resolve(JSON.parse(data));
+      else reject(new Error('Android browser sign-in canceled or expired'));
+    };
+    const timeout=setTimeout(()=>finish(''),185000);
+    window.fateAndroidLoginCancel=()=>finish('');
+    window.fateAndroidLoginResult=(key,data)=>{if(id===key)finish(data)};
+    if(window.prompt('fate-google-login',id)!=='started')finish('');
+  });
+  const credential=firebaseAuthApi.GoogleAuthProvider.credential(payload.idToken||null,payload.accessToken||null);
+  return firebaseAuthApi.signInWithCredential(auth,credential);
+}
 async function signInNow(){
   if(state.signingIn) return null;
   state.signingIn = true;
   try{
     await ensureFirebaseAuth();
+    if(androidShell)return await signInAndroid();
     if(isElectronShell() && !isElectronExternalAuth()) return await signInWithElectronExternalBrowser();
     const result = await firebaseAuthApi.signInWithPopup(auth, provider);
     if(isElectronExternalAuth()) await postElectronExternalAuthResult(result);
@@ -614,7 +635,7 @@ async function signInNow(){
       throw error;
     }
     const code = safe(error?.code);
-    if(!isElectronShell() && /popup-blocked|operation-not-supported|network-request-failed/.test(code)){
+    if(!androidShell && !isElectronShell() && /popup-blocked|operation-not-supported|network-request-failed/.test(code)){
       await firebaseAuthApi.signInWithRedirect(auth, provider);
       return null;
     }

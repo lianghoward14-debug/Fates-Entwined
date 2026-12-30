@@ -171,7 +171,18 @@ if(J===1)L([[-256,115],[-93,106],[109,109],[238,99]],gold,4);if(J===2)plume(0,0,
 case 6:{
 if(!J){each(3,i=>{let x=(i-1)*125;page(x,230*(1-step(.08*i)),.08*(i-1),1);stamp(x,24,step(.4+i*.1,.09));burst(x,24,(t-.4-i*.1)*3,b,14,55)});plume(-83+252*step(.3,.4),-28,.71,1.3)}
 if(J===1){each(2,i=>{let j=i?1:-1;at(j*(298-220*m),0,j*.15,m,()=>{path('M-76 -53H76V53H-76Z');L([[-76,-53],[0,3],[76,-53]]);stamp(0,0,h)});wing(j*154,0,j*.66*S(2*u),j*m)})}
-if(J===2){each(6,(i,d)=>{let x=144*C(d),y=104*S(d);L([[x,y],[x*(1-h),y*(1-h)]],gold);stamp(x,y,step(.055*i))});page(0,0,0,h);burst(0,0,(t-.51)*2,gold,21,115)}break}
+if(J===2){
+ const sec=t*2, smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+ each(6,(i,d)=>{
+ let x=144*C(d),y=104*S(d),start=.035+i*.135;
+ let travel=smooth((sec-.26-i*.265)/.245),px=x*(1-travel),py=y*(1-travel);
+ if(travel>0){L([[x,y],[px,py]],gold);if(travel<1)star(px,py,4*S(travel*Math.PI),gold)}
+ stamp(x,y,smooth((sec-start)/.21))
+ });
+ let appear=smooth((sec-1.84)/.34);
+ if(appear>0)page(0,0,0,appear);
+ burst(0,0,(sec-2.14)/.55,gold,21,115)
+}break}
 case 7:if(!J){each(3,i=>{let p=step(.09*i,.37);comet(640*p-374,62*i-60,-.14,1);burst(189,62*i-62,(t-.25-i*.09)*2.6,b,15,103)});each(4,i=>trace(44,k=>[-222+410*k,-125+252*k*k+i*12],i%2?a:b))}
 if(J===1){each(7,(i,d)=>at(0,0,d+u*(1-h),1,()=>plume(0,-174+85*h,-.41,.88)));burst(0,0,(t-.43)*2,b,23,111)}
 if(J===2){moon(0,-18,m);each(8,i=>{let p=step(.095*i,.44);at(-276+530*p,98-172*S(Math.PI*p)+i*8-32*S(3*i),p*7,.76,()=>plume(0,0,.51,1))});burst(80,-36,(t-.42)*2,b)}break;
@@ -12438,8 +12449,8 @@ c.restore()
 const active=(id,ms=window.FateCutTiming?.ms)=>id==='bh21'||(ms===3000&&approved.has(id));
 function play(id,duration=window.FateCutTiming?.ms){
  const volume=(typeof _masterVol==='number'?_masterVol:1)*(typeof _sfxVol==='number'?_sfxVol:1)*.63;
- if(id==='bh21'||id==='07'||id==='30'){
-  const audio=new Audio(id==='bh21'?'assets/oktai-sand-veil.wav':id==='07'?'assets/maja-dust-wake.wav':'assets/santiago-contact.wav');
+ if(id==='13'||id==='bh21'||id==='07'||id==='30'){
+  const audio=new Audio(id==='13'?'assets/audio/johnathan-charter.wav':id==='bh21'?'assets/oktai-sand-veil.wav':id==='07'?'assets/maja-dust-wake.wav':'assets/santiago-contact.wav');
   if(id==='bh21')audio.playbackRate=3000/(duration||3000);
   audio.volume=Math.min(1,volume);audio.play().catch(()=>{});
   return {stop(){audio.pause()},finish(){}};

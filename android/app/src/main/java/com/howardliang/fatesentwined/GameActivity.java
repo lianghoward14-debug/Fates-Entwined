@@ -12,6 +12,7 @@ import java.util.*;
 public final class GameActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView game;
+    private BrowserLogin login;
     private final Map<String,String> paths = new HashMap<>();
 
     private static boolean local(Uri uri) {
@@ -84,7 +85,24 @@ public final class GameActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
-        game.setWebChromeClient(new WebChromeClient());
+        game.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onJsPrompt(WebView view,String url,String message,String id,JsPromptResult result){
+                if(!"fate-google-login".equals(message))return super.onJsPrompt(view,url,message,id,result);
+                if(!local(Uri.parse(url)) || !"/index.html".equals(Uri.parse(url).getPath()) ||
+                    id==null || !id.matches("[a-f0-9-]{36}")){
+                    result.cancel();return true;
+                }
+                if(login!=null)login.close();
+                login=new BrowserLogin();
+                result.confirm("started");
+                login.start(GameActivity.this,payload->{
+                    if(game==null||isDestroyed()||isFinishing()||game.getUrl()==null||!local(Uri.parse(game.getUrl())))return;
+                    login=null;
+                    game.evaluateJavascript("window.fateAndroidLoginResult?.('"+id+"',"+org.json.JSONObject.quote(payload)+")",null);
+                });
+                return true;
+            }
+        });
         game.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request) {
                 return request.isForMainFrame() && !local(request.getUrl());
@@ -95,7 +113,7 @@ public final class GameActivity extends Activity {
             }
         });
         game.postDelayed(() -> StandaloneUpdates.check(this), 3500);
-        game.loadUrl("https://"+HOST+"/index.html?soloNoSw=1");
+        game.loadUrl("https://"+HOST+"/index.html?soloNoSw=1&androidLogin=1");
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -115,9 +133,20 @@ public final class GameActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        if(login!=null && game!=null){
+            BrowserLogin pending=login;
+            game.postDelayed(()->{
+                if(login==pending && hasWindowFocus()){
+                    pending.close();
+                    login=null;
+                    game.evaluateJavascript("window.fateAndroidLoginCancel?.()",null);
+                }
+            },1500);
+        }
         if (game != null) game.onResume();
     }
     @Override protected void onDestroy() {
+        if(login!=null)login.close();
         if (game != null) {
             ((ViewGroup)game.getParent()).removeView(game);
             game.destroy();

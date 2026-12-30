@@ -1,0 +1,44 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fates Entwined | Sign in</title>
+<style>body{background:#081322;color:#ffdf99;text-align:center;margin:18vh 6vw;font:20px Georgia}button{padding:16px;background:#ffdf99;color:#081322;border:none;border-radius:5px;font:inherit}p{color:white}</style>
+<h1>Fates Entwined</h1><p id="note">Connecting to Google...</p>
+<button disabled id="login">Continue with Google</button>
+<script type="module">
+const button=document.querySelector('#login'),note=document.querySelector('#note');
+const session=location.hash.slice(1);
+history.replaceState(null,'','/');
+try {
+ if(location.hostname!=='localhost'||!session)throw Error();
+ const {initializeApp}=await import('https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js');
+ const api=await import('https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js');
+ const auth=api.getAuth(initializeApp({
+  apiKey:'AIzaSyByhcqY0Y27hUkvcAtO3mflRwnQCWhv4Yc',
+  authDomain:'fates-entwined-41491.firebaseapp.com',
+  databaseURL:'https://fates-entwined-41491-default-rtdb.firebaseio.com',
+  projectId:'fates-entwined-41491',
+  storageBucket:'fates-entwined-41491.firebasestorage.app',
+  messagingSenderId:'920253472655',
+  appId:'1:920253472655:web:c9964989ee5cf3b76975fa',
+  measurementId:'G-WS86STH46J'
+}));
+ await api.setPersistence(auth,api.inMemoryPersistence);
+ const provider=new api.GoogleAuthProvider();
+ provider.setCustomParameters({prompt:'select_account'});
+ button.disabled=false;
+ note.textContent='Choose the account you use in the game.';
+ button.onclick=async()=>{
+   button.disabled=true;
+   try{
+     const result=await api.signInWithPopup(auth,provider);
+     const {idToken,accessToken}=api.GoogleAuthProvider.credentialFromResult(result);
+     const response=await fetch('/complete',{method:'POST',headers:{'X-Fate-Session':session},body:JSON.stringify({idToken,accessToken})});
+     if(!response.ok)throw Error();
+     button.hidden=true;
+     note.textContent='Return to Fates Entwined to finish signing in.';
+   }catch(e){
+     note.textContent=e.code||'Connection expired. Start again in the game.';
+     button.disabled=false;
+   }
+ };
+}catch{note.textContent='Could not connect. Return to the game and try again.'}
+</script>
