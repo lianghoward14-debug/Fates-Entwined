@@ -22,7 +22,7 @@ $out="$root/android/build/standalone-$Code"
 $keys="$root/android/local-signing"
 New-Item -ItemType Directory -Force -Path $out,"$out/classes",$keys |Out-Null
 $version=(Get-Content package.json -Raw|ConvertFrom-Json).version
-$manifest=(Get-Content "$main/AndroidManifest.xml" -Raw).Replace('<manifest ', '<manifest package="com.howardliang.fatesentwined.standalone" android:versionCode="'+$Code+'" android:versionName="'+$version+'-'+$Code+'" ').Replace('android:name=".GameActivity"','android:name="com.howardliang.fatesentwined.GameActivity"').Replace('<application ','<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/><application ')
+$manifest=(Get-Content "$main/AndroidManifest.xml" -Raw).Replace('<manifest ', '<manifest package="com.howardliang.fatesentwined.standalone" android:versionCode="'+$Code+'" android:versionName="'+$version+'-'+$Code+'" ').Replace('android:name=".GameActivity"','android:name="com.howardliang.fatesentwined.GameActivity"').Replace('<application ','<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/><uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/><application ')
 [IO.File]::WriteAllText("$out/AndroidManifest.xml",$manifest)
 Invoke-BuildTool "$tools/aapt2.exe" @('compile','--dir',"$main/res",'-o',"$out/res.zip")
 Invoke-BuildTool "$tools/aapt2.exe" @('link','-I',$platform,'--manifest',"$out/AndroidManifest.xml",'-o',"$out/base.apk","$out/res.zip")
