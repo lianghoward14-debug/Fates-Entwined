@@ -31,6 +31,10 @@
     fit.scale = width/fit.width;
     fit.height = height/fit.scale;
     fittedHeight = fit.height;
+    // Fit both player frames and the center clock/status group together.
+    const hudScale = Math.min(1,fit.width/1920);
+    document.documentElement.style.setProperty('--mobile-hud-scale',String(hudScale));
+    document.documentElement.style.setProperty('--mobile-hud-height',Math.ceil(128*hudScale)+'px');
     document.documentElement.style.setProperty('--fate-mobile-game-height',fit.height+'px');
     viewport.setAttribute('content','width='+fit.width+', initial-scale='+fit.scale.toFixed(6)+', minimum-scale='+fit.scale.toFixed(6)+', maximum-scale=6, user-scalable=yes');
     document.documentElement.classList.add('fate-mobile-fit');

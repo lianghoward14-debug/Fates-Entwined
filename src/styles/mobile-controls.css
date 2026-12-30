@@ -84,3 +84,39 @@
 @media (pointer: fine) {
   #fate-mobile-zoom { display: none; }
 }
+
+/* The phone viewport is fitted before zoom. Keep the HUD and board in sync. */
+html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19 .codex-v19-hud {
+  width: max(1920px, 100%) !important;
+  transform-origin: top left !important;
+  transform: scale(var(--mobile-hud-scale)) !important;
+}
+html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19::before {
+  height: var(--mobile-hud-height) !important;
+}
+html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19::after {
+  top: calc(var(--mobile-hud-height) - 1px) !important;
+}
+html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19 .codex-v19-field {
+  top: calc(var(--mobile-hud-height) + 6px) !important;
+  bottom: 152px !important;
+}
+html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19 .codex-v19-archive,
+html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19 .codex-v19-command {
+  transform-origin: bottom right !important;
+  transform: scale(.78) !important;
+}
+html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19 .codex-v19-archive {
+  transform-origin: bottom left !important;
+}
+html.fate-mobile-fit body #s-title.screen #title-profile.title-profile {
+  position: absolute !important;
+  left: 3vw !important;
+  right: auto !important;
+  top: 50% !important;
+  width: min(23vw, 240px) !important;
+  margin: 0 !important;
+  transform: translateY(-50%) !important;
+}
+html.fate-mobile-fit #s-title .title-content .logo-sub + .logo-sub {display:none !important}
+html.fate-mobile-fit #s-title .title-content .logo-sub {margin-bottom:.8rem !important}

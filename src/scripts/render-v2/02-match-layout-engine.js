@@ -209,14 +209,14 @@
       16
     ) * Math.PI / 180;
     const touchLayout = window.FateMobileInput?.isTouchLayout();
-    const handBottom = winH - (touchLayout ? 20 : clamp(winH * .006, 6, 12));
+    const handBottom = winH - (touchLayout ? 18 : clamp(winH * .006, 6, 12));
     const handCardScale = window.FATE_FOUR_PLAYER_MODE === true ? 0.85 : 0.95;
     const minHandCardW = 94 * handCardScale;
-    const maxCardWByHeight = Math.max(minHandCardW, (winH * .292 / 1.4) * handCardScale);
+    const maxCardWByHeight = Math.max(minHandCardW, (winH * (touchLayout ? .255 : .292) / 1.4) * handCardScale);
     const preferredCardW = clamp(winW * 0.076, 102, 152) * handCardScale;
     let cardW = Math.min(preferredCardW, maxCardWByHeight);
     // Leave space for both lower docks and the rotated outer card corners.
-    const centerLaneW = touchLayout ? winW - 880 : winW >= 1040 ? winW - 620 : winW - 32;
+    const centerLaneW = touchLayout ? winW - 704 : winW >= 1040 ? winW - 620 : winW - 32;
     const maxHandW = Math.max(320, Math.min(centerLaneW, winW * .86));
     const minStepFactor = denseHand ? .26 : .34;
     const maxStepFactor = denseHand ? .48 : .62;
