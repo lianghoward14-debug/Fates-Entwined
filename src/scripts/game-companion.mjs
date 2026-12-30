@@ -127,7 +127,7 @@ function change(fn){
         <div class="field"><div class="board">${s.board.slice(z*12,z*12+12).map((c,j)=>btn('cell '+(z*12+j),c?
           art(byId.get(c.id))+badge(c)+markers(c)+'<span>'+esc(c.name)+' · '+who(c.side)+'</span>':'<span>Place card</span>',c?'card p'+c.side:'empty')).join('')}</div></div></section>`;
       }).join('')}</div>
-      <footer>${btn('status','+ Status effect','gold')}${s.statuses.map((e,j)=>btn('remove '+j,who(e.side)+' · '+esc(e.name)+(e.last?' · '+(e.last-s.turn+1)+(e.last===s.turn?' turn':' turns'):'')+' ×','chip p'+e.side)).join('')}<small role="status">${!saved?'Local saving unavailable':esc(notice)||(s.statuses.length?'':'Tap a square to place a card · Tap a card to edit Fate or remove it')}</small></footer>`;
+      <footer>${btn('status','+ Status effect','gold')}${s.statuses.map((e,j)=>btn('remove '+j,who(e.side)+' · '+esc(e.name)+(e.last?' · '+(e.last-s.turn+1)+(e.last===s.turn?' turn':' turns'):'')+' ×','chip p'+e.side)).join('')}<small role="status">${!saved?'Local saving unavailable':esc(notice)||(s.statuses.length?'':'Tap an empty square to place · Tap a card for +1 Fate · Hold for details')}</small></footer>`;
     main.querySelector('[data-cmd=undo]').disabled=!history.length;
     main.querySelector('[data-cmd=timer]').disabled=s.finished;
   }
@@ -217,18 +217,27 @@ function change(fn){
       }).join('')}</div>`);
     panel.querySelector('form').classList.add('wide');
   }
-  // The mobile input layer also sends this event for a consumed long press.
+  function addFate(i){
+    const card=s.board[i];
+    if(card&&card.fate<999){sound('fateGain');change(()=>card.fate++)}
+  }
+  // Mobile input consumes the release when this long press is handled.
   main.addEventListener('contextmenu',e=>{
     const button=e.target.closest('.board .card');
     if(!button||!panel.hidden)return;
     e.preventDefault();
-    const card=s.board[Number(button.dataset.cmd.split(' ')[1])];
-    if(card&&card.fate<999){sound('fateGain');change(()=>card.fate++)}
+    const i=Number(button.dataset.cmd.split(' ')[1]);
+    if(window.FateMobileInput?.touchEvent(e)){
+      sound('cardInfoOpen');
+      return edit(i);
+    }
+    addFate(i);
   });
   root.addEventListener('click',e=>{
     const cmd=e.target.closest('button')?.dataset.cmd;
     if(!cmd)return;
     const [action,arg,value]=cmd.split(' '),i=Number(arg);
+    if(action==='cell' && s.board[i] && window.FateMobileInput?.touchEvent(e)) return addFate(i);
     if(action==='place')window.playCardSetAudio?.(byId.get(arg),{voice:false});
     else if(action==='recruit')window.FateApprovedActivationSfx.play('support-call');
     else sound(({cell:'cardInfoOpen',close:'menuClose',exit:'backBtn',delete:'deckRemove',

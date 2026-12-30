@@ -38,7 +38,7 @@ console.log('Mobile cancellation, pinch safety, and desktop preservation checks 
 // CSS game zoom must preserve the relationship between painted UI and touch hits.
 let coarse = true;
 const mobileWindow = {matchMedia:()=>({matches:coarse}),addEventListener:()=>{}};
-const mobileDocument = {getElementById:()=>({__fateCssW:400,__fateCssH:800,getBoundingClientRect:()=>({left:10,top:20,width:800,height:1600})})};
+const mobileDocument = {querySelector:()=>null,getElementById:()=>({__fateCssW:400,__fateCssH:800,getBoundingClientRect:()=>({left:10,top:20,width:800,height:1600})})};
 vm.runInNewContext(fs.readFileSync('src/scripts/mobile-input.js','utf8'),{window:mobileWindow,document:mobileDocument});
 assert.equal(mobileWindow.FateMobileInput.uiPoint(210,420).x,100);
 assert.equal(mobileWindow.FateMobileInput.uiPoint(210,420).y,200);

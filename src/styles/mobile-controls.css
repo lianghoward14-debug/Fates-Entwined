@@ -120,3 +120,19 @@ html.fate-mobile-fit body #s-title.screen #title-profile.title-profile {
 }
 html.fate-mobile-fit #s-title .title-content .logo-sub + .logo-sub {display:none !important}
 html.fate-mobile-fit #s-title .title-content .logo-sub {margin-bottom:.8rem !important}
+html.fate-mobile-fit body #s-title.screen .title-content {
+  flex: none !important;
+  height: auto !important;
+  max-height: none !important;
+  zoom: var(--mobile-menu-scale, .75);
+  box-sizing: border-box;
+  padding-block: 12px !important;
+  touch-action: pan-y pinch-zoom;
+}
+html.fate-mobile-fit body #s-title .title-menu-stack {
+  row-gap: 8px !important;
+}
+html.fate-mobile-fit body #s-title .title-audio-controls {
+  gap: 24px !important;
+  height: auto !important;
+}

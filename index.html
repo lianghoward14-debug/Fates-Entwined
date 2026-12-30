@@ -52,7 +52,7 @@
 <link rel="stylesheet" href="src/styles/approved-berkeley-selva.css?v=20261017-final">
 <link rel="stylesheet" href="src/styles/affiliation-banner-match.css?v=20261123-nytress-choice-spacing">
 <link rel="stylesheet" href="src/styles/santiago-payment.css?v=20261023">
-<link rel="stylesheet" href="src/styles/mobile-controls.css?v=touch-fit4">
+<link rel="stylesheet" href="src/styles/mobile-controls.css?v=touch-fit6">
 <link rel="stylesheet" href="src/styles/campaign.css?v=pair20">
 <link rel="stylesheet" href="src/styles/fourplayer-online.css?v=20261205-freeplay-fit-8">
 <link rel="stylesheet" href="src/styles/social-page.css?v=friend-dossier4">
@@ -624,7 +624,7 @@
   <script src="src/scripts/51-ledger-archive.js?v=20261202-audio-refresh-v17"></script>
 <script src="src/scripts/render-v2/00-render-v2-flags.js?v=1780590901"></script>
 <script src="src/scripts/render-v2/01-render-snapshot.js?v=clearance20-token14"></script>
-<script src="src/scripts/render-v2/02-match-layout-engine.js?v=phone-hand-fit-4"></script>
+<script src="src/scripts/render-v2/02-match-layout-engine.js?v=phone-hand-fit-5"></script>
 <script src="src/scripts/render-v2/03-card-texture-cache.js?v=20260927-performance2"></script>
 <script src="src/scripts/render-v2/07-animation-timeline.js?v=1784846401"></script>
 <script src="src/scripts/render-v2/14-vfx-particle-pool.js?v=1780609701"></script>
@@ -635,7 +635,7 @@
 <script src="src/scripts/render-v2/11-vfx-director.js?v=layer-clear1"></script>
 <script src="src/scripts/render-v2/20-square-feedback-fx.js?v=supporter-settle-1"></script>
 <script src="src/scripts/render-v2/04-match-renderer-adapter.js?v=hand-tooltip2"></script>
-<script src="src/scripts/mobile-input.js?v=phone-pinch-3"></script>
+<script src="src/scripts/mobile-input.js?v=phone-pinch-4"></script>
 <script src="src/scripts/render-v2/06-match-scene-input.js?v=headmaster-roster-4-20261129-ally-inspection"></script>
 <script src="src/scripts/render-v2/09-hand-drag-bridge.js?v=rematch-v4"></script>
 <script src="src/scripts/render-v2/10-card-motion-fx.js?v=20260915-orbit-reveal"></script>
@@ -910,7 +910,7 @@
 <script>
 async function openGameCompanion(){
   try {
-    const companion = await import('./src/scripts/game-companion.mjs?v=table9');
+    const companion = await import('./src/scripts/game-companion.mjs?v=table10');
     await companion.open([...CARDS, WHISPER_OF_THE_HEART_TOKEN]);
   } catch(error) { console.error(error); toast('Game Companion could not load. Please try again.'); }
 }

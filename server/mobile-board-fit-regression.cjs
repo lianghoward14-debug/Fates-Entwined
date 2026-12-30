@@ -31,3 +31,26 @@ for(const [width,height] of [[568,320],[844,390],[800,360],[960,540],[932,430],[
  }
 }
 console.log('Hand clearance passed for 224 phone layouts.');
+window.FATE_FOUR_PLAYER_MODE=false;
+for(const viewer of [0,1]){
+ snap.viewer=viewer;
+ for(const w of [1280,1440,1560,1800]){
+  window.innerWidth=w;
+  window.innerHeight=720;
+  window.FateMobileInput.gameHeight=()=>720;
+  snap.players.forEach(p=>p.hand=Array.from({length:10},(_,iid)=>({iid})));
+  const layout=window.FateMatchLayoutEngine.build(snap,{x:0,y:90,w,h:550,windowW:w,windowH:720});
+  assert.equal(layout.zones.length,3);
+  for(const {rows,rect:z} of layout.zones){
+   assert.equal(rows.length,3);
+   for(const row of rows){
+    assert.equal(row.cells.length,4);
+    for(const {rect:b} of row.cells){
+     assert.ok(b.x>=z.x && b.x+b.w<=z.x+z.w+.2);
+     assert.ok(b.y>=z.y && b.y+b.h<=layout.hand.clearanceY+.2);
+    }
+   }
+  }
+ }
+}
+console.log('Regular 4/4/4 zones fit both perspectives.');

@@ -117,6 +117,23 @@
   },true);
   window.FateMobileInput = {touchEvent,uiPoint,uiRectToClient,installZoomControls,fitDimensions,fitViewport,touchSlop,gameHeight,setZoom,isTouchLayout};
   if(isTouchLayout()){
+    const title = document.querySelector('#s-title');
+    const menu = title?.querySelector('.title-content');
+    if(menu){
+      // Measure the unscaled menu so font and language changes can resize it.
+      const fitMenu = ()=>{
+        if(!menu.offsetHeight || !title.clientHeight) return;
+        const scale = Math.min(1, (Math.min(title.clientHeight, window.innerHeight)-24)/menu.offsetHeight,
+          title.clientWidth*.5/menu.offsetWidth);
+        if(scale>0) menu.style.setProperty('--mobile-menu-scale',String(scale));
+      };
+      const observer = new ResizeObserver(fitMenu);
+      observer.observe(title);
+      observer.observe(menu);
+      fitMenu();
+      document.fonts?.ready.then(fitMenu);
+      window.addEventListener('resize',fitMenu);
+    }
     let fitTimer;
     const scheduleFit = ()=>{
       window.clearTimeout(fitTimer);

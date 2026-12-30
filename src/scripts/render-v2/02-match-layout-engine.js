@@ -445,11 +445,18 @@
       innerH = Math.max(1, Math.min(innerH, peripheral.hand.clearanceY - innerY));
       const count = expandedContestedRow && (!zoneLayout444 || window.FATE_FOUR_PLAYER_MODE === true) ? 4 : 3;
       const available = Math.max(1, innerH - cssMetrics.zonePadTop - headerH - cssMetrics.zonePadBottom - rowGap*(count-1));
-      const scale = Math.min(1, available/(cssMetrics.rowH*count));
+      const regular = zoneLayout444 && window.FATE_FOUR_PLAYER_MODE !== true;
+      const trim = 2 * cssMetrics.zonePadX + labelW + cssMetrics.rowLabelGap + 3 * cellGap;
+      const widthLimit = (innerW - zoneGap * (zoneCount - 1)) / zoneCount;
+      const maxCardW = Math.max(1, (widthLimit - trim - 8) / 4);
+      const scale = Math.min(1, available/(cssMetrics.rowH*count),
+        regular ? maxCardW/cssMetrics.cardW : 1);
       cssMetrics.rowH *= scale;
       cssMetrics.cardH *= scale;
       cssMetrics.cardW *= scale;
       cssMetrics.cardOffsetY *= scale;
+      // Keep each frame centered around its four columns after height fitting.
+      if(regular) cssMetrics.zoneFitW = Math.min(widthLimit, trim + 4 * cssMetrics.cardW + 16);
     }
     const fluidZoneW = Math.max(1, (innerW - zoneGap * (zoneCount - 1)) / zoneCount);
     const zoneW = cssMetrics ? Math.min(cssMetrics.zoneFitW, fluidZoneW) : fluidZoneW;
