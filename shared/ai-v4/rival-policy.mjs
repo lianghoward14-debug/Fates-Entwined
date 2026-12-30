@@ -1,15 +1,38 @@
+import {immediate} from './immediate.mjs';
 import {personaFor} from './personas.mjs';
 import {specialist,settle} from './specialist.mjs';
 import {objectives} from './objectives-v2.mjs';
 import {patience} from './patience.mjs';
-import {general} from './hybrid.mjs';
+import {general,primary} from './hybrid.mjs';
 
 // One instance per player and match. Supply the resolved deck, never infer
 // a personality from its strategy. Pass the picker's legal moves unchanged.
 export function rivalPolicy(ai,deck,trace={comparisons:0,forecasts:0,changes:0}){
  if(ai)trace.persona=personaFor(ai);
+ function tacticalChoice(moves,state,p){
+   // Keep a stable planning horizon across every step of a turn.
+   if(ai?.tier===0){
+     // Beginners compare cards, but only consider one legal placement per card.
+     const seen=new Set();
+     const shortlist=moves.filter(c=>{
+       if(!c.payload?.destination||!c.payload.cardIid)return true;
+       const key=c.type+':'+c.payload.cardIid;
+       if(seen.has(key))return false;
+       seen.add(key);
+       return true;
+     });
+     return immediate(shortlist,state,p,ai);
+   }
+   if(ai?.tier===1)return immediate(moves,state,p,ai);
+   // Evaluate the current board and immediate wins without forecasting a second card.
+   if(ai?.tier===2)return primary(moves,state,p,true,{trace,singleMove:true});
+   if(ai?.tier===3)return general(moves,state,p,trace,'budget',undefined,'sequence');
+   if(ai?.tier===4)return general(moves,state,p,trace,'pairs',undefined,'sequence');
+   return general(moves,state,p,trace,'carry',undefined,'seek',false);
+ }
  function choose(moves,state,p){
-   const normal=allowed=>general(allowed,state,p,trace,'carry',undefined,'seek',false);
+   // Every rank runs the deck plan first. Only compare the options it releases.
+   const normal=allowed=>tacticalChoice(allowed,state,p);
    if(deck.baseStrategy==='ai_zsofias_patience')return patience(state,p,moves,trace,normal);
    if(!objectives.has(deck.baseStrategy))return normal(moves);
    return specialist(deck,state,p,moves,trace,normal);

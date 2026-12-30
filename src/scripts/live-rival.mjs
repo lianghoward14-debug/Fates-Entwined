@@ -1,5 +1,5 @@
 import {createInitialState,legalCommandTemplates} from '../../shared/engine/index.mjs';
-import {planDecision} from '../../shared/ai-v4/runtime.mjs';
+import {planDecision,decisionTier} from '../../shared/ai-v4/runtime.mjs';
 import {immediate} from '../../shared/ai-v4/immediate.mjs';
 import {AiSearchWorker} from './new-ai-worker-client.mjs';
 
@@ -69,6 +69,9 @@ export function matchMoves(s,p,moves){
 export function disposeRival(){
  active?.worker.dispose();active=null;
 }
+function skillContext(game,ai=game._selectedAI){
+ return {rank:ai?._defaultRank||ai?.rank,difficulty:game.aiDifficulty};
+}
 export async function chooseLiveMove(game,moves,definitions,epoch,actor){
  if(!active||active.game!==game||active.epoch!==epoch||active.deck!==game.players[game.aiPlayer].originalDeckIds){
    disposeRival();
@@ -80,7 +83,7 @@ export async function chooseLiveMove(game,moves,definitions,epoch,actor){
  if(!pairs.length)return null;
  const commands=pairs.map(x=>x.command);
  const ai=actor||game._selectedAI;
- const context={canonicalState:state,playerIndex:p,name:ai?.name||ai?.username||game.players[p].name,style:ai?.style};
+ const context={canonicalState:state,playerIndex:p,...skillContext(game,ai),name:ai?.name||ai?.username||game.players[p].name,style:ai?.style};
  let result;
  try{
    if(pairs[0].local)result={command:immediate(commands,state,p,context),trace:{policy:'rival-v4-local'}};
@@ -117,6 +120,7 @@ function livePrior(game,definitions){
 }
 export function rankRecruits(game,definitions,offers,ability){
  const {s,p,who}=livePrior(game,definitions);
+ const tier=decisionTier(skillContext(game));
  const rank=createSupportCompanyPrior(s,p,who.traits);
  const strategy=resolveDeck(s.players[p]).baseStrategy;
  const plan=objectives.get(strategy);
@@ -125,17 +129,20 @@ export function rankRecruits(game,definitions,offers,ability){
  return offers.filter(x=>x.card).map(o=>{
    const id=o.card.id;
    const score=rank({type:'SUPPORT_COMPANY',payload:{ability,category:o.category,cardId:id}});
-   const bonus=wants.includes(id)&&!hand.some(c=>c.id===id)?12:0;
+   // Every rank seeks deck targets. Beginners favor printed Fate on other offers.
+   const bonus=wants.includes(id)&&!hand.some(c=>c.id===id) ? 12 : tier<2 ? Math.min(16,Math.max(0,Number(o.card.fate)||0))*(2-tier)
+     : 0;
    return {...o,score:score+bonus};
  }).sort((a,b)=>b.score-a.score);
 }
 export function orderAbilities(game,definitions,entries){
- if(entries.length<2)return;
+ const tier=decisionTier(skillContext(game));
+ if(entries.length<2||tier===0)return;
  const {s,p,who}=livePrior(game,definitions);
  const rank=createCommandOrderer(s,p,who.traits),bias=preference(s,p,who);
  const scores=new Map(entries.map(e=>{
    const c={type:'ACTIVATE_EFFECT',payload:{sourceIid:String(e.card.iid)}};
-   return [e,rank(c)+bias(c)];
+   return [e,rank(c)+(tier===1?0:bias(c))];
  }));
  entries.sort((a,b)=>scores.get(b)-scores.get(a));
 }

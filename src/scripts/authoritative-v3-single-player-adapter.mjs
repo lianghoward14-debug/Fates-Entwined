@@ -91,6 +91,7 @@ export class FateAuthoritativeV3SinglePlayerAdapter {
     aiPlayerId,
     render,
     onEvents,
+    aiRank,
     aiStyle = '',
     aiDifficulty = 'medium',
     aiPolicy = chooseStrategicV3AiCommand
@@ -109,6 +110,7 @@ export class FateAuthoritativeV3SinglePlayerAdapter {
     }
     this.render = typeof render === 'function' ? render : ()=>{};
     this.onEvents = typeof onEvents === 'function' ? onEvents : ()=>{};
+    this.aiRank = aiRank;
     this.aiStyle = String(aiStyle || '');
     this.aiDifficulty = String(aiDifficulty || 'medium').toLowerCase();
     this.aiPolicy = aiPolicy;
@@ -276,7 +278,7 @@ export class FateAuthoritativeV3SinglePlayerAdapter {
         if(canonical.outcome || actor!==aiIndex)return {ok:true,results};
         const legal=this.session.legalCommandsFor(this.aiPlayerId);
         const projection=this.session.projectionFor(this.aiPlayerId);
-        const context=aiSearchContextForStep({playerId:this.aiPlayerId,playerIndex:aiIndex,difficulty:this.aiDifficulty,style:this.aiStyle,canonicalState:canonical},results.length);
+        const context=aiSearchContextForStep({playerId:this.aiPlayerId,playerIndex:aiIndex,rank:this.aiRank,difficulty:this.aiDifficulty,style:this.aiStyle,canonicalState:canonical},results.length);
         let selected;
         if(index>=maxCommands){
           selected=recoverAiCommand(legal,canonical,aiIndex,true);
@@ -344,7 +346,7 @@ export class FateAuthoritativeV3SinglePlayerAdapter {
             humanPlayerId:this.humanPlayerId,
             humanPlayerIndex:this.session.playerIndex(this.humanPlayerId),
             style:this.aiStyle,
-            difficulty:this.aiDifficulty,
+            rank:this.aiRank,difficulty:this.aiDifficulty,
             canonicalState:canonical,
             planCache:this.aiPlanCache
           }
@@ -390,7 +392,7 @@ export class FateAuthoritativeV3SinglePlayerAdapter {
     aiPlayerId,
     render,
     onEvents,
-    aiStyle,
+    aiRank, aiStyle,
     aiDifficulty,
     aiPolicy
   }){
@@ -405,7 +407,7 @@ export class FateAuthoritativeV3SinglePlayerAdapter {
       aiPlayerId,
       render,
       onEvents,
-      aiStyle,
+      aiRank, aiStyle,
       aiDifficulty,
       aiPolicy
     });
@@ -519,6 +521,7 @@ export function installFateV3SinglePlayerBrowserAdapter(windowRef = globalThis.w
         aiPlayerId:String(input.players[1].id),
         render:callbacks.render || eventCallback('fate-authority-v3-single-player-state'),
         onEvents:callbacks.onEvents || eventCallback('fate-authority-v3-single-player-events'),
+        aiRank:input.aiRank,
         aiStyle:String(input.aiStyle || ''),
         aiDifficulty:String(input.aiDifficulty || 'medium'),
         aiPolicy:callbacks.aiPolicy
@@ -533,6 +536,7 @@ export function installFateV3SinglePlayerBrowserAdapter(windowRef = globalThis.w
         aiPlayerId:String(input.aiPlayerId || ''),
         render:callbacks.render || eventCallback('fate-authority-v3-single-player-state'),
         onEvents:callbacks.onEvents || eventCallback('fate-authority-v3-single-player-events'),
+        aiRank:input.aiRank,
         aiStyle:String(input.aiStyle || ''),
         aiDifficulty:String(input.aiDifficulty || 'medium'),
         aiPolicy:callbacks.aiPolicy
@@ -563,6 +567,7 @@ export function installFateV3SinglePlayerBrowserAdapter(windowRef = globalThis.w
         zoneLayout444:windowRef.FATE_ZONE_CONTROL_REWORK_ENABLED !== false
           && windowRef.FATE_EXPANDED_CONTESTED_ROW_ENABLED !== false
           && windowRef.FATE_ZONE_444_LAYOUT_ENABLED !== false,
+        aiRank:options.aiRank || game._selectedAI?._defaultRank || game._selectedAI?.rank,
         aiStyle:String(options.aiStyle || game._selectedAI?.style || ''),
         aiDifficulty:String(options.aiDifficulty || game.aiDifficulty || 'medium'),
         cardDefinitions:definitions,

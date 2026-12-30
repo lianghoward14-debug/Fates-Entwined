@@ -427,7 +427,7 @@ export function primary(commands,state,p,finish=true,search){
    if(target)return target;
  }
  if(w.pendingPrompt)return apply(best.c).ok?best.c:original();
- if(search&&left>(search.deep?1:4)){
+ if(search&&!search.singleMove&&left>(search.deep?1:4)){
    const plan=comparePlays(w,p,rows,search.trace,search.deep,search.wide,search.deadline,search.revisit,search.weights,search.pairFinish==='zones');
    if(plan)return plan;
  }
