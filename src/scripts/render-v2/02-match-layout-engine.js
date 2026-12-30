@@ -210,7 +210,7 @@
     ) * Math.PI / 180;
     const touchLayout = window.FateMobileInput?.isTouchLayout();
     const handBottom = winH - (touchLayout ? 18 : clamp(winH * .006, 6, 12));
-    const handCardScale = window.FATE_FOUR_PLAYER_MODE === true ? 0.85 : 0.95;
+    const handCardScale = (window.FATE_FOUR_PLAYER_MODE === true ? 0.85 : 0.95) * (touchLayout ? .82 : 1);
     const minHandCardW = 94 * handCardScale;
     const maxCardWByHeight = Math.max(minHandCardW, (winH * (touchLayout ? .255 : .292) / 1.4) * handCardScale);
     const preferredCardW = clamp(winW * 0.076, 102, 152) * handCardScale;

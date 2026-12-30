@@ -99,20 +99,20 @@ html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19::after {
 }
 html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19 .codex-v19-field {
   top: calc(var(--mobile-hud-height) + 6px) !important;
-  bottom: 152px !important;
+  bottom: 125px !important;
 }
 html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19 .codex-v19-archive,
 html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19 .codex-v19-command {
   transform-origin: bottom right !important;
-  transform: scale(.78) !important;
+  transform: scale(.64) !important;
 }
 html.fate-mobile-fit #s-game.svg-board-v20-live #fate-codex-ui-v19 .codex-v19-archive {
   transform-origin: bottom left !important;
 }
 html.fate-mobile-fit body #s-title.screen #title-profile.title-profile {
   position: absolute !important;
-  left: 3vw !important;
-  right: auto !important;
+  left: auto !important;
+  right: calc(50% + min(25vw, 330px)) !important;
   top: 50% !important;
   width: min(23vw, 240px) !important;
   margin: 0 !important;
