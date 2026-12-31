@@ -905,6 +905,7 @@ const REGISTRY = Object.freeze({
         local:'targetIid',
         filter:{
           controller:true,
+          excludeDisplacedBerkeley:true,
           supporter:true,
           effectMutable:true,
           targetable:'DISCARD_CARD'

@@ -87,6 +87,16 @@ public final class GameActivity extends Activity {
         s.setTextZoom(100);
         game.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onJsPrompt(WebView view,String url,String message,String id,JsPromptResult result){
+                if("fate-exit-game".equals(message)){
+                    Uri source=Uri.parse(url);
+                    if(!local(source)||!"/index.html".equals(source.getPath())){
+                        result.cancel();
+                        return true;
+                    }
+                    result.confirm("closing");
+                    view.post(GameActivity.this::finishAndRemoveTask);
+                    return true;
+                }
                 if(!"fate-google-login".equals(message))return super.onJsPrompt(view,url,message,id,result);
                 if(!local(Uri.parse(url)) || !"/index.html".equals(Uri.parse(url).getPath()) ||
                     id==null || !id.matches("[a-f0-9-]{36}")){

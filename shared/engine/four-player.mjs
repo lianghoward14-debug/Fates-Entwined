@@ -45,7 +45,8 @@ export function createFourPlayerState(input){
 }
 
 export function commandTouchesProtectedCard(state,command,seatId=null){
-  const protectedCards=state.board.flat(2).filter(card=>card?.aiProtected && card.seatId!==seatId && Number(card.controller??card.owner)===0);
+  const reserved=new Set(Object.values(state.fourPlayer?.parkedPickers||{}).map(p=>p.prompt.sourceIid));
+  const protectedCards=state.board.flat(2).filter(card=>card && (reserved.has(card.iid) || card.aiProtected && card.seatId!==seatId && Number(card.controller??card.owner)===0));
   const values=new Set();
   const visit=value=>{if(typeof value==='string')values.add(value);else if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object')Object.values(value).forEach(visit);};
   visit(command.payload);
@@ -56,6 +57,36 @@ export function commandTouchesProtectedCard(state,command,seatId=null){
 
 function rejection(code,reason){return {ok:false,rejection:{code,reason}};}
 
+// Private allied decisions retain their own continuation. Shared reactions,
+// turn boundaries and choices on behalf of another seat stay serialized.
+function selectPicker(state,seatId){
+  const fp=state.fourPlayer,p=state.pendingPrompt;
+  if(state.phase!=='main' || state.activePlayer!==0 || seatId===3 || !Number.isInteger(p?.seatId) || state.pendingHandLimit
+    || !p || p.playerIndex!==0 || p.seatId===seatId || p.seatId!==fp.actorSeat
+    || fp.parkedPickers?.[p.seatId] || p.eligibleSeatIds || !['CARD_SELECTION','HAND_SELECTION','MODAL_CHOICE','BOARD_TARGET','BOARD_DESTINATION','ZONE_SELECTION'].includes(p.type)
+    || state.effectStack.some(f=>f.controller!==0 || f.seatId!==p.seatId || f.timing==='REACTION'))return;
+  const saved=fp.parkedPickers??={};
+  saved[p.seatId]={prompt:p,stack:state.effectStack};
+  state.pendingPrompt=null;
+  state.effectStack=[];
+  restorePicker(state,seatId);
+}
+
+function restorePicker(state,seatId){
+  const fp=state.fourPlayer,saved=fp.parkedPickers;
+  if(!saved)return;
+  if(state.phase==='ended'){delete fp.parkedPickers;return;}
+  if(state.pendingPrompt || state.pendingHandLimit)return;
+  const id=seatId??Number(Object.keys(saved)[0]);
+  if(!saved[id])return;
+  bindSeat(state,id);
+  fp.actorSeat=id;
+  state.pendingPrompt=saved[id].prompt;
+  state.effectStack=saved[id].stack;
+  delete saved[id];
+  if(!Object.keys(saved).length)delete fp.parkedPickers;
+}
+
 export function reduceFourPlayerCommand(current,command,{playerId}={}){
   const seatId=seatForPlayer(current,playerId);
   if(seatId<0)return rejection('UNAUTHORIZED_PLAYER','You do not occupy a seat in this match');
@@ -65,6 +96,7 @@ export function reduceFourPlayerCommand(current,command,{playerId}={}){
   command={...command,expectedRevision:current.revision};
   const state=cloneSerializable(current),side=seatSide(seatId);
   if(state.phase==='ended')return rejection('MATCH_ENDED','The match has ended');
+  selectPicker(state,seatId);
   const answering=['ANSWER_PROMPT','DISCARD_TO_HAND_LIMIT'].includes(command.type);
   if(answering && !canAnswerSeatPrompt(state,seatId))return rejection('PROMPT_SEAT_MISMATCH','This choice belongs to another player');
   if(state.phase==='coin' && command.type!=='CONCEDE'){
@@ -75,13 +107,14 @@ export function reduceFourPlayerCommand(current,command,{playerId}={}){
     if(side!==state.activePlayer)return rejection('NOT_YOUR_TURN','The other side is taking its turn');
     if(side===0 && state.fourPlayer.ended[seatId])return rejection('SEAT_ALREADY_ENDED','You have ended your turn');
   }
-  // Never switch private state underneath an unresolved effect or picker.
+  // Shared prompts and this seat's own choices must resolve before acting.
   if((state.pendingPrompt || state.pendingHandLimit) && !answering && command.type!=='CONCEDE')return rejection('PROMPT_PENDING','An effect is resolving');
   if(command.type==='MARK_ALLIED_CARD'){
     const card=state.board.flat(2).find(card=>card?.iid===command.payload?.cardIid);
     if(side!==0 || card?.seatId!==seatId || Number(card.controller??card.owner)!==side || typeof command.payload?.marked!=='boolean')
       return rejection('CARD_SEAT_MISMATCH','Only your own allied cards can be marked');
     card.aiProtected=command.payload.marked;
+    restorePicker(state);
     state.revision++;synchronizeSeats(state);
     return {ok:true,command:originalCommand,status:'applied',state,revision:state.revision,stateHash:canonicalHash(state),events:[]};
   }
@@ -109,6 +142,7 @@ export function reduceFourPlayerCommand(current,command,{playerId}={}){
   let actingSeat=seatId,armyOrderLimits=null;
   if(command.payload?.armyOrdersSeatId!=null){
     const target=command.payload.armyOrdersSeatId;
+    if(state.fourPlayer.parkedPickers?.[target])return rejection('PROMPT_PENDING','That ally is choosing a card');
     if(side!==0 || !['SET_CARD','CONSOLIDATE_CARD'].includes(command.type) || !Number.isInteger(target) || target<0 || target>2 || target===seatId || state.fourPlayer.seats[target]?.kind==='empty')return rejection('INVALID_ARMY_ORDER','Choose another allied player');
     const hand=playerForSeat(state,seatId).hand,index=hand.findIndex(card=>card.iid===command.payload.cardIid);
     if(index<0)return rejection('CARD_SEAT_MISMATCH','Army Orders requires a card from your own hand');
@@ -126,7 +160,9 @@ export function reduceFourPlayerCommand(current,command,{playerId}={}){
   bindSeat(state,actingSeat);state.fourPlayer.actorSeat=actingSeat;
   if(command.type==='END_TURN' && side===0){
     state.fourPlayer.ended[seatId]=true;
+    if(state.fourPlayer.ended.every(Boolean) && state.fourPlayer.parkedPickers)return rejection('PROMPT_PENDING','Finish allied choices first');
     if(!state.fourPlayer.ended.every(Boolean)){
+      restorePicker(state);
       state.revision++;synchronizeSeats(state);
       return {ok:true,command:originalCommand,status:'applied',state,revision:state.revision,stateHash:canonicalHash(state),events:[{type:'ALLIED_SEAT_ENDED',seatId,ended:[...state.fourPlayer.ended]}]};
     }
@@ -147,6 +183,7 @@ export function reduceFourPlayerCommand(current,command,{playerId}={}){
   delete result.state.fourPlayer.armyOrdersPayerSeat;
   result.command=originalCommand;
   pinSeatPrompt(result.state);
+  restorePicker(result.state);
   synchronizeSeats(result.state);
   if(result.state.turn!==current.turn){
     result.state.fourPlayer.turnStartRevision=result.state.revision;
@@ -159,10 +196,12 @@ export function reduceFourPlayerCommand(current,command,{playerId}={}){
   return result;
 }
 
-export function projectFourPlayerState(state,playerId){
+export function projectFourPlayerState(current,playerId){
+  const state=cloneSerializable(current);
   const seatId=seatForPlayer(state,playerId);
   if(seatId<0)throw new Error('Not a participant');
-  const viewState=cloneSerializable(state),side=seatSide(seatId);
+  selectPicker(state,seatId);
+  const viewState=state,side=seatSide(seatId);
   bindSeat(viewState,seatId);
   if(viewState.pendingPrompt?.type==='REACTION'){
     viewState.pendingPrompt.options=viewState.pendingPrompt.options.filter(option=>option.seatId===seatId);
@@ -188,14 +227,22 @@ export function projectFourPlayerState(state,playerId){
   const allowed=state.phase==='coin'?seatId===(state.coinFlip?.winner===1?3:state.fourPlayer.alliedCaptainSeat??0):blocked?canAnswerSeatPrompt(state,seatId):side===state.activePlayer && !(side===0&&state.fourPlayer.ended[seatId]);
   let legalCommands=allowed?legalCommandTemplates(viewState,side):[];
   if(allowed && side===0 && state.phase==='main' && !blocked && state.fourPlayer.seats[seatId].kind!=='ai'){
-    for(const target of [0,1,2].filter(id=>id!==seatId && state.fourPlayer.seats[id].kind!=='empty')){
-      for(const originalCard of playerForSeat(viewState,seatId).hand){
-        const delegated=cloneSerializable(viewState),ownHand=playerForSeat(delegated,seatId).hand;
-        const index=ownHand.findIndex(c=>c.iid===originalCard.iid),card=ownHand.splice(index,1)[0];card.seatId=target;
-        playerForSeat(delegated,target).hand.push(card);synchronizeSeats(delegated);
-        for(const key of ['supportersSetThisTurn','supportersSetForCapThisTurn','extraSupportersThisTurn'])delegated.fourPlayer.seats[target].counters[key]=delegated[key][0];
-        bindSeat(delegated,target);delegated.fourPlayer.actorSeat=target;delegated.fourPlayer.armyOrdersPayerSeat=seatId;
-        legalCommands.push(...legalCommandTemplates(delegated,0).filter(c=>['SET_CARD','CONSOLIDATE_CARD'].includes(c.type)&&c.payload?.cardIid===card.iid).map(c=>({...c,payload:{...c.payload,armyOrdersSeatId:target}})));
+    for(const target of [0,1,2].filter(id=>id!==seatId && !state.fourPlayer.parkedPickers?.[id] && state.fourPlayer.seats[id].kind!=='empty')){
+      // Reuse the recipient's board and counters. Simulate only one transfer at a time.
+      const delegated=cloneSerializable(viewState);
+      synchronizeSeats(delegated);
+      for(const key of ['supportersSetThisTurn','supportersSetForCapThisTurn','extraSupportersThisTurn'])delegated.fourPlayer.seats[target].counters[key]=delegated[key][0];
+      bindSeat(delegated,target);
+      delegated.fourPlayer.actorSeat=target;
+      delegated.fourPlayer.armyOrdersPayerSeat=seatId;
+      const ownHand=playerForSeat(delegated,seatId).hand,recipient=playerForSeat(delegated,target).hand;
+      for(let index=0;index<ownHand.length;index++){
+        const [original]=ownHand.splice(index,1);
+        const card={...original,seatId:target};
+        recipient.push(card);
+        legalCommands.push(...legalCommandTemplates(delegated,0,{armyCard:card}).filter(c=>['SET_CARD','CONSOLIDATE_CARD'].includes(c.type)&&c.payload?.cardIid===card.iid).map(c=>({...c,payload:{...c.payload,armyOrdersSeatId:target}})));
+        recipient.pop();
+        ownHand.splice(index,0,original);
       }
     }
   }

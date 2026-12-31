@@ -143,7 +143,7 @@ export function whiteboardOptions(state,player){
   return [...options.values()];
 }
 
-export function legalCommandTemplates(state, playerIndex){
+export function legalCommandTemplates(state, playerIndex, {armyCard=null}={}){
   const player = Number(playerIndex);
   if(player !== 0 && player !== 1) return [];
   const commands = [];
@@ -295,13 +295,14 @@ export function legalCommandTemplates(state, playerIndex){
     return commands;
   }
   if(state.outcome || state.activePlayer !== player) return commands;
-  commands.push(...supportCompanyCommands(state, player));
+  if(!armyCard) commands.push(...supportCompanyCommands(state, player));
   const defenseInDepthReady = state.statuses.some(status=>
     status?.type === 'NEXT_SUPPORTER_SET_EXEMPT'
+    && (!state.fourPlayer || status.seatId==null || status.seatId===(state.fourPlayer.armyOrdersPayerSeat ?? state.fourPlayer.boundSeats[player]))
     && Number(status.playerIndex) === player
     && Number(status.remaining || 0) > 0
   );
-  for(const card of state.players[player].deck){
+  if(!armyCard) for(const card of state.players[player].deck){
     if(!['07', '28'].includes(String(card.id || ''))) continue;
     if(String(card.type || '') === 'Supporter'
       && Number(state.supportersSetForCapThisTurn?.[player] || 0) >= MAX_SUPPORTERS_SET_PER_TURN) continue;
@@ -319,7 +320,7 @@ export function legalCommandTemplates(state, playerIndex){
       commands.push({type:'SET_CARD_FROM_DECK', cardId:String(card.id || ''), payload:{cardIid:card.iid, destination}});
     }
   }
-  for(const card of state.players[player].hand){
+  for(const card of armyCard ? [armyCard] : state.players[player].hand){
     if(card.id==='tok14') continue;
     if(card.counters?.whisperLandscapeToken === true || card.counters?.fishCounter === true){
       for(const destination of openBoardDestinations(state, candidate=>{
@@ -372,7 +373,7 @@ export function legalCommandTemplates(state, playerIndex){
     }
   }
   const setDestinations = openBoardDestinations(state, destination=>ownSetDestination(state, player, destination));
-  for(const card of state.players[player].hand){
+  for(const card of armyCard ? [armyCard] : state.players[player].hand){
     if(card.id==='tok14') continue;
     if(card.counters?.adaptiveToken === true) continue;
     if(String(card.type || '') !== 'Supporter' || (Number(card.cost || 0) !== 0 && !card.counters?.chauffeurFreeSet)) continue;
@@ -393,7 +394,7 @@ export function legalCommandTemplates(state, playerIndex){
     }
   }
   const moraleAllowsConsolidation = moraleConsolidationsUsed(state, player) < moraleConsolidationLimit(state, player);
-  for(const card of state.players[player].hand){
+  for(const card of armyCard ? [armyCard] : state.players[player].hand){
     if(card.id==='tok14') continue;
     if(card.counters?.whisperLandscapeToken || card.counters?.fishCounter || card.statuses?.includes('CANNOT_CONSOLIDATE')) continue;
     if(!moraleAllowsConsolidation) continue;
@@ -488,6 +489,7 @@ export function legalCommandTemplates(state, playerIndex){
       }
     }
   }
+  if(armyCard)return commands;
   for(const entry of state.board.flatMap((zone, z)=>
     zone.flatMap((row, r)=>row.map((card, c)=>card ? {card, z, r, c} : null).filter(Boolean))
   )){

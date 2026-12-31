@@ -94,18 +94,44 @@
   if(event.target.closest('#my-pic,[data-art="my-pic"]')){event.preventDefault();event.stopImmediatePropagation();cycleHand();}
   else if(event.target.closest('#opp-hand-count,[data-hand-player="rival"],[data-action="opp-hand"],[data-text="opp-hand-count"]')){event.preventDefault();event.stopImmediatePropagation();window.showPlayerHandWindow(fourOpponentSide());}
  },true);
+  // Measure all zones before writing styles. Rebuilt rows and new cells
+  // still get sized even when the viewport hasn't changed.
+  const fitted=new WeakMap();
   function fitTeamBoard(){
-    if(!state())return;
-    document.querySelectorAll('#board .zone').forEach(zone=>{
-      const rows=[...zone.querySelectorAll('.brow')];
-      const lineCount=rows.reduce((n,row)=>n+Math.ceil((row.querySelector('.rcells')?.children.length||0)/(row.querySelector('.rcells')?.children.length===6?3:5)),0);
-      const board=document.getElementById('board');
-      const availableHeight=Math.min(zone.clientHeight,board.clientHeight);
-      const width=Math.max(1,Math.floor(Math.min((zone.clientWidth-36)/5,(availableHeight-80-lineCount*4)/Math.max(1,lineCount)/1.4)));
-      const height=Math.round(width*1.4);
-      for(const [key,value]of Object.entries({'--cw':width+'px','--ch':height+'px','--zone-row-h':height+'px'}))zone.style.setProperty(key,value,'important');
-      rows.forEach(row=>{const cells=row.querySelector('.rcells');if(!cells)return;const count=cells.children.length,columns=count===6?3:5,lines=Math.ceil(count/columns);for(const el of [cells,row]){el.style.setProperty('height',(lines*(height+2))+'px','important');el.style.setProperty('min-height','0','important');}cells.style.cssText+=';display:grid!important;grid-template-columns:repeat('+columns+','+width+'px)!important;grid-template-rows:repeat('+lines+','+height+'px)!important;gap:2px!important;width:'+(columns*(width+2)-2)+'px!important;grid-auto-flow:row!important;';[...cells.children].forEach(cell=>{cell.style.setProperty('width',width+'px','important');cell.style.setProperty('height',height+'px','important');cell.style.setProperty('min-width','0','important');cell.style.setProperty('min-height','0','important');});});
+    const board=document.getElementById('board');
+    if(!board || !board.clientHeight)return;
+    const zones=[...board.querySelectorAll('.zone')].map(zone=>{
+      const rows=[...zone.querySelectorAll('.brow')].map(row=>row.querySelector('.rcells')).filter(Boolean);
+      const lines=rows.reduce((n,cells)=>n+Math.ceil(cells.childElementCount/(cells.childElementCount===6?3:5)),0);
+      const available=Math.min(zone.clientHeight,board.clientHeight);
+      const width=Math.max(1,Math.floor(Math.min((zone.clientWidth-36)/5,(available-80-lines*4)/Math.max(1,lines)/1.4)));
+      return {zone,rows,width,height:Math.round(width*1.4)};
     });
+    for(const {zone,rows,width,height} of zones){
+      const w=width+'px',h=height+'px';
+      if(fitted.get(zone)!==w || zone.style.getPropertyValue('--cw')!==w){
+        for(const [key,value] of Object.entries({'--cw':w,'--ch':h,'--zone-row-h':h}))zone.style.setProperty(key,value,'important');
+        fitted.set(zone,w);
+      }
+      for(const cells of rows){
+        const count=cells.childElementCount,columns=count===6?3:5,lines=Math.ceil(count/columns);
+        const key=w+':'+count,row=cells.closest('.brow');
+        if(fitted.get(cells)!==key || cells.style.display!=='grid'){
+          for(const el of [cells,row]){
+            el.style.setProperty('height',lines*(height+2)+'px','important');
+            el.style.setProperty('min-height','0','important');
+          }
+          const grid={display:'grid','grid-template-columns':'repeat('+columns+','+w+')','grid-template-rows':'repeat('+lines+','+h+')',gap:'2px',width:(columns*(width+2)-2)+'px','grid-auto-flow':'row'};
+          for(const [key,value] of Object.entries(grid))cells.style.setProperty(key,value,'important');
+          fitted.set(cells,key);
+        }
+        for(const cell of cells.children){
+          if(fitted.get(cell)===w && cell.style.width===w && cell.style.height===h)continue;
+          for(const [key,value] of Object.entries({width:w,height:h,'min-width':'0','min-height':'0'}))cell.style.setProperty(key,value,'important');
+          fitted.set(cell,w);
+        }
+      }
+    }
   }
   window.appendLiveHeadmasterMark=function(card,acts){
     const live=G.board?.flat(2).find(c=>c&&c.iid===card?.iid);
@@ -132,7 +158,9 @@
   if(button){
    if(!count){count=document.createElement('small');count.id='four-live-ended';document.body.append(count);}
    const bounds=button.getBoundingClientRect();count.style.left=bounds.left+'px';count.style.top=(bounds.bottom+7)+'px';count.style.width=bounds.width+'px';
-   count.textContent=four.seats.filter(s=>s.side===0&&s.kind!=='empty'&&four.ended[s.seatId]).length+'/'+four.seats.filter(s=>s.side===0&&s.kind!=='empty').length ;count.hidden=G.currentPlayer!==0||!document.getElementById('s-game')?.classList.contains('active')||button.getBoundingClientRect().width===0;count.title='Allies who have ended their turn';count.setAttribute('aria-label',count.textContent+' allies ended their turn');
+   const endedText=four.seats.filter(s=>s.side===0&&s.kind!=='empty'&&four.ended[s.seatId]).length+'/'+four.seats.filter(s=>s.side===0&&s.kind!=='empty').length;
+   if(count.textContent!==endedText)count.textContent=endedText;
+   count.hidden=G.currentPlayer!==0||!document.getElementById('s-game')?.classList.contains('active')||bounds.width===0;count.title='Allies who have ended their turn';count.setAttribute('aria-label',count.textContent+' allies ended their turn');
    button.classList.toggle('four-live-ended',side===0&&four.ended[four.seatId]);
   }
  },250);

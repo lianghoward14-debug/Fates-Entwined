@@ -928,7 +928,7 @@ function openInstructionPrompt(state, frame, instruction, ctx){
       instruction.landscapeChoices !== true
       || (option.value !== state.landscapeId && !landscapeChangeBlockReason(state, option.value))
     ).filter(option=>!instruction.excludeLocal || option.value !== frame.locals[instruction.excludeLocal]);
-    if(instruction.statusChoices) options=clearableStatusChoices(state,frame.controller);
+    if(instruction.statusChoices) options=[...clearableStatusChoices(state,frame.controller),{value:'healOnly',label:'Recover 28 Morale only'}];
     if(instruction.moralePaymentStep){
       const maximum=Math.floor(Math.max(0,Number(state.moralePressure?.morale?.[frame.controller])||0)/15);
       options=Array.from({length:maximum+1},(_,i)=>({value:String(i*15),label:i?'Pay '+(i*15)+' Morale — Draw '+i:'Do not pay'}));
@@ -3097,6 +3097,7 @@ function performCommand(state, ctx, command, actorIndex, options){
     const defenseInDepthReady = String(entry.card.type || '') === 'Supporter'
       && state.statuses.some(status=>
         status?.type === 'NEXT_SUPPORTER_SET_EXEMPT'
+        && (!state.fourPlayer || status.seatId==null || status.seatId===(state.fourPlayer.armyOrdersPayerSeat ?? state.fourPlayer.boundSeats[actorIndex]))
         && Number(status.playerIndex) === actorIndex
         && Number(status.remaining || 0) > 0
       );

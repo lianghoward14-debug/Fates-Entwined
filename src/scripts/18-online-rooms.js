@@ -7181,6 +7181,7 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       }
       if(type === 'EFFECT_ACTIVATED'){
         const sourceCardId = String(event?.semanticSourceCardId || source?.id || '').toLowerCase();
+        if(sourceCardId==='18') window.playSfx?.('marinesBurst');
         if(sourceCardId === 'bh16'){
           const matchingStatusEvent = events.find(function(candidate){
             const status = candidate?.status || {};
@@ -11298,7 +11299,8 @@ import {cardRule} from '../../shared/engine/cards/registry.mjs';
       ? 'NEGATED & SUPPRESSED'
       : (resolutionMode === 'suppressed' ? 'SUPPRESSED' : 'NEGATED');
     if(typeof window.playSfx === 'function') {
-      if(resolutionMode === 'suppressed') window.playSfx('effectSuppressed');
+      if(kind==='havano') window.playSfx('havanoParry');
+      else if(resolutionMode === 'suppressed') window.playSfx('effectSuppressed');
       else window.playSfx('effectNegated');
     }
     if(typeof window.showEffectNegatedBanner === 'function'){

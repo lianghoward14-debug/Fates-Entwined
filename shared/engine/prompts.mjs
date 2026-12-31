@@ -131,6 +131,7 @@ export function eligibleBoardTargets(state, frame, filter = {}){
       if(filter.counterAbility && !cardRule(runtimeRuleId(entry.card), state)?.counterResourceKey) return false;
       if(Array.isArray(filter.cardIds) && !filter.cardIds.map(String).includes(String(entry.card.id || ''))) return false;
       if(filter.opponent && controllerOf(entry.card) === frame.controller) return false;
+      if(filter.excludeDisplacedBerkeley && String(entry.card.id)==='62' && rowOwner(state,entry.z,entry.r)===1-frame.controller) return false;
       if(filter.supporter && effectiveCardType(state, entry.card) !== 'Supporter') return false;
       if(filter.character && effectiveCardType(state, entry.card) === 'Supporter') return false;
       if(filter.faceUp && entry.card.faceDown === true) return false;

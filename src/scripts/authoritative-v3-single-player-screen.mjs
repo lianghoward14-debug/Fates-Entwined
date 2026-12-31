@@ -594,6 +594,17 @@ export class FateAuthoritativeV3SinglePlayerScreen {
   syncVisualCardPrompt(view){
     const prompt = view?.state?.pendingPrompt;
     const ownsPrompt = Number(prompt?.playerIndex) === Number(view?.playerIndex);
+    if(ownsPrompt && prompt?.title==='Magic Steak' && this.window.showMagicSteakPicker){
+      const key='prompt:'+prompt.promptId;
+      if(this.visualPromptKey===key)return true;
+      this.visualPromptKey=key;
+      this.window.showMagicSteakPicker(prompt.options,value=>{
+        const command=this.view.legalCommands.find(c=>c.type==='ANSWER_PROMPT'&&c.payload?.promptId===prompt.promptId&&String(c.payload?.choice)===String(value));
+        this.visualPromptKey='';
+        if(command)this.submit(command);
+      });
+      return true;
+    }
     if(ownsPrompt && prompt?.local==='moralePayment' && prompt.type==='MODAL_CHOICE' && typeof this.window.showSangrePorVictoriaMoralePicker==='function'){
       const key=`prompt:${prompt.promptId}`;
       if(this.visualPromptKey===key)return true;

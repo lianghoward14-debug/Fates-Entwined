@@ -144,6 +144,8 @@ const FATE_SAMPLE_SFX = {
   invalidAction: {src:'soundeffects/codex-redesign/blocked_metal_gate.wav', gain:0.58},
   fateGain: {src:'soundeffects/codex-redesign/fate_gain_gold_tick.wav', gain:0.92},
   fateLose: {src:'soundeffects/codex-redesign/fate_loss_dull_drop.wav', gain:1.25},
+  havanoParry: {src:'assets/audio/havano-reaction-trigger.wav',gain:0.83},
+  marinesBurst: {src:'assets/audio/marines-heavy-suppression.wav',gain:0.73},
   effectSuppressed: {src:'soundeffects/codex-redesign/effect_order_mark.wav', gain:0.7},
   effectNegated: {src:'soundeffects/codex-redesign/reaction_interrupt_sting.wav', gain:0.78},
   suppressionImpact: {src:'soundeffects/codex-redesign/suppression_impact.wav', gain:0.9},
@@ -194,6 +196,8 @@ const _fateSampleAudioCache = new Map();
 window.playFateReactionSfx = function(suppressed, source){
   const ids=[source?.id,source?._copiedPassiveId,source?._bh05CopiedCardId,source?._whisperCopiedEffectId];
   const snow=ids.some(id=>/^\d+$/.test(String(id || '')) && Number(id)>=80 && Number(id)<=100);
+  if(!snow && ids.some(id=>String(id)==='79')) return playSfx('havanoParry');
+  if(!snow && ids.some(id=>String(id)==='18')) return playSfx('marinesBurst');
   playSfx(snow ? (suppressed?'effectSuppressed':'effectNegated') : (suppressed?'suppressionImpact':'negateImpact'));
 };
 let _lastWhisperConsolidationSfxAt = 0;
@@ -3245,6 +3249,10 @@ function toggleMusic() {
 }
 
 function exitGame() {
+  if(location.origin==='https://appassets.androidplatform.net'){
+    window.prompt('fate-exit-game','');
+    return;
+  }
   try {
     stopAllMusic();
     closeAllOverlays?.();

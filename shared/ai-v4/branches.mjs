@@ -1,6 +1,28 @@
 // Ordered contingencies. A condition before ':' must hold now, not merely
 // have happened earlier in the match. Each line uses only its own deck.
 const rules=`
+sun_dial bh02:bh02+40+32>27 dry:27>68>bh02 short:73>124
+silent_majority bh08:bh08+67+12+18 rich:13>79>67 danger:18>12
+high_water_mark bh15:bh15+22+05 dry:40>32>27 wide:bh15+05+22
+three_lanterns 15:15+bh12~19~44 dry:29>15+19 behind:19+44/18
+night_ferry 138:138+110+13 rich:97>50>138 dry:27>06>110
+open_season crowded:^10+16+31 39:39+30+97 short:^30+31
+first_battalion ahead:bh17>124>06 behind:73>124+05 danger:124+12>18
+lantern_fleet 110:110+138+06 thin:97>18>138 dry:32>27>48
+second_sunrise grave:122>69>126 loaded:69>122>42 dry:42>32>06
+painted_current 130:130+29+15+19 wide:15+19+24 behind:19+05/63
+silent_calendar thin:126>137>18 loaded:69>137>71 rich:71>97>126
+empty_cathedral 136:136+124+12 danger:33>50>124 crowded:02/136+124
+last_bell behind:127>123>50 early:97>124+141 short:123>127>18
+paper_trail loaded:08+03>32 early:131>75>32 short:125+03
+storm_dice 134:134+120+23+109 crowded:^109+23 danger:79>18>23
+clockwork_orchard danger:33>46+141 short:46>bh25+05 early:46+106
+copper_foundry 38:38+05>110 behind:73>124+05 dry:32>27>110
+harbor_patrol crowded:^30+50+16 thin:18>50>31 39:39+30+31
+ink_and_steel 46:46+03>bh25 dry:40>32>27 short:75>32>03
+island_relay 86:86+48+40+120 loaded:48>86+40 dry:40>27>32
+border_toll 109:109+36+97 crowded:^30+50+16 thin:97>18>36
+highland_chorus 19:19+57+bh05+15 wide:15+19+57 behind:19+05/15
 iron_orchard 11:11+18+16 wide:68>11+18 short:124/11
 grey_tide danger:35+12>64 35:35+22+05>64 short:35>64>47
 blind_crossing thin:126>137>47 crowded:16>61>126 dry:32>47

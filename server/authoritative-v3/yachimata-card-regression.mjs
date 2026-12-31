@@ -64,6 +64,8 @@ const set=(s,p,id,c=0)=>act(s,p,'SET_CARD',{cardIid:s.players[p].hand.find(c=>c.
  s.statuses.push({type:'TIMED_PLAYER_STATUS',statusId:'marine',sourceIid:'opponent-source',sourceController:1,playerIndex:0,statusType:'SUPPORTER_EFFECTS_BLOCKED',activeFromTurn:1,remainingTargetTurns:1});
  const consolidate=legalCommandTemplates(s,0).find(c=>c.type==='CONSOLIDATE_CARD'&&c.payload.cardIid===s.players[0].hand.find(c=>c.id==='132').iid);assert(consolidate);
  s=act(s,0,consolidate.type,consolidate.payload);assert.equal(s.pendingPrompt.title,'Magic Steak');
+ const kept=act(structuredClone(s),0,'ANSWER_PROMPT',{promptId:s.pendingPrompt.promptId,choice:'healOnly'});
+ assert(kept.statuses.some(x=>x.statusId==='marine'));assert.equal(kept.moralePressure.morale[0],128);
  s=act(s,0,'ANSWER_PROMPT',{promptId:s.pendingPrompt.promptId,choice:s.pendingPrompt.options[0].value});
  assert(!s.statuses.some(x=>x.statusId==='marine'));assert.equal(s.moralePressure.morale[0],128);
 }

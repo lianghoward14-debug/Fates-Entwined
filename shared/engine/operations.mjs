@@ -113,6 +113,7 @@ function applyHandArrivalModifiers(ctx, playerIndex, card){
   }
   const pending = ctx.state.statuses.find(status=>
     status?.type === 'NEXT_CHARACTER_HAND_ARRIVAL'
+    && (!ctx.state.fourPlayer || status.seatId==null || status.seatId===ctx.state.fourPlayer.boundSeats[playerIndex])
     && Number(status.playerIndex) === playerIndex
   );
   if(!pending) return;
@@ -294,6 +295,7 @@ function drawCards(ctx, operation){
     const erbsSources = boardEntries(ctx.state).filter(entry=>
       controllerOf(entry.card) === playerIndex
       && runtimeRuleId(entry.card) === '40'
+      && (!ctx.state.fourPlayer || entry.card.seatId==null || entry.card.seatId===ctx.state.fourPlayer.boundSeats[playerIndex])
       && (entry.card.statuses || []).includes('NEXT_DRAW_GAINS_6')
     );
     for(const source of erbsSources){
@@ -353,6 +355,7 @@ function setCard(ctx, operation){
   const defenseInDepthStatus = settingPrintedSupporter
     ? ctx.state.statuses.find(status=>
         status?.type === 'NEXT_SUPPORTER_SET_EXEMPT'
+        && (!ctx.state.fourPlayer || status.seatId==null || status.seatId===(ctx.state.fourPlayer.armyOrdersPayerSeat ?? ctx.state.fourPlayer.boundSeats[playerIndex]))
         && Number(status.playerIndex) === playerIndex
         && Number(status.remaining || 0) > 0
       )
@@ -1437,7 +1440,7 @@ function createMatchStatus(ctx, operation){
       )
     : [];
   const sourceUse = Math.max(1, Number(sourceEntry?.card?.counters?.effectUses || 1));
-  const personalSeat=ctx.state.fourPlayer && ['FORT_CALVIN_WATCHER','PERMANENT_DRAW_PHASE_LOCK'].includes(type)?ctx.state.fourPlayer.boundSeats[playerIndex]:null;
+  const personalSeat=ctx.state.fourPlayer && ['FORT_CALVIN_WATCHER','PERMANENT_DRAW_PHASE_LOCK','NEXT_SUPPORTER_SET_EXEMPT','NEXT_CHARACTER_HAND_ARRIVAL'].includes(type)?ctx.state.fourPlayer.boundSeats[playerIndex]:null;
   const statusId = String(input.statusId || (
     type === 'NEXT_CHARACTER_HAND_ARRIVAL'
       ? `rule:${type.toLowerCase()}:p${playerIndex}`

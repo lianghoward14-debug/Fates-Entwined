@@ -1,6 +1,6 @@
 /* Seats own private cards and personal limits. Sides own the battlefield. */
 export const FOUR_PLAYER_MODE = 'headmasters-challenge';
-export const SEAT_PLAYER_FIELDS = ['id','name','photoURL','rankElo','hand','deck','discard','limbo','originalDeck','flowerPickingEligible'];
+export const SEAT_PLAYER_FIELDS = ['id','name','photoURL','rankElo','hand','deck','discard','limbo','originalDeck','flowerPickingEligible','polishDeckSetTurn'];
 export const SEAT_COUNTER_FIELDS = ['supportersSetThisTurn','supportersSetForCapThisTurn','extraSupportersThisTurn','queuedExtraSupporters','supportCompanyUses','callToArmsOfferCounts'];
 
 export function seatSide(seat){
@@ -14,10 +14,18 @@ export function seatForPlayer(state, playerId){
   return state.fourPlayer?.seats.findIndex(seat=>seat.kind!=='empty' && seat.playerId === String(playerId)) ?? -1;
 }
 
+function copySeatFields(target,source){
+  for(const key of SEAT_PLAYER_FIELDS){
+    // Optional fields like polishDeckSetTurn are absent until the first use.
+    if(source[key]===undefined)delete target[key];
+    else target[key]=source[key];
+  }
+}
+
 export function saveBoundSeat(state, side){
   if(!state.fourPlayer) return;
   const seat=state.fourPlayer.seats[state.fourPlayer.boundSeats[side]];
-  for(const key of SEAT_PLAYER_FIELDS) seat.player[key]=state.players[side][key];
+  copySeatFields(seat.player,state.players[side]);
   // Pre-offer-index snapshots have no counter array. Restore it lazily
   // on the working state, after recovery has verified the saved hash.
   state.callToArmsOfferCounts ??= state.fourPlayer.boundSeats.map(id=>
@@ -30,7 +38,7 @@ export function bindSeat(state, seatId){
   const side=seatSide(seatId),seat=state.fourPlayer.seats[seatId];
   if(state.fourPlayer.boundSeats[side]===seatId) return side;
   saveBoundSeat(state,side);
-  for(const key of SEAT_PLAYER_FIELDS) state.players[side][key]=seat.player[key];
+  copySeatFields(state.players[side],seat.player);
   for(const key of SEAT_COUNTER_FIELDS) state[key][side]=seat.counters[key] || 0;
   state.fourPlayer.boundSeats[side]=seatId;
   return side;

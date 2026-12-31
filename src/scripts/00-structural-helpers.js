@@ -1140,6 +1140,7 @@ function getSupportReinforcementValue(card) {
 
 function activateUsMarinesSuppressionEffect(player, opponent, options) {
   options = options || {};
+  if(!options.silent && typeof playSfx==='function') playSfx('marinesBurst');
   G.oppSuppressedNextTurn = true;
   G.suppressTarget = opponent;
   if (!options.silent && typeof toast === 'function') toast('Opponent Supporter effects suppressed now and through their next turn!');

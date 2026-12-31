@@ -10430,11 +10430,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
       (G.board || []).forEach(function(zone, tz){
         (zone || []).forEach(function(row, tr){
           (row || []).forEach(function(fieldCard, tc){
-            if(!fieldCard || fieldCard.owner !== cp || String(fieldCard.id || '') === '76') return;
-            const validSupporter = typeof isCardSupporterForRules === 'function'
-              ? isCardSupporterForRules(fieldCard, cp)
-              : fieldCard.type === 'Supporter';
-            if(validSupporter) supporters.push({card:fieldCard, z:tz, r:tr, c:tc});
+            if(canJakeEat(fieldCard,tz,tr,cp)) supporters.push({card:fieldCard, z:tz, r:tr, c:tc});
           });
         });
       });
@@ -10454,7 +10450,7 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
           const spent = chosen && chosen[0];
           if(!spent || !spent.card){resolve();return;}
           const liveSpent = G.board?.[spent.z]?.[spent.r]?.[spent.c] || null;
-          if(!liveSpent || (spent.card.iid && liveSpent.iid !== spent.card.iid) || liveSpent.owner !== cp){
+          if(!liveSpent || (spent.card.iid && liveSpent.iid !== spent.card.iid) || !canJakeEat(liveSpent,spent.z,spent.r,cp)){
             toast('That Supporter is no longer on the field.');
             resolve();
             return;
@@ -10689,6 +10685,12 @@ const MANUAL_EFFECT_BLOCKED_CARD_IDS = new Set([
 
 // Player-timed/repeatable actions remain buttons even when ordinary when-set
 // effects are configured to resolve automatically.  In particular,
+function canJakeEat(card,z,r,player){
+  if(!card || card.owner!==player || String(card.id)==='76')return false;
+  if((String(card.id)==='62' || card.berkeleyHomeless) && getSquareRowOwner(z,r)===1-player)return false;
+  return typeof isCardSupporterForRules==='function' ? isCardSupporterForRules(card,player) : card.type==='Supporter';
+}
+
 // Christopher Erbs chooses when to arm the *next* draw; setting him is not the
 // activation decision.
 function canUseManualCharacterEffect(card) {
@@ -10713,7 +10715,7 @@ function canUseManualCharacterEffect(card) {
   if(id === '105') return card.effectUsedInitial !== true;
   if(id === '107') return Number(card.counters?.effectUses || card._anneEffectUses || 0) < 2+(isLandscapeActive('igb18') && !card._wodnyExtraUseSpent ? 1 : 0);
   if(id === '40') {
-    const armed = Array.isArray(G.erbsActive) ? G.erbsActive[card.owner] : G.erbsActive;
+    const armed = !G._onlineRoomCode && (Array.isArray(G.erbsActive) ? G.erbsActive[card.owner] : G.erbsActive);
     return Number(card.usesLeft || 0) > 0 && !armed
       && !(Array.isArray(card.statuses) && card.statuses.includes('NEXT_DRAW_GAINS_6'));
   }
@@ -10722,7 +10724,7 @@ function canUseManualCharacterEffect(card) {
       && card.effectUsedThisTurn !== true;
   }
   if(id === 'bh16') return Number(card.usesLeft == null ? 2 : card.usesLeft) > 0;
-  if(id === '38') return card.effectUsedThisTurn !== true;
+  if(id === '38') return !card.effectUsedThisTurn && G.board.some((zone,z)=>zone.some((row,r)=>row.some(c=>canJakeEat(c,z,r,card.owner))));
   if(id==='134')return !card.faceDown && card.counters?.gatchaCounters>=2;
   if(id === 'bh01') return !hasAnickaVoyagerMovedThisTurn(card);
   if(id === '120') return Number(card.counters?.effectUses||0)<2+(isLandscapeActive('igb18') && !card.counters?.wodnyExtraUseSpent ? 1 : 0);
@@ -13478,7 +13480,7 @@ function beginHavanoDeployment(reaction, owner) {
     if(!options.length) {
       const resultWord = reaction.resolutionMode === 'suppressed' ? 'SUPPRESSED' : 'NEGATED';
       toast('Havano Citizen '+resultWord.toLowerCase()+' the effect and remains in hand because no square is open.');
-      playSfx(reaction.resolutionMode === 'suppressed' ? 'effectSuppressed' : 'effectNegated');
+      playSfx('havanoParry');
       if(typeof showEffectNegatedBanner === 'function') showEffectNegatedBanner('EFFECT ' + resultWord + ' by Havano Citizen');
       else showBlockedAnimation(resultWord + ' by Havano Citizen!');
       renderEffectResolutionForPlayer(owner, {hand:true});
@@ -13538,7 +13540,7 @@ function handleHavanoDeployClick(z,r,c) {
     G.placing = false;
     clearPlaceHighlights();
     toast('Havano Citizen deployed to Zone '+(z+1)+'!');
-    playSfx(dep.resolutionMode === 'suppressed' ? 'effectSuppressed' : 'effectNegated');
+    playSfx('havanoParry');
     const resultWord = dep.resolutionMode === 'suppressed' ? 'SUPPRESSED' : 'NEGATED';
     if(typeof showEffectNegatedBanner === 'function') showEffectNegatedBanner('EFFECT ' + resultWord + ' by Havano Citizen');
     else showBlockedAnimation(resultWord + ' by Havano Citizen!');

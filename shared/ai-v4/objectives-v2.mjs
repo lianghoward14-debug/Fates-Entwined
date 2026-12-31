@@ -2,6 +2,28 @@
 // + shares the anchor's zone, / opens a second zone, ~ is orthogonal,
 // ! requires the safe row, ^ contests enemy concentration, * activates.
 const rows=`
+sun_dial draw bh02+40*40>27 68 32,73,124 124,32 15
+silent_majority battery bh08+67+18 06 79,12,18 67,13 15
+high_water_mark amplify bh15+22 06 05,40,27 40,32 16
+three_lanterns chorus 15+19 29 bh12,44,18 19,44 15
+night_ferry bird 138+110 06 97,50,73 110,50 15
+open_season ambush 39+30 06 10,16,31 10,97 18
+first_battalion vanguard 124>bh17 06 05,12,18 124,73 14
+lantern_fleet fleet 110+138 48 32,97,18 110,73 15
+second_sunrise revive 126>122 06 42,69,32 124,73 16
+painted_current affiliation 130+15 68 19,29,63 15,19 14
+silent_calendar freeze 126>137 13 71,97,18 56,71 16
+empty_cathedral space 136+124 08 12,33,50 124,02 16
+last_bell rewind 127 06 123,50,18 124,97 22
+paper_trail investigation 08 27 03,131,75 131,32 18
+storm_dice charge 134+23 68 120,109,18 109,79 15
+clockwork_orchard clock 46+106 06 33,141,bh25 46,05 13
+copper_foundry foundry 110+38*38 06 05,97,18 124,73 16
+harbor_patrol raid 30+50 13 39,16,18 31,18 18
+ink_and_steel ink 40*40>27 48 03,46,bh25 46,05 15
+island_relay relay 86+48 06 40,120,32 40,27 16
+border_toll tax ^109+36 06 97,50,16 30,18 15
+highland_chorus amplifyAura 19+57 68 15,bh05,24 15,19 16
 iron_orchard split 124/11 68 18,16 73,124 12
 grey_tide blade 35+22>64 06 05,12,47 35,47 14
 blind_crossing freeze 126>137 06 61,16,47 61,32 14

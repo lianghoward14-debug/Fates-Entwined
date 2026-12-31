@@ -22,6 +22,13 @@ export function snapshot(game,definitions,matchId,revision){
    gameSettings:{healthPressureSeals:true,zoneControlRework:true,expandedContestedRow:true,zoneLayout444:game.board[0][0].length===4}});
  s.revision=revision;s.turn=game.turn;s.maxTurns=game.maxTurns||24;
  s.board=game.board.map(zone=>zone.map(row=>row.map(card)));
+ // Last Bell needs the opponent's previous board to evaluate a rewind.
+ // Never infer a gain from a snapshot containing concealed enemy cards.
+ if(game._boardTurnStartSnapshots){
+   s.boardTurnStartSnapshots=game._boardTurnStartSnapshots.map((snap,i)=>
+     !snap||i!==p&&snap.cards.some(e=>e.card.faceDown)?null:
+       {turn:snap.turn,cards:snap.cards.map(e=>({...e,card:card(e.card)}))});
+ }
  for(const [i,side] of s.players.entries()){
    const player=game.players[i];
    for(const pile of ['deck','hand','discard'])side[pile]=player[pile].map(card);
@@ -112,6 +119,24 @@ import {objectives} from '../../shared/ai-v4/objectives-v2.mjs';
 import {resolveDeck} from '../../shared/ai-v4/runtime.mjs';
 import {sampleWorld} from '../../shared/ai/belief.mjs';
 
+// The live board resolves tutor prompts outside the simulation worker.
+export function searchOrder(game,strategy,kind){
+ const plan=objectives.get(strategy);
+ if(!plan)return [];
+ const p=game.aiPlayer,side=game.players[p];
+ const field=game.board.flat(2).filter(c=>c&&!c.faceDown&&(c.controller??c.owner)===p);
+ const held=new Set(side.hand.map(c=>c.id)),built=new Set(field.map(c=>c.id));
+ const fuel=field.reduce((n,c)=>n+(c.type==='Supporter'?(c.id==='09'?2:1):0),0);
+ const main=plan.steps.filter(x=>x.link!=='*').map(x=>x.id);
+ const special=kind==='lina'?({
+   paper_trail:['125','03'],empty_cathedral:['136','124'],silent_calendar:['137','126'],
+   copper_foundry:['38','124'],second_sunrise:['124','126']
+ }[plan.name]||[]):[];
+ const supply=side.hand.some(c=>c.cost>fuel)?['09','74','73']:[];
+ const follow=game.turn>plan.until&&!built.has(main[0])?plan.exit:plan.follow;
+ const targets=[...special,...supply,...main,...follow,...plan.exit,'09','74','60','28'];
+ return [...new Set(targets)].sort((a,b)=>Number(held.has(a)||built.has(a))-Number(held.has(b)||built.has(b)));
+}
 function livePrior(game,definitions){
  const p=game.aiPlayer;
  const s=sampleWorld(snapshot(game,definitions,'live-options',0),p);
@@ -124,13 +149,13 @@ export function rankRecruits(game,definitions,offers,ability){
  const rank=createSupportCompanyPrior(s,p,who.traits);
  const strategy=resolveDeck(s.players[p]).baseStrategy;
  const plan=objectives.get(strategy);
- const wants=strategy==='ai_zsofias_patience'?['64','12']:plan?.follow||[];
+ const wants=strategy==='ai_zsofias_patience'?['64','12']:plan?searchOrder(game,strategy,'call').slice(0,5):[];
  const hand=s.players[p].hand;
  return offers.filter(x=>x.card).map(o=>{
    const id=o.card.id;
    const score=rank({type:'SUPPORT_COMPANY',payload:{ability,category:o.category,cardId:id}});
    // Every rank seeks deck targets. Beginners favor printed Fate on other offers.
-   const bonus=wants.includes(id)&&!hand.some(c=>c.id===id) ? 12 : tier<2 ? Math.min(16,Math.max(0,Number(o.card.fate)||0))*(2-tier)
+   const bonus=wants.includes(id)&&!hand.some(c=>c.id===id) ? 18-3*wants.indexOf(id) : tier<2 ? Math.min(16,Math.max(0,Number(o.card.fate)||0))*(2-tier)
      : 0;
    return {...o,score:score+bonus};
  }).sort((a,b)=>b.score-a.score);

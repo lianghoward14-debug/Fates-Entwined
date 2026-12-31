@@ -447,8 +447,9 @@ assert(aiSource.includes('eventideCount < 3 || (swing === 0 && eventideCount < 5
 assert(aiSource.includes("if(!resolvedOpp._deckStrategy && Array.isArray(resolvedOpp.deck)"), 'monthly and persisted AI decks should recover their built-in pilot by deck signature');
 const activePool = vm.runInNewContext(challengerSource.slice(challengerSource.indexOf('function isAIDeckEnabled('),
   challengerSource.indexOf('let _challengerAssetWarmupStarted')) + '\ngetAIDeckPoolForOpponent()', {AI_ONLY_RANDOM_DECKS:decks});
-assert.equal(activePool.length, 82);
-assert(activePool.every(d=>['league','public'].includes(d.pilot) && d.enabled!==false));
+assert.equal(activePool.length, 60);
+assert.equal(activePool.filter(d=>d.ids.includes('35')).length,1);
+assert(activePool.every(d=>d.matchmaking===true && d.enabled!==false));
 assert.deepStrictEqual(Array.from(activePool,d=>d.id),Array.from(require('./fate-deck-catalog').getDeckCatalog().opponentDecks,d=>d.id));
 
 console.log('AI custom deck pool smoke test passed.');

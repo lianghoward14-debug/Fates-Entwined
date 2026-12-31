@@ -29,6 +29,7 @@ export async function open(pool){
     styles.onerror=()=>reject(new Error('Companion styles unavailable'));
   });
   document.body.append(host);
+  window.FateI18n?.watchScreen(root);
   try{await ready}catch(error){host.remove();throw error}
   const main=root.querySelector('main'),panel=root.querySelector('aside');
   let s=start(),deadline=0,history=[],submit,notice='',saved=true;

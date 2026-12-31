@@ -41,7 +41,7 @@
 
   window.showMagicSteakPicker=(options,select)=>{
     const groups=[0,1].map(player=>`<section class="tanaka-side"><h3>${esc(G.players[player]?.name||'Player '+(player+1))}</h3><div>${options.filter(o=>Number(o.playerIndex)===player).map(o=>`<button type="button" class="tanaka-status" data-status="${esc(o.value)}"><span class="tanaka-status-icon">${icon(o.type)}</span><span><strong>${esc(o.label)}</strong><small>${esc(o.description||'Clear this active status effect.')}</small></span><span aria-hidden="true">↗</span></button>`).join('')||'<p class="tanaka-empty">No active status effects</p>'}</div></section>`).join('');
-    showModal('Magic Steak',`<section class="tanaka-picker"><header><img src="pfp/card-132-portrait.png?v=20261211" alt="Chef Tanaka"><div><span>CHEF TANAKA</span><h2>Magic Steak</h2><p>Remove a status effect · Recover <strong>28 Morale</strong></p></div></header><div class="tanaka-status-columns">${groups}</div></section>`,[],{immediate:true});
+    showModal('Magic Steak',`<section class="tanaka-picker"><header><img src="pfp/card-132-portrait.png?v=20261211" alt="Chef Tanaka"><div><span>CHEF TANAKA</span><h2>Magic Steak</h2><p>Recover <strong>28 Morale</strong>. You may also remove one status effect.</p></div></header><div class="tanaka-status-columns">${groups}</div>${options.some(o=>o.value==="healOnly")?'<button type="button" class="tanaka-status" data-status="healOnly" style="margin-top:16px;justify-content:center;border-color:#bca163"><strong>Recover 28 Morale only</strong></button>':""}</section>`,[],{immediate:true});
     document.querySelectorAll('.tanaka-status').forEach(button=>button.onclick=()=>{playSfx('cardSelect');closeModal();select(button.dataset.status);});
   };
   function localChoices(viewer){
@@ -278,8 +278,8 @@
       else if(G.aiEnabled&&G.aiPlayer===player){
         const harmful=/Time Stop|Poop Throw|Suppressed|Semper|Poison|Bloat|Watcher|Penalty|Locked|Artillery|Taklamakan/i;
         choices.sort((a,b)=>Number((b.playerIndex===player)===harmful.test(b.label))-Number((a.playerIndex===player)===harmful.test(a.label)));
-        apply(choices[0].value);
-      }else await new Promise(resolve=>window.showMagicSteakPicker(choices,value=>{apply(value);resolve();}));
+        apply(choices[0].playerIndex===player===harmful.test(choices[0].label)?choices[0].value:null);
+      }else await new Promise(resolve=>window.showMagicSteakPicker([...choices,{value:"healOnly"}],value=>{apply(value);resolve();}));
     }
     refreshStatusEffectsNow();renderGame({hand:true,piles:true,topbar:true});
   };

@@ -4,6 +4,8 @@ import {specialist,settle} from './specialist.mjs';
 import {objectives} from './objectives-v2.mjs';
 import {patience} from './patience.mjs';
 import {general,primary} from './hybrid.mjs';
+import {sampleWorld} from '../ai/belief.mjs';
+import {step} from './prove.mjs';
 
 // One instance per player and match. Supply the resolved deck, never infer
 // a personality from its strategy. Pass the picker's legal moves unchanged.
@@ -31,6 +33,17 @@ export function rivalPolicy(ai,deck,trace={comparisons:0,forecasts:0,changes:0})
    return general(moves,state,p,trace,'carry',undefined,'seek',false);
  }
  function choose(moves,state,p){
+   // Boleslaw copies a random resolved effect. Check every distinct possibility
+   // against public information without peeking at the match's random seed.
+   const copy=moves.find(c=>c.type==='ACTIVATE_EFFECT'&&c.cardId==='86');
+   if(copy){
+     const world=sampleWorld(state,p,0);
+     const history=new Map((world.successfulWhenSetHistory||[]).map(h=>[h.cardId,h]));
+     if(!history.size||[...history.values()].some(h=>!step({...world,successfulWhenSetHistory:[h]},p,copy))){
+       const other=moves.filter(c=>c.type!=='ACTIVATE_EFFECT'||c.cardId!=='86');
+       if(other.length)moves=other;
+     }
+   }
    // Every rank runs the deck plan first. Only compare the options it releases.
    const normal=allowed=>tacticalChoice(allowed,state,p);
    if(deck.baseStrategy==='ai_zsofias_patience')return patience(state,p,moves,trace,normal);

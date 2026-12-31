@@ -252,7 +252,7 @@ export class AuthoritativeRoomActor {
     this.state = result.state;
     const broadcasts = participants(this.state).flatMap((_player, playerIndex)=>this.state.fourPlayer?.seats[playerIndex]?.kind==='empty'?[]:[{
       playerId:_player.id,
-      message:this.#acceptedMessage(result, playerIndex)
+      message:playerIndex===actorIndex ? actorResponse : this.#acceptedMessage(result, playerIndex)
     }]);
     return {response:actorResponse, broadcasts, idempotentReplay:false};
   }

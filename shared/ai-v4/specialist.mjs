@@ -5,16 +5,18 @@ import {adaptive} from './adaptive.mjs';
 import {sampleWorld} from '../ai/belief.mjs';
 import {isOktaiConcealed} from '../ai/oktai-concealment.mjs';
 import {createCommandOrderer} from '../ai/ordering.mjs';
-import {aftercare} from './aftercare.mjs';
+import {aftercare,redirect} from './aftercare.mjs';
 import {closing} from './closing.mjs';
 import {landscapeChangeBlockReason} from '../engine/landscapes/runtime.mjs';
+import {effectiveFate} from '../engine/modifiers.mjs';
+import {zoneScore} from '../engine/scoring.mjs';
 
 const pending=new WeakMap();
 const plays=c=>['SET_CARD','SET_CARD_FROM_DECK','CONSOLIDATE_CARD'].includes(c.type)&&!c.payload.faceDown;
 const tutorIds=['07','13','60','68','06','84','29','48','91','08'];
 const triggers=new Set(['05','16','18','31','32','33','47','50','60','64','68','37']);
 const delayed=new Set(['blade','double','draw','convert','boost','shore','formation','chorus','radius','battery','bird','recycle','cascade','census','copy','relocate','revive']);
-const windowOnly=new Set(['recycle','cascade','freeze','revive']);
+const windowOnly=new Set(['recycle','cascade','freeze','revive','ambush','raid']);
 function continued(o,state,p,moves,trace){
  const q=pending.get(trace);
  if(!q)return;
@@ -24,6 +26,18 @@ function continued(o,state,p,moves,trace){
    pending.delete(trace);
    if(delivered(o,q.start,state,p,q.used)){
      m.paid=state.turn;m.anchor=q.used[0];m.members=q.used;
+     // Free deployments and revivals leave the valuable target alongside
+     // its enabler. Route protection and subsequent buffs to the payoff.
+     const payoff={paper_trail:'125',second_sunrise:'124',copper_foundry:'38',
+       lantern_fleet:'138',first_battalion:'bh17'}[o.name];
+     if(payoff){
+       const prior=new Set(own(q.start,p).map(e=>e.card.iid));
+       const target=own(state,p).find(e=>e.card.id===payoff&&!prior.has(e.card.iid));
+       if(target){
+         m.anchor=target.card.iid;
+         m.members=[...new Set([...q.used,m.anchor])];
+       }
+     }
    }else cancel();
    return;
  }
@@ -79,6 +93,24 @@ export function specialist(deck,state,p,commands,trace,normal){
  }
  if(s.pendingPrompt||s.pendingHandLimit){
    const prompt=s.pendingPrompt,src=cards.get(prompt?.sourceIid)?.id;
+   // A free deployment or a copy has a different target from a normal search.
+   const targets={
+     paper_trail:{'08':['125','03']},
+     empty_cathedral:{'08':['136','124']},
+     second_sunrise:{'69':['126','08'],'08':['124','126']},
+     silent_calendar:{'69':['137','126'],'08':['137','126']},
+     copper_foundry:{'08':['38','124']},
+     storm_dice:{'120':['134']},
+     island_relay:{'120':['86','bh01']},
+     highland_chorus:{bh05:['19','57','15']}
+   }[o.name]?.[src];
+   if(targets&&!prompt.ordered){
+     for(const x of targets){
+       const answer=commands.find(c=>c.type==='ANSWER_PROMPT'&&!c.payload.cancel&&
+         (c.payload.selectedIids||[c.payload.selectedIid||c.payload.targetIid]).some(i=>cards.get(i)?.id===x));
+       if(answer&&step(s,p,answer))return answer;
+     }
+   }
    if(prompt&&!prompt.ordered&&tutorIds.includes(src)&&prompt.type==='CARD_SELECTION'){
      const offer=pick(commands.filter(c=>c.type==='ANSWER_PROMPT'&&!c.payload.cancel),c=>{
        const list=(c.payload.selectedIids||[c.payload.selectedIid]).map(i=>cards.get(i)?.id);
@@ -97,16 +129,27 @@ export function specialist(deck,state,p,commands,trace,normal){
    return base(commands);
  }
  const options=commands.filter(plays);
- const place=x=>options.filter(c=>id(c)===x);
+ const place=x=>commands.filter(c=>plays(c)&&id(c)===x);
  const recruit=xs=>xs.map(x=>commands.find(c=>c.type==='SUPPORT_COMPANY'&&c.payload.ability==='call'&&!c.payload.reroll&&c.payload.cardId===x)).find(Boolean);
  const onlyBlocked=blocked&&reserve.some(x=>triggers.has(x));
+ const enemy=own(s,1-p);
+ // Do not spend the rewind to restore enemy losses or erase our own removal.
+ const snapshot=s.boardTurnStartSnapshots?.[1-p];
+ const rewind=o.kind==='rewind'&&snapshot&&
+   enemy.reduce((v,e)=>v+effectiveFate(s,e),0)-
+   snapshot.cards.reduce((v,e)=>v+Number(e.card.currentFate??e.card.fate??0),0);
+ const badWindow=(o.kind==='rewind'&&!(rewind>0))||
+   (o.kind==='clock'&&(s.moralePressure?.morale?.[p]??200)<=5*(s.maxTurns-s.turn)+20)||
+   (o.kind==='freeze'&&!s.players[1-p].hand.length)||
+   (o.kind==='raid'&&!enemy.some(e=>e.r===1))||
+   (o.kind==='investigation'&&!stock('125')&&!side.discard.some(x=>x.id==='125'));
  // Retry after a new turn, a new payment or a change to legal targets.
  // Avoid repeating failed searches while cycling through UI-only actions.
  const fingerprint=[s.turn,s.supportersSetForCapThisTurn?.[p],side.deck.length,side.hand.length,
    s.players[1-p].hand.length,...field.map(e=>e.card.iid),...own(s,1-p).map(e=>e.card.iid)].join('/');
  const reasonable=options.some(c=>id(c)===reserve[0]);
  if(s.turn>=s.maxTurns-2)return close(normal(commands));
- if(!live&&!locked&&!onlyBlocked&&!need.length&&m.retry!==s.turn+1&&s.turn<s.maxTurns&&
+ if(!live&&!locked&&!badWindow&&!onlyBlocked&&!need.length&&m.retry!==s.turn+1&&s.turn<s.maxTurns&&
     reasonable&&m.checked!==fingerprint&&(!m.pivot||(m.failedTurns||0)<4)){
    m.checked=fingerprint;
    m.attempts++;
@@ -121,15 +164,127 @@ export function specialist(deck,state,p,commands,trace,normal){
      return continued(o,state,p,commands,trace);
    }
  }
+ // Re-evaluate after a reaction, changed board, or failed proof. Preserve the
+ // engine while paying and keep irreversible effects for a useful window.
+ // Spend counters only once the payoff is legal. In particular, don't feed
+ // Emerald counters into an unrelated card while the intended engine is absent.
+ const counterEngine=o.kind==='charge'?'134':o.kind==='relay'?'86':null;
+ const engine=counterEngine&&find(counterEngine);
+ const activate=x=>commands.find(c=>c.type==='ACTIVATE_EFFECT'&&
+   cards.get(c.payload.sourceIid||c.payload.cardIid)?.id===x);
+ if(engine){
+   const have=Number(engine.card.counters?.[counterEngine==='134'?'gatchaCounters':'boleslawCounters']||0);
+   const action=have>=2?activate(counterEngine):!blocked&&activate('120');
+   if(action&&step(s,p,action))return action;
+ }
+ if(o.kind==='tax'&&find('36')){
+   const z=find('36').z,action=activate('36');
+   if(action&&zoneScore(s,z,1-p)>0&&step(s,p,action))return action;
+ }
+ const holds=new Set();
+ const zones=new Map();
+ const pile=side.discard;
+ const at=(anchor,...ids)=>{const e=find(anchor);if(e)for(const x of ids)zones.set(x,e.z);};
+ const wait=(...ids)=>ids.forEach(x=>holds.add(x));
+ const available=x=>hand(x)||stock(x);
+ switch(o.name){
+   case 'sun_dial':
+     if(!find('bh02')&&available('bh02')&&side.hand.length>3)wait('27','32');
+     at('bh02','40','32','73');break;
+   case 'silent_majority':
+     if(!find('bh08')&&hand('bh08')&&total>=3)wait('18','67');
+     at('bh08','67','12','18');break;
+   case 'high_water_mark':
+     if(!find('bh15')&&available('bh15'))wait('22','05');
+     at('bh15','22','05');break;
+   case 'three_lanterns':
+     if(hand('15')&&!find('15'))wait('19','bh12');
+     at('15','19','bh12','44');break;
+   case 'night_ferry':
+     if(!find('138')&&hand('138'))wait('110');
+     at('138','110','06','13','27');break;
+   case 'open_season':
+     if(!enemy.length)wait('39','30','31','16');
+     if(!enemy.some(e=>e.r===1))wait('30');break;
+   case 'first_battalion':{
+     const ahead=[0,1,2].reduce((n,z)=>n+zoneScore(s,z,p)-zoneScore(s,z,1-p),0)>0;
+     if(ahead&&hand('bh17')&&!find('bh17'))wait('124');
+     if(!ahead&&hand('124'))wait('bh17');
+     at('124','05','12');break;
+   }
+   case 'lantern_fleet':
+     if(!find('110')&&hand('110'))wait('138');
+     at('138','48','06','27');break;
+   case 'second_sunrise':
+     if(!pile.some(x=>Number(x.baseFate??x.fate)>=8))wait('122');
+     if(stock('124')&&!pile.some(x=>x.id==='124')&&hand('122'))wait('42');break;
+   case 'painted_current':
+     if(hand('130')&&!find('130')&&total>=3)wait('15','19');
+     at('130','15','19','29','28','98','09');break;
+   case 'silent_calendar':
+     if(!pile.some(x=>['126','137'].includes(x.id))||risk)wait('69');
+     if(!s.players[1-p].hand.length)wait('126');break;
+   case 'empty_cathedral':
+     at('136','124','12');break;
+   case 'last_bell':
+     if(!(rewind>=6))wait('127');
+     if(!enemy.some(e=>effectiveFate(s,e)>=6))wait('123');break;
+   case 'paper_trail':
+     if(!find('125')&&available('125'))wait('03');
+     if(hand('08')&&stock('125'))wait('75');
+     at('125','03');break;
+   case 'storm_dice':
+     if(hand('134')&&!find('134'))wait('23','109');
+     at('134','23');break;
+   case 'clockwork_orchard':
+     if(badWindow||s.maxTurns-s.turn<4)wait('106');
+     if(s.turn<18)wait('bh25');
+     at('106','46','141','05');break;
+   case 'copper_foundry':
+     if(hand('110')&&!find('110'))wait('38');
+     at('38','05');break;
+   case 'harbor_patrol':
+     if(!enemy.some(e=>e.r===1))wait('30');
+     if(!enemy.some(e=>e.card.type==='Supporter'))wait('16');break;
+   case 'ink_and_steel':
+     if(!find('40')&&hand('40')&&side.hand.length>2)wait('32','27');
+     if(s.turn<18)wait('bh25');
+     at('46','03','05');break;
+   case 'island_relay':
+     if(!find('86')&&hand('86')&&total>=2)wait('40','48');
+     at('86','40','48');break;
+   case 'border_toll':
+     if(hand('109')&&!find('109')&&s.players[1-p].hand.length>3)wait('36');
+     if(find('109')&&enemy.some(e=>e.z===find('109').z))at('109','36');
+     break;
+   case 'highland_chorus':
+     if(!find('19')&&hand('19'))wait('57');
+     at('19','57','15','bh05');break;
+ }
  const safePayment=c=>!(c.payload.tributeIids||[]).some(i=>m.members?.includes(i));
+ const canWait=!exit&&!risk&&!live&&s.turn<=o.until;
+ const gaps=live?[0,1,2].map(z=>zoneScore(s,z,p)-zoneScore(s,z,1-p)):[];
+ const widen=live&&gaps[anchor.z]>8&&gaps.filter(g=>g>0).length<2;
+ const sparseZone=o.kind==='space'?find('136')?.z:null;
+ const outside=new Set(sparseZone==null?[]:options.filter(c=>c.payload.destination.z!==sparseZone).map(id));
+ const guarded=commands.filter(c=>{
+   if(!plays(c))return true;
+   const x=id(c),z=c.payload.destination.z;
+   if((canWait&&holds.has(x))||(live&&!safePayment(c)))return false;
+   if((canWait||live&&!risk&&!widen)&&zones.has(x)&&zones.get(x)!==z)return false;
+   if(sparseZone===z&&cards.get(c.payload.cardIid)?.type==='Supporter'&&outside.has(x))return false;
+   return true;
+ });
+ if(guarded.length&&(guarded.some(plays)||guarded.some(c=>c.type==='END_TURN')))commands=guarded;
  if(live){
-   const choice=aftercare(o,s,p,m,options,rank,blocked);
-   if(choice){m.followed=(m.followed||0)+1;return close(choice);}
-   if(risk)return close(base(commands));
+   const finish=c=>close(widen?redirect(o,s,p,commands,c,gaps,rank):c);
+   const choice=aftercare(o,s,p,m,commands.filter(plays),rank,blocked);
+   if(choice){m.followed=(m.followed||0)+1;return finish(choice);}
+   if(risk)return finish(base(commands));
    const call=recruit(o.follow.filter(x=>!hand(x)));
    if(call)return call;
    const safe=commands.filter(safePayment);
-   return close(base(safe.length?safe:commands));
+   return finish(base(safe.length?safe:commands));
  }
  if(exit){
    if(!m.pivot)m.pivot=s.turn;
@@ -149,6 +304,12 @@ export function specialist(deck,state,p,commands,trace,normal){
  const committed=reserve.filter(hand);
  const save=new Set(committed.filter(x=>x!==first||windowOnly.has(o.kind)||!canResume(o)&&committed.length>1||
    delayed.has(o.kind)&&committed.length>=2&&s.turn<=o.until-4&&!['35','46','124','138','bh02','15'].includes(x)));
+ // Don't wait for a relocation when the opponent already put a valuable
+ // target in the contested row. The next turn may close this window.
+ if(['ambush','raid'].includes(o.kind)&&enemy.some(e=>e.r===1&&effectiveFate(s,e)>=6)){
+   const hit=pick(place('30').filter(c=>enemy.some(e=>e.r===1&&e.z===c.payload.destination.z&&effectiveFate(s,e)>=6)));
+   if(hit&&step(s,p,hit))return hit;
+ }
  if(m.held>=10&&!windowOnly.has(o.kind))save.clear();
  // Protect the next payment only while the complete line is in hand.
  // The proof above still tries discounted and alternative legal costs first.
@@ -160,7 +321,9 @@ export function specialist(deck,state,p,commands,trace,normal){
    const wantedCard=side.deck.find(c=>c.id===need[0]);
    if(wantedCard){
      const tutors=[...(wantedCard.rarity==='star'?['27']:[]),o.tutor,'84','06','68','60','13'];
-     const allowed=x=>x==='68'?wantedCard.type==='Coordinator'&&wantedCard.rarity!=='star':
+     const allowed=x=>x==='29'?wantedCard.affiliation==='third_great_war':
+       x==='48'?wantedCard.affiliation==='expanded_worlds':x==='08'?wantedCard.affiliation==='reality':
+       x==='68'?wantedCard.type==='Coordinator'&&wantedCard.rarity!=='star':
        ['60','13'].includes(x)?wantedCard.type==='Supporter':x==='06'?wantedCard.rarity!=='star':true;
      for(const x of tutors){
        if(!allowed(x)||core.includes(x)||x==='27'&&side.deck.length<3)continue;

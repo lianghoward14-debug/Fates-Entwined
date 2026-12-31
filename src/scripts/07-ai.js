@@ -300,7 +300,8 @@ async function runAITurn() {
       if(moves.length===0) break;
 
       aiClearZoneScoreCache();
-      const {chooseLiveMove}=await import('./live-rival.mjs');
+      const {chooseLiveMove,searchOrder}=await import('./live-rival.mjs');
+      rivalSearchOrder=searchOrder;
       if(window.FATE_MATCH_EPOCH!==matchEpoch)return;
       const bestMove=await chooseLiveMove(G,moves,window.getFateCardDefinitions(),matchEpoch);
       if(window.FATE_MATCH_EPOCH!==matchEpoch)return;
@@ -1109,9 +1110,12 @@ function aiReinforcementPlan(deckId){
   return ['reinforcement','formation','league'].includes(deck?.pilot) ? deck : null;
 }
 
+let rivalSearchOrder;
 function aiDeckSearchPriority(deckId, kind) {
   const deck=aiReinforcementPlan(deckId);
   if(deck && !G._expedition){
+    const priorities=rivalSearchOrder?.(G,deckId,kind);
+    if(priorities?.length)return priorities;
     const held=new Set(G.players[G.aiPlayer].hand.map(c=>c.id));
     const order=[deck.faceCardId,...deck.displayCardIds,'09','74','60','28'];
     if(deck.pilot==='formation' || deck.pilot==='league'){
@@ -4245,6 +4249,11 @@ async function aiTriggerWhenSet(inst, z, r, c) {
         const value=card=>(Number(card?.fate)||0)*2+(Number(card?.cost)||0)*3+(card?.type==='Supporter'?2:7)+(G._expedition?.plan?.lead===card.id?100:0);
         return value(a)-value(b);
       }).slice(0,2);
+      if(['ai_second_sunrise','ai_north_star'].includes(G._selectedAI?._deckStrategy)
+         &&G.players[cp].hand.some(x=>x.id==='122')&&!G.players[cp].discard.some(x=>x.id==='124')){
+        const pony=deck.find(x=>x.id==='124');
+        if(pony&&!chosen.includes(pony))chosen[0]=pony;
+      }
       for(const card of chosen){const index=deck.findIndex(item=>item.iid===card.iid);if(index>=0)fatePushDiscard(cp,deck.splice(index,1)[0]);}
       const hand=targetSeat.hand;
       for(let i=0;i<2&&hand.length;i++){
@@ -5633,8 +5642,8 @@ function aiJakeSacrifice(card,cp){
   if(card.effectUsedThisTurn) return null;
   const supporters = [];
   (G.board || []).forEach((zone,z)=>zone.forEach((row,r)=>row.forEach((fieldCard,c)=>{
-    if(!fieldCard || fieldCard===card || window.isFourPlayerAIProtected?.(fieldCard) || getEffectiveFate(fieldCard,z)>=4 || fieldCard.owner !== cp || String(fieldCard.id || '') === '76') return;
-    if(typeof isCardSupporterForRules === 'function' ? isCardSupporterForRules(fieldCard, cp) : fieldCard.type === 'Supporter') supporters.push({card:fieldCard,z,r,c});
+    if(!fieldCard || fieldCard===card || window.isFourPlayerAIProtected?.(fieldCard) || getEffectiveFate(fieldCard,z)>=4 || !canJakeEat(fieldCard,z,r,cp)) return;
+    supporters.push({card:fieldCard,z,r,c});
   })));
   if(!supporters.length) return null;
   if(G._expedition?.plan?.pattern==='feed' && supporters.length===1 && supporters[0].card.id==='09'

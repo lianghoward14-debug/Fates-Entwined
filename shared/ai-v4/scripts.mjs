@@ -2,6 +2,28 @@
 // acquisitions. + same zone as first, ~ adjacent to prior, / second zone,
 // ! safe row, ^ opponent concentration, > unrestricted. See director.mjs.
 const lines=`
+sun_dial bh02+40>27 73>124/32 bh02 40 27 68
+silent_majority bh08+67+18+12 13>79>18 bh08 67 79 18
+high_water_mark bh15+22+05 40>32>27 bh15 22 05 40
+three_lanterns 15+bh12~19~44 29>19+18 15 19 bh12 44
+night_ferry 138+110+06 13>97>50 138 110 97 06
+open_season 39+30+10 ^10+31+16 39 30 10 16
+first_battalion 124>bh17>06 73>124+05+12 124 bh17 73 12
+lantern_fleet 110+138+48 97>18>32 110 138 48 97
+second_sunrise 126>122 73>124>42 126 122 124 69
+painted_current 130+15+19+29 15+19+63 130 15 19 68
+silent_calendar 126>137>97 13>71>18 126 137 71 69
+empty_cathedral !136+124+12 02/124>33 136 124 08 12
+last_bell 97>127>123 124+141>18 127 123 124 50
+paper_trail 08+03 131>75>32 08 125 03 131
+storm_dice 134+23+109 68>23+06 134 120 23 109
+clockwork_orchard 46+106+141 46+05>33 46 106 141 33
+copper_foundry 110+38+05 73>124+18 110 38 05 124
+harbor_patrol ^30+50>18 39+31+16 30 50 39 16
+ink_and_steel 40>27>75 46+05+03 40 27 46 03
+island_relay 86+48+40 40>32>27 86 48 120 40
+border_toll ^109+36+97 30+50>16 109 36 97 30
+highland_chorus 19+57+15+bh05 15+19+05 19 57 15 bh05
 iron_orchard 73>124/11 68>11+18 124 11 68 73
 grey_tide 73>35+05+22+12 35>64>47 35 73 22 64
 blind_crossing 61>126>137 ^16>47>32 61 126 137 60

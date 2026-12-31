@@ -30,6 +30,21 @@ export function delivered(o,start,s,p,instances){
  const denial=s.players[1-p].hand.length<start.players[1-p].hand.length;
  const suppressed=status(s,1-p,'SUPPORTER_EFFECTS_BLOCKED');
  switch(o.kind){
+ case 'amplify':return active(a)&&fate(a)>=initial+6;
+ case 'ambush':return lost&&a.z===b.z&&before.some(e=>e.z!==a.z&&!other.some(x=>x.card.iid===e.card.iid));
+ case 'vanguard':return active(b)&&[0,1,2].reduce((n,z)=>n+zoneScore(s,z,p)-zoneScore(s,z,1-p),0)>0;
+ case 'fleet':return active(b)&&count(s,p,'token-fish')>count(start,p,'token-fish');
+ case 'affiliation':return active(a)&&fate(a)>initial&&a.z===b.z;
+ case 'space':return active(a)&&fate(a)>=initial+9&&a.z===b.z;
+ case 'rewind':return lost&&[0,1,2].reduce((n,z)=>n+zoneScore(start,z,1-p)-zoneScore(s,z,1-p),0)>0;
+ case 'investigation':return f.some(x=>x.card.id==='125'&&!own(start,p).some(y=>y.card.iid===x.card.iid)&&fate(x)>0);
+ case 'charge':return Number(a.card.counters?.gatchaCounters)>Number(old?.card.counters?.gatchaCounters||0);
+ case 'clock':return active(a)&&active(b)&&a.z===b.z&&s.maxTurns-s.turn>=3;
+ case 'foundry':return fate(b)>=Number(b.card.baseFate??b.card.fate)+4&&count(s,p,'token-fish')>count(start,p,'token-fish');
+ case 'raid':return lost&&status(s,1-p,'ZONE_ACTIONS_BLOCKED');
+ case 'ink':return s.players[p].hand.some(x=>Number(x.currentFate)>=Number(x.baseFate??x.fate)+7&&!start.players[p].hand.some(y=>y.iid===x.iid));
+ case 'relay':return Number(a.card.counters?.boleslawCounters)>Number(old?.card.counters?.boleslawCounters||0);
+ case 'amplifyAura':return active(a)&&active(b)&&a.z===b.z&&fate(b)>=Number(b.card.baseFate??b.card.fate)+4;
  case 'split':return a.z!==b.z&&active(b);
  case 'blade':return (s.moralePressure?.pendingBladeDance?.[p]||0)>(start.moralePressure?.pendingBladeDance?.[p]||0)&&active(a)&&
     (b.card.id==='12'?isImmuneToOpponentEffects(a.card,s):fate(a)>initial);
@@ -79,22 +94,27 @@ function answers(s,p,legal,o,used){
    const t=c.payload;
    if(t.cancel)return -1000;
    if(t.destination){
+     if(src==='39'&&o.kind==='ambush')return t.destination.z===anchor.z&&t.destination.r===1?300:-50;
      if(src==='08'&&o.kind==='double')return t.destination.z===anchor.z?200:-10;
      if(src==='bh22')return sameCell(t.destination,anchor)?200:-10;
      if(src==='39')return t.destination.z===anchor.z?200:-10;
      return t.destination.r===1?5:1;
    }
    if(t.zone!=null)return t.zone===anchor?.z?100:0;
-   if(t.choice!=null)return t.choice==='igb15'||src==='44'&&t.choice==='Coordinator'?100:0;
+   if(t.choice!=null){
+     if(src==='130')return t.choice==='third_great_war'?200:t.choice==='expanded_worlds'?100:0;
+     return t.choice==='igb15'||src==='44'&&t.choice==='Coordinator'?100:0;
+   }
    const selected=t.selectedIids||[t.selectedIid||t.targetIid];
    return selected.reduce((n,i)=>{
      const x=deck.get(i),e=field.find(e=>e.card.iid===i),r=rivals.find(e=>e.card.iid===i);
      if(src==='08'&&o.kind==='double')return n+(x?.id==='03'?200:0);
+     if(src==='08'&&o.kind==='investigation')return n+(x?.id==='125'?200:0);
      if(src==='126')return n+(o.kind==='revive'&&x?.id==='124'?100:o.follow.includes(x?.id)?-5:1);
      if(src==='122')return n+(x?.id==='124'?100:0);
      if(src==='bh13')return n+(x?.id==='27'?-500:10);
      if(src==='38')return n+(e?30-effectiveFate(s,e):0);
-     if(src==='39')return n+(r&&r.z!==anchor.z?100:-10);
+     if(src==='39')return n+(r&&r.z!==anchor.z?100+effectiveFate(s,r):-10);
      if(src==='31'&&!r)return -500;
      if(r)return n+effectiveFate(s,r);
      if(e)return n+(e===anchor?100:1);
@@ -104,7 +124,7 @@ function answers(s,p,legal,o,used){
  return legal.filter(c=>c.type==='ANSWER_PROMPT').map(c=>[c,rank(c)]).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
 }
 export function canResume(o){
- return !['revive','freeze','recycle','cascade','steal','snow'].includes(o.kind)&&o.steps[0].id!=='126';
+ return !['revive','freeze','recycle','cascade','steal','snow','ambush','raid','rewind','investigation'].includes(o.kind)&&o.steps[0].id!=='126';
 }
 export function usableAnchor(o,s,e){
  return e.card.id===o.steps[0].id&&activeAuraSource(s,e)&&(o.steps[0].link!=='!'||e.r!==1);
@@ -162,6 +182,9 @@ export function prove(o,start,p,{deadline=Infinity,budget=60,persona}={}){
      if(!['SET_CARD','CONSOLIDATE_CARD'].includes(c.type)||faceDown||cardIid!==card.iid||paid.some(i=>used.includes(i)))continue;
      if(link==='!'&&d.r===1||link==='+'&&anchor?.z!==d.z||link==='/'&&anchor?.z===d.z||link==='~'&&(!last||!near(last,d)))continue;
      let score=rank(c)+bias(c)+(link==='^'?enemy[d.z]*100:0);
+     if(o.kind==='space')score+=s.board[d.z].flat().filter(x=>!x||paid.includes(x.iid)).length*80;
+     if(o.kind==='raid'&&id==='30'&&!own(s,1-p).some(e=>e.z===d.z&&e.r===1))continue;
+     if(o.kind==='ambush'&&id==='39'&&(!s.board[d.z][1].includes(null)||d.r===1))continue;
      if(id==='35'||id==='124'||id==='21')score+=paid.filter(i=>board.some(e=>e.card.iid===i&&e.card.id==='73')).length*40;
      if(id==='38'&&board.some(e=>e.card.type==='Supporter'&&!paid.includes(e.card.iid)))score+=50;
      if(o.steps[index+1]?.link==='~')score+=d.c===1||d.c===2?4:0;

@@ -7782,6 +7782,13 @@ function refinedCardInfoHTML(card, visual, {
 }
 
 function openCardDetail(card, fromHand=false, fromBoard=false) {
+  // The hand viewer and info icons can open a card without a hand hint.
+  // Only the local seat's instance can receive online placement actions.
+  if(!fromBoard && card?.iid && typeof G !== 'undefined' && G?._fourPlayerOnline && G._phase7CurrentMultiplayer){
+    const four=G._fourPlayerOnline;
+    const ownSeat=four.seats.find(seat=>seat.seatId===four.seatId);
+    fromHand=!!ownSeat?.hand?.some(held=>held.iid===card.iid) && !G._isSpectator;
+  }
   if(card && fromHand && window.isPoopHand?.(G.currentPlayer) && G.players[G.currentPlayer].hand.some(c=>c.iid===card.iid)){
     card={iid:card.iid,id:'gorillatoken',owner:card.owner,img:'tok13.png',name:'Gorilla Poop',ability:'Disgusting!',effect:'This card replaces the visuals of all cards in your hand.'};
   }

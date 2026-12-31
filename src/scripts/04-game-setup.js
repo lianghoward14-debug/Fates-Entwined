@@ -39,6 +39,25 @@ function randomizeAIOpponentDeck(ai, startingMatch=false) {
     recent.shift();
     choices = pool.filter(deck=>!recent.includes(deck.id));
   }
+  const previous = recent.slice().reverse().map(id=>pool.find(d=>d.id===id)).filter(Boolean);
+  // Alexander appears under several different deck IDs.
+  const hasAlexander = deck=>deck.ids.some(id=>String(id)==='35');
+  if(previous.some(hasAlexander)){
+    const alternatives = choices.filter(deck=>!hasAlexander(deck));
+    if(alternatives.length) choices = alternatives;
+  }
+  // Prefer distinct lists, counting duplicate copies only once per match.
+  for(const prior of previous){
+    const distinct = choices.filter(deck=>{
+      const remaining = prior.ids.slice();
+      for(const id of deck.ids){
+        const index = remaining.indexOf(id);
+        if(index!==-1) remaining.splice(index,1);
+      }
+      return remaining.length > 8;
+    });
+    if(distinct.length) choices = distinct;
+  }
   const picked = choices[Math.floor(Math.random() * choices.length)];
   // Opponent selection also calls this before the player confirms a deck.
   if(startingMatch){
