@@ -893,9 +893,9 @@ const LANDSCAPES = {
   },
   igb24: {
     id:'igb24',
-    name:'The Moscow Protest, 2025: Dawn of a Revolution',
-    shortName:'Dawn of a Revolution',
-    description:'When Turn 20 begins, every Supporter that has been on the board for at least 10 turns gains 6 Fate permanently and becomes immune to your opponent\'s effects.'
+    name:'The Moscow Protest, 2025: The Tipping Point',
+    shortName:'The Tipping Point',
+    description:'At the start of Turn 20, each card on the field permanently gains 1 Fate for every 2 full turns it has spent there.'
   }
 };
 window.LANDSCAPES = LANDSCAPES;

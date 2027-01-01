@@ -265,7 +265,7 @@ export function landscapeChangeBlockReason(state, targetLandscapeId){
     return 'igb24 cannot be changed once turn 16 begins';
   }
   if(targetId === 'igb24' && Number(state.turn) >= 16 && Number(state.turn) <= 20){
-    return 'Dawn of a Revolution cannot be entered on turns 16–20';
+    return 'The Tipping Point cannot be entered on turns 16–20';
   }
   const currentTurn = Number(TIMED_LANDSCAPE_TURNS[currentId] || 0);
   if(currentTurn

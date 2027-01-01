@@ -18,16 +18,19 @@ supporter.counters.fieldEnteredTurn=10;
 state.board[0][2][0]=supporter;
 const youngSupporter={...supporter,iid:'young-supporter',currentFate:1,statuses:[],counters:{fieldEnteredTurn:11}};
 state.board[1][2][0]=youngSupporter;
+const character=state.players[1].hand.splice(state.players[1].hand.findIndex(c=>c.id==='27'),1)[0];
+character.counters.fieldEnteredTurn=1;
+state.board[2][0][0]=character;
+state.board[2][0][1]={...youngSupporter,owner:1,controller:1,iid:'new',counters:{fieldEnteredTurn:19}};
 const before=supporter.currentFate;
 const result=reduceCommand(state,command(state,'p0',1,'END_TURN'),{playerId:'p0'});
 
 assert.equal(result.ok,true,'ending turn 19 must not be blocked by Moscow immunity');
 const live=result.state.board[0][2][0];
-assert.equal(live.currentFate,before+6,'the existing Supporter gains exactly 6 Fate');
-assert(live.statuses.includes('IMMUNE_TO_OPPONENT_EFFECTS'),'the Supporter gains opponent-effect immunity');
-assert(!live.statuses.includes('IMMUNE_TO_ALL_EFFECTS'),'Moscow does not grant full effect immunity');
-assert.equal(result.state.board[1][2][0].currentFate,1,'a Supporter with fewer than 10 turns on the field gains no Fate');
-assert(!result.state.board[1][2][0].statuses.includes('IMMUNE_TO_OPPONENT_EFFECTS'),'a young Supporter gains no immunity');
-assert.equal(result.events.find(event=>event.type==='LANDSCAPE_RESOLVED')?.grantedStatus,'IMMUNE_TO_OPPONENT_EFFECTS');
-
+assert.equal(live.currentFate,before+5);
+assert(!live.statuses.includes('IMMUNE_TO_OPPONENT_EFFECTS'));
+assert.equal(result.state.board[1][2][0].currentFate,5);
+assert.equal(result.state.board[2][0][0].currentFate,character.currentFate+9);
+assert.equal(result.state.board[2][0][1].currentFate,1);
+assert.equal(result.events.find(e=>e.type==='LANDSCAPE_RESOLVED'&&e.landscapeId==='igb24').affectedIids.length,3);
 console.log('igb24 Moscow turn-20 smoke test passed');

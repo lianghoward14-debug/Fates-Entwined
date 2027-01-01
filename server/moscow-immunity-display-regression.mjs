@@ -12,12 +12,14 @@ for (const name of ['getMoscowSupporterTenureState', 'buildMoscowSupporterTenure
 const supporter = {owner:0, type:'Supporter', _setTurn:7};
 for (const protection of [{}, {immuneFlag:true}, {_immuneByMakenna:true, immuneFlag:true}, {opponentEffectImmune:true}, {_igb24OpponentEffectImmune:true}]) {
   const card = {...supporter, ...protection};
+  context.G.board=[[[card]]];
   assert.equal(context.getMoscowSupporterTenureState(card).turnsOnField, 6);
   assert.match(context.buildMoscowSupporterTenureHTML(card), /cd-moscow-symbol/);
 }
-assert.equal(context.buildMoscowSupporterTenureHTML({...supporter, _igb24DawnFateGranted:true}), '');
-assert.equal(context.buildMoscowSupporterTenureHTML({...supporter, counters:{igb24DawnFateGranted:true}}), '');
-assert.equal(context.buildMoscowSupporterTenureHTML({...supporter, type:'Character'}), '');
+const character={type:'Character',counters:{fieldEnteredTurn:1}};
+context.G.board=[[[character,supporter]]];
+assert.match(context.buildMoscowSupporterTenureHTML(character), /<b>12<\/b>/);
+assert.equal(context.buildMoscowSupporterTenureHTML({...character}), '');
 context.G.turn = 20;
 assert.equal(context.buildMoscowSupporterTenureHTML(supporter), '');
 console.log('Moscow immunity display regression passed');

@@ -1879,25 +1879,25 @@ async function nextPlayerTurn() {
     }
     window.presentJoseLongGameEvent?.({type:'CARD_COUNTER_SET',counterKey:'joseFieldTurns',value:card._joseFieldTurns,cardIid:card.iid}, 'legacy:'+G.turn+':'+card.iid);
   })));
-  if(typeof isLandscapeActive === 'function' && isLandscapeActive('igb24') && Number(G.turn) >= 20){
+  if(typeof isLandscapeActive === 'function' && isLandscapeActive('igb24') && Number(G.turn) === 20){
     const st = typeof getLandscapeState === 'function' ? getLandscapeState() : null;
     if(st && !st.resolvedTurns) st.resolvedTurns = {};
     if(st && st.resolvedTurns.igb24 !== true){
       st.resolvedTurns.igb24 = true;
       let strengthened = 0;
       forEachBoardCard(function(card){
-        if(!card || card.id === '76' || String(card.type || '') !== 'Supporter' || card._igb24DawnFateGranted === true) return;
-        const enteredTurn = Number(card._setTurn ?? card.counters?.fieldEnteredTurn);
-        if(!Number.isFinite(enteredTurn) || Number(G.turn) - enteredTurn < 10) return;
-        card._igb24DawnFateGranted = true;
-        if(typeof modifyFate === 'function') modifyFate(card, 6, 'permanent', Number(card.owner));
-        else card.currentFate = Math.max(0, Number(card.currentFate ?? card.fate) || 0) + 6;
-        card._igb24OpponentEffectImmune = true;
+        if(!card || card.id === '76') return;
+        const entered = card._setTurn ?? card.counters?.fieldEnteredTurn;
+        if(!Number.isFinite(entered)) return;
+        const amount = Math.floor((G.turn - entered) / 2);
+        if(amount <= 0) return;
+        if(typeof modifyFate === 'function') modifyFate(card, amount, 'permanent', Number(card.owner));
+        else card.currentFate = Math.max(0, Number(card.currentFate ?? card.fate) || 0) + amount;
         strengthened++;
       });
       if(strengthened){
-        if(typeof triggerLandscapeFlash === 'function') triggerLandscapeFlash('Dawn of a Revolution', 'major');
-        toast('The Moscow Protest: ' + strengthened + ' Supporter' + (strengthened === 1 ? '' : 's') + ' gained 6 Fate and became immune to opponents\' effects.');
+        if(typeof triggerLandscapeFlash === 'function') triggerLandscapeFlash('The Tipping Point', 'major');
+        toast('The Tipping Point: Cards gained Fate for their time on the field.');
       }
     }
   }

@@ -902,7 +902,7 @@ function getFelicitaLandscapeChangeBlockReason(targetId) {
     return 'The Moscow Protest cannot be changed away from once Turn 16 begins.';
   }
   if(nextId === 'igb24' && turn >= 16 && turn <= 20) {
-    return 'Dawn of a Revolution cannot be entered on turns 16–20.';
+    return 'The Tipping Point cannot be entered on turns 16–20.';
   }
   const currentResolutionTurn = getTimedLandscapeResolutionTurn(currentId);
   if(currentResolutionTurn && !resolvedTurns[currentId] && turn >= currentResolutionTurn - 4 && (!nextId || nextId !== currentId)) {

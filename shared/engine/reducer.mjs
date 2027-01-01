@@ -2025,25 +2025,22 @@ function completeEndTurn(state, ctx, actorIndex){
   state.turn += 1;
   captureBoardTurnStart(state,state.activePlayer);
   state.statuses = state.statuses.filter(status=>status.type !== 'REVOLUTIONARY_FLIP_GAIN');
-  if(state.landscapeId === 'igb24'
-    && state.turn >= 20
-    && state.landscapeState.resolvedTurns.igb24 !== true){
+  if(state.landscapeId === 'igb24' && state.turn === 20 && !state.landscapeState.resolvedTurns.igb24){
     state.landscapeState.resolvedTurns.igb24 = true;
-    const affectedIids = [];
-    for(const entry of boardEntries(state)){
-      if(effectiveCardType(state, entry.card) !== 'Supporter' || isEffectImmutable(entry.card) || entry.card.counters?.igb24DawnFateGranted === true) continue;
-      const enteredTurn = Number(entry.card.counters?.fieldEnteredTurn);
-      if(!Number.isFinite(enteredTurn) || state.turn - enteredTurn < 10) continue;
+    const bonuses = [];
+    for(const {card} of boardEntries(state)){
+      const entered = card.counters?.fieldEnteredTurn;
+      if(!Number.isFinite(entered) || isEffectImmutable(card)) continue;
+      const amount = Math.floor((state.turn - entered) / 2);
+      if(amount <= 0) continue;
       applyOperation(ctx, {
-        type:'MODIFY_FATE', targetIid:entry.card.iid, amount:6,
-        sourceIid:'landscape:igb24', sourceController:controllerOf(entry.card),
-        reason:'LANDSCAPE_IGB24_DAWN', bypassTargeting:true
+        type:'MODIFY_FATE', targetIid:card.iid, amount, permanentFateGain:true,
+        sourceIid:'landscape:igb24', sourceController:controllerOf(card),
+        reason:'LANDSCAPE_IGB24_TIPPING_POINT', bypassTargeting:true
       });
-      entry.card.counters.igb24DawnFateGranted = true;
-      if(!entry.card.statuses.includes('IMMUNE_TO_OPPONENT_EFFECTS')) entry.card.statuses.push('IMMUNE_TO_OPPONENT_EFFECTS');
-      affectedIids.push(String(entry.card.iid));
+      bonuses.push({iid:card.iid,amount});
     }
-    ctx.events.push({type:'LANDSCAPE_RESOLVED',landscapeId:'igb24',turn:state.turn,affectedIids,amount:6,grantedStatus:'IMMUNE_TO_OPPONENT_EFFECTS'});
+    ctx.events.push({type:'LANDSCAPE_RESOLVED',landscapeId:'igb24',turn:state.turn,affectedIids:bonuses.map(b=>b.iid),bonuses});
   }
   state.supportersSetThisTurn[state.activePlayer] = 0;
   state.supportersSetForCapThisTurn = [0, 0];

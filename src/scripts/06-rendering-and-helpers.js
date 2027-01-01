@@ -1234,18 +1234,13 @@ function getLowMoraleSupporterExpiryState(card) {
 }
 
 function getMoscowSupporterTenureState(card) {
-  if(!card || typeof card !== 'object' || typeof G === 'undefined' || !G) return {active:false, turnsOnField:0, turnsRequired:10};
-  if(typeof isLandscapeActive !== 'function' || !isLandscapeActive('igb24') || Number(G.turn) >= 20) return {active:false, turnsOnField:0, turnsRequired:10};
-  // Protection is not evidence that Moscow has resolved (for example Makenna).
-  if(card._igb24DawnFateGranted === true || card.counters?.igb24DawnFateGranted === true) return {active:false, turnsOnField:10, turnsRequired:10};
-  const owner = Number(card.owner);
-  const isSupporter = Number.isInteger(owner) && typeof isCardSupporterForRules === 'function'
-    ? isCardSupporterForRules(card, owner)
-    : String(card.type || '') === 'Supporter';
-  if(!isSupporter) return {active:false, turnsOnField:0, turnsRequired:10};
-  const enteredTurn = Number(card._setTurn ?? card.counters?.fieldEnteredTurn);
-  const turnsOnField = Number.isFinite(enteredTurn) ? Math.max(0, Math.min(10, Math.floor(Number(G.turn) - enteredTurn))) : 0;
-  return {active:true, turnsOnField, turnsRequired:10};
+  const entered = card?._setTurn ?? card?.counters?.fieldEnteredTurn;
+  if(!Number.isFinite(entered) || card.id === '76' || typeof G === 'undefined' || !G ||
+    typeof isLandscapeActive !== 'function' || !isLandscapeActive('igb24') || Number(G.turn) >= 20 ||
+    !G.board?.some(zone=>zone.some(row=>row.some(c=>c && (c===card || (card.iid && c.iid===card.iid)))))){
+    return {active:false, turnsOnField:0};
+  }
+  return {active:true, turnsOnField:Math.max(0, Number(G.turn)-entered)};
 }
 
 function buildConsolidationChainBadgeHTML(card) {

@@ -1,6 +1,71 @@
 (() => {
   // English source, Japanese, Simplified Chinese. Keep variable tokens in both translations.
   const labels = `
+Peaceful Seas|穏やかな海|平静之海
+Anchorage, 2052|2052年のアンカレッジ|安克雷奇，2052年
+Memories of a Fading Twilight|薄れゆく黄昏の記憶|暮色渐逝的回忆
+Flowing Currents|流れる潮|涌动的洋流
+The Founding of Pacifica|パシフィカの建国|帕西菲卡的建立
+Qingdao, 2033|2033年の青島|青岛，2033年
+Sather Gate|セイザー門|萨瑟门
+Vault of the Ledger Keepers|帳簿管理人の金庫|账簿保管人的金库
+The Great American Plague, 2041|2041年のアメリカ大疫病|美国大瘟疫，2041年
+Envoy of Chaos|混沌の使者|混沌使者
+Lost Civilization of the Old Age|旧時代の失われた文明|旧时代失落的文明
+Whiteboard Drawings|ホワイトボードの絵|白板上的画
+The Chihuahuan Desert|チワワ砂漠|奇瓦瓦沙漠
+The Shores of La Helena|ラ・エレナの海岸|拉海伦娜海岸
+The Tipping Point|転換点|临界点
+The Tipping Point cannot be entered on turns 16–20.|第16～20ターンは「転換点」に変更できません。|第16至20回合无法切换到“临界点”。
+The Moscow Protest cannot be changed away from once Turn 16 begins.|第16ターン以降は「モスクワ抗議活動」から他の風景に変更できません。|第16回合开始后无法将“莫斯科抗议”换成其他场景。
+This card has been on the field for ZXQ0QXZ turn.|このカードが場に出てからZXQ0QXZターン経過しました。|此牌已在场上停留ZXQ0QXZ回合。
+This card has been on the field for ZXQ0QXZ turns.|このカードが場に出てからZXQ0QXZターン経過しました。|此牌已在场上停留ZXQ0QXZ回合。
+Place on Board|場に出す|放置到场上
+ASSIGN ORDER|軍令を出す|下达军令
+ORDER ASSIGNED|軍令発令済み|已下达军令
+Play for myself|自分で使う|自己使用
+That ally is choosing a card|その味方はカードを選択中です|该队友正在选牌
+Switch allied hand|味方の手札を切り替える|切换队友手牌
+View the next ally and their status effects|次の味方とその状態効果を表示|查看下一名队友及其状态效果
+Allies who have ended their turn|ターンを終了した味方|已结束回合的队友
+Gorilla Poop|ゴリラのフン|大猩猩的粪便
+Disgusting!|くさい！|真恶心！
+Brave and Gentle|勇敢で優しい|勇敢而温柔
+Fate differences in zones inflict no Morale Damage. Morale Damage from card effects is still inflicted.|各ゾーンの運命値の差による士気ダメージは発生しない。カード効果による士気ダメージは通常通り発生する。|区域命运值之差不会造成士气伤害。卡牌效果仍会造成士气伤害。
+Whichever player has consolidated more times by the end of turn 14 gains 24 Fate in any zone they choose.|第14ターン終了時、統合回数が多いプレイヤーは好きなゾーン1つの運命値を24増やす。|第14回合结束时，合并次数较多的玩家可任选一个区域，使其命运值增加24点。
+Every time you consolidate a card, pay 8 Morale.|カードを統合するたび、士気を8支払う。|每次合并卡牌时，支付8点士气。
+Whenever you activate a search card effect, afterward search your deck for an additional Supporter and add it to your hand. You may set that Supporter for free.|カードのサーチ効果を発動するたび、解決後にデッキからさらにサポーター1枚を探して手札に加える。そのカードを無料でセットしてもよい。|每次发动检索卡牌的效果后，额外从牌库中检索一张支援者加入手牌。你可以免费放置该牌。
+Initiators can be used for consolidation as 1 Reinforcement. The consolidated card permanently gains Fate equal to each used Initiator's Fate above its base Fate.|イニシエーターを増援1として統合に使える。使用した各イニシエーターの運命値が基本値を超えている分だけ、統合したカードの運命値が永続的に増える。|每张先驱者可作为1点增援用于合并。参与合并的每张先驱者超出基础命运值的部分，都会永久加到合并出的牌上。
+At the start of each turn, its timer is randomly set between 20 seconds and 2 minutes.|各ターンの開始時、制限時間が20秒から2分の間でランダムに決まる。|每回合开始时，回合时限随机设为20秒至2分钟。
+Both players can only activate Supporter effects once a turn.|両プレイヤーはそれぞれ、1ターンに1回しかサポーターの効果を発動できない。|双方玩家每回合各只能发动一次支援者效果。
+Cards with multiple effect uses gain 1 extra use. Cards that use counters for their abilities gain 2 counters when first set.|複数回使える効果の使用回数が1回増える。能力にカウンターを使うカードは、初めてセットされた時にカウンターを2個得る。|可多次发动效果的牌额外获得一次使用机会。能力需要指示物的牌首次放置时获得2个指示物。
+Once per turn, this card can be set from the deck without counting towards the Supporter set limit for that turn.|1ターンに1回、デッキからこのカードをセットできる。そのターンのサポーターのセット回数には含めない。|每回合一次，你可以从牌库放置此牌，不计入本回合的支援者放置次数。
+At any time during your turn, you can activate this effect; The next card you draw gains 7 Fate Permanently (2 uses).|自分のターン中、いつでも発動できる。次に自分が引くカードの運命値が永続的に7増える（2回まで）。|可在自己的回合随时发动。你下一次抽到的牌永久获得7点命运值（可用2次）。
+When set, pay 15 Morale. The next Supporter you set does not contribute to the ordinary Supporter set limit and gains 4 Fate. The global 5-per-turn Supporter cap still applies.|セット時に士気を15支払う。次に自分がセットするサポーターは通常のセット回数に含めず、運命値が4増える。1ターンに最大5枚の制限は適用される。|放置时支付15点士气。你放置的下一张支援者不计入常规放置次数，并获得4点命运值。每回合最多放置5张支援者的总上限仍然有效。
+While this card is on the field, your opponent cannot set any Supporter adjacent to this card. Any opponent Supporter card that was adjacent or diagonal to this card when it is set are discarded, and this card gains 3 Fate for each one.|このカードが場にある間、相手は隣接するマスにサポーターをセットできない。セット時、縦横または斜めに隣接する相手のサポーターをすべて捨て、その枚数×3だけこのカードの運命値が増える。|此牌在场时，对手不能在相邻格放置支援者。放置时，弃掉相邻格和对角格的所有敌方支援者，每弃掉一张，此牌获得3点命运值。
+When set, suppress all opposing Supporter effects for this turn and your opponent’s next turn, including ongoing effects.|セット時、このターンと相手の次のターンの間、継続効果を含む相手のサポーターの効果をすべて封じる。|放置时，在本回合和对手的下个回合内，压制对手所有支援者的效果，包括持续效果。
+For every card in your discard pile, this card gains 2 Fate|自分の捨て札1枚につき、このカードの運命値が2増える。|你的弃牌堆中每有一张牌，此牌就获得2点命运值。
+Select up to two cards you control in this zone; permanently increase their Fate by 4.|このゾーンにある自分のカードを2枚まで選ぶ。それぞれの運命値が永続的に4増える。|选择此区域内至多两张你控制的牌，各永久获得4点命运值。
+Declare an affiliation—all cards you control in this zone with that affiliation inflict 2 Morale Damage every Morale Calculation.|所属を1つ宣言する。士気計算のたび、このゾーンにあるその所属の自分のカードはそれぞれ2点の士気ダメージを与える。|宣告一个阵营。每次结算士气时，此区域内你控制的该阵营卡牌各造成2点士气伤害。
+Whenever your opponent would consolidate a card in this card’s zone, put a counter on this card. During your turn, remove one counter to decrease your opponent’s Zone Fate here by 4.|相手がこのゾーンでカードを統合するたび、このカードにカウンターを1個置く。自分のターン中、カウンターを1個取り除き、このゾーンの相手の運命値を4減らす。|每当对手在此区域合并卡牌时，在此牌上放置1个指示物。你的回合内，移除1个指示物，使对手在此区域的命运值降低4点。
+This card gains 3 Fate for each time you reduced the Fate of your opponent's cards this game (each card counts once, and can count again after being recycled from the discard pile).|この対戦中に自分が運命値を下げた相手のカード1枚につき、このカードの運命値が3増える。同じカードは1回だけ数えるが、捨て札から回収された後は再び数えられる。|本局中，你每降低一张对手卡牌的命运值，此牌就获得3点命运值。每张牌只计一次，从弃牌堆回收后可重新计数。
+While this card is on the field, declare a card type. If this card is adjacent to a card of that type you control, this card and one random matching adjacent card you control gain 3 Fate (max 1 target).|場にある間、カードの種類を1つ宣言する。その種類の自分のカードが隣接していれば、このカードと、該当する隣接カードからランダムに選んだ1枚の運命値が3増える。|此牌在场时，宣告一种卡牌类型。若相邻格有你控制的该类型卡牌，此牌与随机一张符合条件的相邻牌各获得3点命运值。
+When set, reveal all Character cards in your opponent's hand and select one. All copies of that card everywhere permanently lose 9 Fate.|セット時、相手の手札のキャラクターをすべて公開し、1枚選ぶ。場所を問わず、同名カードすべての運命値が永続的に9減る。|放置时，展示对手手牌中的所有角色牌并选择一张。该牌的所有副本无论位于何处，均永久失去9点命运值。
+When this card is discarded by any method, you can move this card to your opponent's hand. It remains in your opponent's hand for 5 turns, where every turn it randomly reduces the Fate of a random card in your opponent's hand at the start of the turn by 3. After 5 effect uses, this card is sent to your discard. This card is immune to all effects and cannot be set.|このカードがどのような方法で捨てられても、相手の手札に移してよい。5ターンの間、各ターン開始時に相手の手札からランダムに1枚選び、運命値を3減らす。5回発動後、自分の捨て札に送る。このカードはすべての効果を受けず、セットできない。|此牌以任何方式被弃掉时，你可以将其移入对手手牌。它会在对手手中停留5回合，每回合开始时随机使对手一张手牌失去3点命运值。发动5次后，送入你的弃牌堆。此牌免疫所有效果且无法放置。
+When set, if you have at least 10 Fate in this zone and your opponent has at least 3 times your Fate in this zone, trigger a Call to Arms.|セット時、このゾーンの自分の運命値が10以上で、相手の運命値がその3倍以上なら、召集令を発動する。|放置时，若你在此区域的命运值至少为10，且对手在此区域的命运值至少是你的3倍，触发一次战斗号召。
+Whenever your opponent would target you or one of your cards with the effect of a Supporter, you can negate and permanently suppress that effect, then set this card at no cost immediately.|相手のサポーターの効果が自分か自分のカードを対象にした時、その効果を無効にして永続的に封じ、直ちにこのカードを無料でセットしてよい。|当对手的支援者效果以你或你的牌为目标时，你可以将该效果无效并永久压制，然后立即免费放置此牌。
+For each card your opponent set or consolidated last turn, add a Pierogi Token to your hand. Pierogi Tokens stay in your hand for 6 turns, are immune to all effects, and cannot be discarded by your opponent. They can be placed in contested squares or any square your opponent owns, including added squares, and stay there for 3 of their turns.|前のターンに相手がセットまたは統合したカード1枚につき、ピエロギトークン1枚を手札に加える。トークンは手札に6ターン残り、すべての効果を受けず、相手に捨てられない。争奪マスか、追加マスを含む相手のマスに置くことができ、相手の3ターンの間そこに残る。|对手上回合每放置或合并一张牌，你就获得一张波兰饺子衍生物加入手牌。它在手中保留6回合，免疫所有效果，且对手不能将其弃掉。可放在争夺格或对手的任意格（包括新增格），并在那里停留对手的3个回合。
+This card gains 2 Fate for the total amount of times your opponent set a Supporter this game.|この対戦中に相手がサポーターをセットした回数×2だけ、このカードの運命値が増える。|本局中对手每放置一张支援者，此牌就获得2点命运值。
+Whenever you set or consolidate an Expanded Worlds Character in this card's zone, put a counter on this card. At any time during your turn, remove 2 counters to activate a random When Set effect played this game.|このゾーンに「広がる世界」のキャラクターをセットまたは統合するたび、このカードにカウンターを1個置く。自分のターン中、いつでも2個取り除き、この対戦で使われたセット時効果をランダムに1つ発動できる。|每当你在此区域放置或合并一张“扩展的世界”角色牌时，在此牌上放置1个指示物。你的回合内可随时移除2个指示物，随机发动本局中使用过的一种放置时效果。
+Whenever one of your Supporters would be discarded, except as a consolidation tribute, put a counter on this card (once per turn). At any time during your turn, remove 2 counters to select any card you control on the field. Inflict Morale damage equal to 1.5 times that card's Fate (rounded down). You can only select each card once.|自分のサポーターが統合のための生け贄以外で捨てられる時、このカードにカウンターを1個置く（各ターン1回）。自分のターン中、いつでも2個取り除き、場の自分のカード1枚を選ぶ。その運命値の1.5倍（端数切り捨て）の士気ダメージを与える。各カードを選べるのは1回だけ。|你的支援者因合并献祭以外的原因被弃掉时，在此牌上放置1个指示物（每回合一次）。你的回合内可随时移除2个指示物，选择场上你控制的一张牌，造成其命运值1.5倍的士气伤害（向下取整）。每张牌只能选择一次。
+While this card is on the field, inflict 3 Morale Damage at the start of each of your turns.|このカードが場にある間、自分の各ターン開始時に3点の士気ダメージを与える。|此牌在场时，在你的每个回合开始时造成3点士气伤害。
+When set, for this turn and your opponent’s next turn, your opponent cannot see your card actions. This effect does not activate after turn 20.|セット時、このターンと相手の次のターンの間、相手は自分のカード操作を見ることができない。第20ターン終了後は発動しない。|放置时，在本回合和对手的下个回合内，对手无法看到你的卡牌操作。第20回合结束后此效果不再发动。
+When this card is added to your hand by being searched or drawn, a second copy of it appears. When set, this card copies the effect of a card in your hand or deck that costs fewer than 4 Reinforcements.|サーチまたはドローでこのカードが手札に加わると、もう1枚手札に加える。セット時、自分の手札かデッキにある増援コスト4未満のカード1枚の効果をコピーする。|通过检索或抽牌将此牌加入手牌时，额外获得一张副本。放置时，复制你手牌或牌库中一张增援费用低于4的牌的效果。
+Open a card catalog with every Supporter in the game. Select one to add to your hand.|ゲーム内の全サポーターの一覧を開き、1枚選んで手札に加える。|打开包含游戏中所有支援者的图鉴，选择一张加入手牌。
+Whenever you would increase the Fate of any card you control, increase that card's Fate by 2. This card cannot proc off other copies of this card.|自分のカードの運命値を増やすたび、そのカードの運命値をさらに2増やす。同名カードの効果では発動しない。|每当你提高自己控制的一张牌的命运值时，该牌额外获得2点命运值。此效果无法由同名牌触发。
+When set, your opponent discards their entire hand, then draws cards equal to the number of cards discarded.|セット時、相手は手札をすべて捨て、捨てた枚数と同じ枚数を引く。|放置时，对手弃掉全部手牌，然后抽取等量的牌。
+Uses a Supporter set. No other effect.|サポーターのセット回数を1回消費する。他の効果はない。|消耗一次支援者放置次数。无其他效果。
+This card is used as a Token ability. When Set, select an eligible Coordinator you control. This card copies that card's effect and applies it to your whole field.|トークン能力で使うカード。セット時、自分の対象にできるコーディネーター1枚を選ぶ。その効果をコピーして自分の場全体に適用する。|此牌用于衍生物能力。放置时，选择一张你控制且符合条件的协调者，复制其效果并应用于你的整个场地。
 Play|プレイ|对战
 Deck|デッキ|卡组
 Decks|デッキ|卡组
@@ -128,12 +193,9 @@ Switch allied perspective|味方の視点に切り替え|切换队友视角
 Switch ally ↻|味方を切り替え ↻|切换队友 ↻
 View next allied hand|次の味方の手札を見る|查看下一位队友的手牌
 Allied hands|味方の手札|队友手牌
-Switch allied hand|味方の手札を切り替え|切换队友手牌
 Choose an opponent hand|相手の手札を選択|选择对手的手牌
-View the next ally and their status effects|次の味方と状態効果を見る|查看下一位队友及其状态效果
 Protect this card from teammates and allied AI.|味方プレイヤーと味方AIがこのカードを使えないようにします。|保护此卡，防止队友和友方AI使用。
 Unable to mark card.|カードに印を付けられませんでした。|无法标记卡牌。
-Allies who have ended their turn|ターンを終了した味方|已结束回合的队友
 ZXQ0QXZ allies ended their turn|味方ZXQ0QXZ人がターン終了|已有ZXQ0QXZ名队友结束回合
 Allies are playing ·|味方のターン ·|队友行动中 ·
 200 Shared Morale|共有士気 200|共享士气 200
