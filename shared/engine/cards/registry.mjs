@@ -1678,7 +1678,7 @@ const REGISTRY = Object.freeze({
       },
       {
         kind:'OPERATION',
-        operation:{type:'MODIFY_FATE', targetIids:'$targetIids', amount:9}
+        operation:{type:'MODIFY_FATE', targetIids:'$targetIids', amount:9, reason:'SMART_INVESTMENTS'}
       },
       {
         kind:'OPERATION',

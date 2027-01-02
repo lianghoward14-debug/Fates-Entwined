@@ -40,7 +40,24 @@ export function situation(deck,s,p,trace){
  const useful=x=>!board(x.id)&&!spent(x.id)&&(held(x.id)||stock(x.id));
  const applicable=branches.get(root.name).filter(b=>(flags[b.when]??board(b.when))&&b.line.some(useful));
  // Prefer accessible continuations over starting a second, unrelated engine.
- const live=applicable.find(b=>held(b.line.find(useful).id))??applicable[0];
+ // Compare the whole continuation, including prerequisites no longer in
+ // circulation. Don't switch away from a playable line for one held card.
+ const fuel=cost(s,p);
+ const readiness=b=>{
+   let value=0,required=0;
+   for(const x of b.line){
+     if(board(x.id)){value+=3;continue;}
+     if(!useful(x)){value-=5;continue;}
+     const card=me.hand.find(c=>c.id===x.id);
+     if(!card){value-=1;continue;}
+     required+=Number(card.cost)||0;
+     value+=required<=fuel?4:1;
+   }
+   const urgent=b.when==='danger'||b.when==='short';
+   return value/b.line.length+(urgent?2:0)+(held(b.line.find(useful).id)?1:0);
+ };
+ const live=applicable.map(b=>({b,value:readiness(b)})).filter(x=>x.value>0)
+   .sort((a,b)=>b.value-a.value)[0]?.b;
  const main=live?.line??root.main,backup=live?root.main:root.backup;
  const needs=[...new Set([...ids(main),...root.seek,...ids(backup)])].filter(id=>!held(id)&&!board(id)&&!spent(id));
  const demand=main.find(x=>held(x.id)&&!board(x.id));
@@ -53,7 +70,7 @@ export function situation(deck,s,p,trace){
    ...(flags.grave&&deck.ids.includes('122')?['122']:[]),
    ...(deficit>0?['09','74','73']:[]),
    ...(flags.dry?['27','32']:[]),focus,bridge,...needs,'09','74','73','32'
- ])].filter(Boolean);
+ ])].filter(id=>id&&(held(id)||stock(id)||board(id)));
  return {...root,world:s,when:live?.when??'normal',main,backup,seek:priority.slice(0,6),priority,own,enemy,zones,flags};
 }
 function simulate(w,p,c){

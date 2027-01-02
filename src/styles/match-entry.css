@@ -18,7 +18,7 @@ html body #s-coin .opening-flip #coin-title {
   margin:6px 0 0!important;color:#ffe1a2!important;font:650 clamp(21px,4.9vh,38px)/1.15 var(--display)!important;
   letter-spacing:normal!important;overflow-wrap:anywhere;max-width:100%;
 }
-.flip-stage{width:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--medal) minmax(0,1fr);align-items:center;gap:2%;margin:clamp(14px,3.2vh,25px) 0 8px}
+.flip-stage{width:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--medal) minmax(0,1fr);align-items:center;gap:5%;margin:clamp(14px,3.2vh,25px) 0 8px}
 .flip-player{display:grid;justify-items:center;gap:5px;min-width:0}
 .flip-avatar{width:var(--face);height:var(--face);border-radius:50%;border:2px solid #ffe1a2;outline:1px solid #d8ad65;outline-offset:6px;margin:7px auto 11px;overflow:hidden;background:#0a101c}
 .flip-avatar img{width:100%;height:100%;display:block;object-fit:cover}

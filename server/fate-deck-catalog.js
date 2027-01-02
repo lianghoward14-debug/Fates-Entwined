@@ -40,6 +40,7 @@ function sanitizeDeck(deck, validIds){
     baseStrategy:String(deck.baseStrategy || deck.id || ''),
     name:String(deck.name || deck.id || 'Headless deck'),
     theme:String(deck.theme || ''),
+    faceCardId:String(deck.faceCardId || ''),
     ids
   };
 }

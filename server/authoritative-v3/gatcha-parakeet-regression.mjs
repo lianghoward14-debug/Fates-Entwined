@@ -47,7 +47,7 @@ assert.equal(tracked(draw).parakeetDamage,5);
 import {legalCommandTemplates} from '../../shared/engine/legal-commands.mjs';
 assert.ok(legalCommandTemplates(s,0).some(c=>c.type==='ACTIVATE_EFFECT' && c.payload.sourceIid===machine.iid));
 const outcomes=new Set();
-for(let i=0;i<30 && outcomes.size<3;i++){
+for(let i=0;i<60;i++){
  const trial=structuredClone(s);
  trial.rngState=createInitialState({...f,seed:'gatcha'+i}).rngState;
  const rolled=act(trial,0,'ACTIVATE_EFFECT',{sourceIid:machine.iid,userActivated:true});
@@ -56,27 +56,34 @@ for(let i=0;i<30 && outcomes.size<3;i++){
  assert.equal(status.playerIndex,1);
  assert.equal(status.negative,true);
  assert.equal(clearableStatusChoices(rolled).find(o=>o.statusId===status.statusId)?.positive,false);
- outcomes.add(status.type);
+ const type=status.statusType||status.type;
+ outcomes.add(type);
+ if(type==='ZONE_ACTIONS_BLOCKED')assert([0,1,2].includes(status.zone));
+ if(type==='CONSOLIDATION_COST_MODIFIER')assert.deepEqual([status.value,status.remaining],[1,2]);
+ if(type==='FORT_CALVIN_WATCHER')assert.equal(status.remaining,3);
+ if(type==='POISON_POISON_FRUIT')assert.equal(status.expiresTurn,trial.turn+1);
  const after=act(rolled,0);
- assert.equal(after.moralePressure.morale[1],status.type==='POOP_THROW'?195:200);
- assert.equal(after.players[1].hand.length,s.players[1].hand.length+(status.type==='POOP_THROW'?1:0));
+ assert.equal(after.moralePressure.morale[1],type!=='TIME_STOP'?195:200);
+ assert.equal(after.players[1].hand.length,s.players[1].hand.length+(type!=='TIME_STOP'?1:0));
 }
-assert.deepEqual(outcomes,new Set(['TIME_STOP','MERCHANT_DRAW_DENIAL','POOP_THROW']));
+assert.deepEqual(outcomes,new Set(['TIME_STOP','POOP_THROW','POISON_POISON_FRUIT','SUPPORTER_EFFECTS_BLOCKED','ZONE_ACTIONS_BLOCKED','FORT_CALVIN_WATCHER','CONSOLIDATION_COST_MODIFIER']));
 import {applyOperation} from '../../shared/engine/operations.mjs';
 const party=createFourPlayerState(fixture(4));
 const teamRolls=new Set();
-for(let i=0;i<30 && teamRolls.size<3;i++){
+for(let i=0;i<60;i++){
  let team=createFourPlayerState({...fixture(4),seed:'team-roll-'+i});
  for(const seat of [0,1,2])team=act(team,seat);
  const hands=[0,1,2].map(seat=>playerForSeat(team,seat).hand.map(c=>c.iid));
  applyOperation({state:team,events:[],ruleEvents:[]},{type:'CREATE_MATCH_STATUS',sourceController:1,
    sourceIid:'machine',status:{type:'GATCHA_ROLL',playerIndex:0}});
- const roll=team.statuses.find(s=>s.sourceIid==='machine').type;
+ const applied=team.statuses.filter(s=>s.sourceIid==='machine');
+ const roll=applied[0].statusType||applied[0].type;
+ if(roll==='FORT_CALVIN_WATCHER')assert.deepEqual(applied.map(s=>s.seatId),[0,1,2]);
  teamRolls.add(roll);
  team=act(team,3);
  for(const seat of [0,1,2]){
    const ids=playerForSeat(team,seat).hand.map(c=>c.iid);
-   assert.equal(ids.length,hands[seat].length+(roll==='POOP_THROW'?1:0));
+   assert.equal(ids.length,hands[seat].length+(roll!=='TIME_STOP'?1:0));
    if(roll==='POOP_THROW')assert.notDeepEqual(ids.filter(id=>hands[seat].includes(id)),hands[seat]);
  }
 }

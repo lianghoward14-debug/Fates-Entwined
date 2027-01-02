@@ -30,6 +30,20 @@ export function delivered(o,start,s,p,instances){
  const denial=s.players[1-p].hand.length<start.players[1-p].hand.length;
  const suppressed=status(s,1-p,'SUPPORTER_EFFECTS_BLOCKED');
  switch(o.kind){
+ case 'attrition':return active(a)&&s.moralePressure.morale[1-p]<start.moralePressure.morale[1-p];
+ case 'erosion':return fate(c)>Number(c.card.baseFate??c.card.fate)&&other.some(e=>before.some(x=>x.card.iid===e.card.iid&&effectiveFate(start,x)>fate(e)));
+ case 'snipe':return s.players[1-p].hand.some(x=>x.currentFate<x.baseFate);
+ case 'allegiance':return a.z===b.z&&fate(b)>=Number(b.card.baseFate??b.card.fate)+4;
+ case 'retaliation':return active(a)&&other.some(e=>e.z===b.z&&e.card.statuses?.some(x=>String(x).includes('MARK')));
+ case 'prediction':return a.card.counters?.jorgeTriggerTurn===s.turn+1&&b.card.counters?.anneDeclarations?.some(x=>x.turn===s.turn+1);
+ case 'uprising':return status(s,1-p,'RIVERA_FATE_TRANSFER')&&s.geometry.squareStatuses.some(x=>x.type==='HIDDEN_BOMB_TRAP'&&x.sourceIid===a.card.iid);
+ case 'echo':return a.z!==b.z&&fate(b)>Number(b.card.baseFate??b.card.fate);
+ case 'purge':return denial&&s.players[1-p].discard.length>start.players[1-p].discard.length;
+ case 'seed':return s.players[p].deck.concat(s.players[p].hand).some(x=>Number(x.counters?.sandomanFate)>Number(start.players[p].deck.find(y=>x.iid===y.iid)?.counters?.sandomanFate||0));
+ case 'graveyard':return s.players[p].discard.length>start.players[p].discard.length&&fate(b)>=2*s.players[p].discard.length;
+ case 'barrage':return s.players[p].hand.filter(x=>x.id==='token1').length>count(start,p,'token1')&&b.r!==2*(1-p);
+ case 'toll':return active(a)&&status(s,1-p,'CONSOLIDATION_COST_MODIFIER');
+
  case 'amplify':return active(a)&&fate(a)>=initial+6;
  case 'ambush':return lost&&a.z===b.z&&before.some(e=>e.z!==a.z&&!other.some(x=>x.card.iid===e.card.iid));
  case 'vanguard':return active(b)&&[0,1,2].reduce((n,z)=>n+zoneScore(s,z,p)-zoneScore(s,z,1-p),0)>0;
@@ -76,9 +90,10 @@ export function delivered(o,start,s,p,instances){
  case 'momentum':return fate(c)>=Number(c.card.baseFate??c.card.fate)+4;
  case 'zoning':return s.geometry.squareStatuses.length>start.geometry.squareStatuses.length;
  case 'census':return fate(a)>initial&&f.some(e=>e.card.type==='Supporter'&&effectiveCardType(s,e)!=='Supporter');
+ case 'flower':return near(a,b)&&s.geometry.squareStatuses.some(x=>x.type==='FLOWER_KING_BLESSED'&&x.sourceIid===a.card.iid&&sameCell(x,b))&&fate(b)>=Number(b.card.baseFate??b.card.fate)+6;
  case 'formation':return near(b,c)&&fate(c)>=9;
  case 'chorus':return entries.every(e=>e.z===a.z&&fate(e)>Number(e.card.baseFate??e.card.fate));
- case 'cascade':return fate(c)>=18;
+ case 'cascade':return fate(c)>=Number(c.card.baseFate??c.card.fate)+6;
  case 'extend':return active(a)&&s.maxTurns===start.maxTurns+2;
  case 'snow':return s.landscapeId==='igb15'&&active(b);
  case 'expansion':return s.board[a.z].length>3&&active(b);
@@ -93,6 +108,7 @@ function answers(s,p,legal,o,used){
  const rank=c=>{
    const t=c.payload;
    if(t.cancel)return -1000;
+   if(src==='102'&&t.destinations)return t.destinations.reduce((v,d)=>v+(d.r===1?5:d.r===2*p?3:-5)+(s.board[d.z][d.r][d.c]?-3:2),0);
    if(t.destination){
      if(src==='39'&&o.kind==='ambush')return t.destination.z===anchor.z&&t.destination.r===1?300:-50;
      if(src==='08'&&o.kind==='double')return t.destination.z===anchor.z?200:-10;
@@ -100,8 +116,12 @@ function answers(s,p,legal,o,used){
      if(src==='39')return t.destination.z===anchor.z?200:-10;
      return t.destination.r===1?5:1;
    }
+   if(src==='bh09'&&t.zone!=null)return zoneScore(s,t.zone,p)-zoneScore(s,t.zone,1-p);
    if(t.zone!=null)return t.zone===anchor?.z?100:0;
    if(t.choice!=null){
+     if(src==='105')return rivals.filter(x=>x.card.type===t.choice).length*10+(t.choice==='Initiator'?1:0);
+     if(src==='107')return t.choice===(s.players[1-p].hand.length<=2?'DRAW':'FATE')?100:0;
+     if(['77','66','51'].includes(src)&&o.kind==='allegiance')return t.choice==='eventide'?200:0;
      if(src==='130')return t.choice==='third_great_war'?200:t.choice==='expanded_worlds'?100:0;
      return t.choice==='igb15'||src==='44'&&t.choice==='Coordinator'?100:0;
    }
@@ -182,6 +202,7 @@ export function prove(o,start,p,{deadline=Infinity,budget=60,persona}={}){
      if(!['SET_CARD','CONSOLIDATE_CARD'].includes(c.type)||faceDown||cardIid!==card.iid||paid.some(i=>used.includes(i)))continue;
      if(link==='!'&&d.r===1||link==='+'&&anchor?.z!==d.z||link==='/'&&anchor?.z===d.z||link==='~'&&(!last||!near(last,d)))continue;
      let score=rank(c)+bias(c)+(link==='^'?enemy[d.z]*100:0);
+     if(o.kind==='flower'&&s.geometry.squareStatuses.some(x=>x.type==='FLOWER_KING_BLESSED'&&sameCell(x,d)))score+=500;
      if(o.kind==='space')score+=s.board[d.z].flat().filter(x=>!x||paid.includes(x.iid)).length*80;
      if(o.kind==='raid'&&id==='30'&&!own(s,1-p).some(e=>e.z===d.z&&e.r===1))continue;
      if(o.kind==='ambush'&&id==='39'&&(!s.board[d.z][1].includes(null)||d.r===1))continue;

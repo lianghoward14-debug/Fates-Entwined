@@ -1,3 +1,5 @@
+import pool from '../fate-deck-catalog.js';
+import {planDecision} from '../../shared/ai-v4/runtime.mjs';
 import {createInitialState,legalCommandTemplates,simulateCommand} from '../../shared/engine/index.mjs';
 import {boardEntries} from '../../shared/engine/selectors.mjs';
 import {effectiveFate} from '../../shared/engine/modifiers.mjs';
@@ -18,6 +20,25 @@ assert(r);
 assert.deepEqual(r.path.slice(0,3).map(c=>a.find(x=>x.iid===c.payload.cardIid).id),['bh19','89','03']);
 assert.equal(r.fate,106);
 assert.equal(r.path[1].payload.destination.z,r.path[2].payload.destination.z);
+// Check the live request path as well. The generic target filter used to
+// hide Abed from this planner until Zsofia had already been consolidated.
+const live=structuredClone(s);
+const deck=pool.getDeckCatalog().opponentDecks.find(d=>d.baseStrategy==='ai_zsofias_patience');
+const actual=createInitialState({matchId:'live',cardDefinitions:catalog.getCardCatalog().cards,
+ players:[{id:'p0',deckIds:deck.ids},{id:'p1',deckIds:['98']}]});
+live.players[0].originalDeck=actual.players[0].originalDeck;
+live.players[0].deck=[actual.players[0].originalDeck.find(c=>c.id==='84')];
+const cache={};
+let frame=live;
+for(const id of ['bh19','89','03']){
+ const {command,trace}=planDecision(legalCommandTemplates(frame,0),null,{
+   canonicalState:frame,playerIndex:0,planCache:cache,difficulty:'easy'});
+ assert.equal(trace.strategy,deck.baseStrategy);
+ assert.equal(frame.players[0].hand.find(x=>x.iid===command.payload.cardIid)?.id,id);
+ const result=simulateCommand(frame,{...command,matchId:frame.matchId,expectedRevision:frame.revision,commandId:'live'+id},{playerId:'p0'});
+ assert(result.ok);
+ frame=result.state;
+}
 const trace={};
 let w=s;
 const choose=(s,t)=>patience(s,0,legalCommandTemplates(s,0).filter(c=>c.type!=='CONCEDE'),t,cs=>cs.find(c=>c.type==='END_TURN'));

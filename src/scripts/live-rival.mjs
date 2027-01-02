@@ -20,6 +20,7 @@ export function snapshot(game,definitions,matchId,revision){
  const s=createInitialState({matchId,seed:matchId,players,activePlayer:p,landscapeId:game.landscapeId||'igb1',
    cardDefinitions:definitions.map(c=>({...c,fate:Number(c.fate)||0,cost:Number(c.cost)||0})),
    gameSettings:{healthPressureSeals:true,zoneControlRework:true,expandedContestedRow:true,zoneLayout444:game.board[0][0].length===4}});
+ s.cardsPlacedLastTurn=[...(game._wojciechLastTurnPlacementCounts||[0,0])];
  s.revision=revision;s.turn=game.turn;s.maxTurns=game.maxTurns||24;
  s.board=game.board.map(zone=>zone.map(row=>row.map(card)));
  // Last Bell needs the opponent's previous board to evaluate a rewind.
@@ -129,8 +130,8 @@ export function searchOrder(game,strategy,kind){
  const fuel=field.reduce((n,c)=>n+(c.type==='Supporter'?(c.id==='09'?2:1):0),0);
  const main=plan.steps.filter(x=>x.link!=='*').map(x=>x.id);
  const special=kind==='lina'?({
-   paper_trail:['125','03'],empty_cathedral:['136','124'],silent_calendar:['137','126'],
-   copper_foundry:['38','124'],second_sunrise:['124','126']
+   paper_trail:['125','03'],empty_cathedral:['136','12'],silent_calendar:['137','126'],
+   copper_foundry:['38','13'],second_sunrise:['124','126']
  }[plan.name]||[]):[];
  const supply=side.hand.some(c=>c.cost>fuel)?['09','74','73']:[];
  const follow=game.turn>plan.until&&!built.has(main[0])?plan.exit:plan.follow;

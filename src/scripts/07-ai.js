@@ -1113,9 +1113,12 @@ function aiReinforcementPlan(deckId){
 let rivalSearchOrder;
 function aiDeckSearchPriority(deckId, kind) {
   const deck=aiReinforcementPlan(deckId);
-  if(deck && !G._expedition){
+  // Public revisions use the archived strategy ID and may not have a legacy pilot.
+  if(!G._expedition&&!aiMixedDeckActive()){
     const priorities=rivalSearchOrder?.(G,deckId,kind);
     if(priorities?.length)return priorities;
+  }
+  if(deck && !G._expedition){
     const held=new Set(G.players[G.aiPlayer].hand.map(c=>c.id));
     const order=[deck.faceCardId,...deck.displayCardIds,'09','74','60','28'];
     if(deck.pilot==='formation' || deck.pilot==='league'){
@@ -1128,8 +1131,7 @@ function aiDeckSearchPriority(deckId, kind) {
       if(hand.some(c=>c.type!=='Supporter' && c.cost>=2) && !aiOwnBoardCardsById('09').length)order.unshift('09');
       if(hand.length>=3)order.unshift('74');
     }
-    if(deck.id==='ai_copper_foundry' && kind==='lina' &&
-      (!aiOwnBoardCardsById('124').length || aiOwnBoardCardsById('38').length))order.unshift('124');
+    if(deck.id==='ai_copper_foundry' && kind==='lina')order.unshift('38');
     return [...new Set(order)].sort((a,b)=>Number(held.has(a))-Number(held.has(b)));
   }
   if(aiMixedDeckActive()) return aiMixedPriority(kind);
@@ -4144,7 +4146,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
 
   if(typeof applyRiveraBuffToPlacedCard === 'function') applyRiveraBuffToPlacedCard(inst, inst.owner);
 
-  if(isPlayerSupporterEffectsSuppressed(cp) && inst.type === 'Supporter' && !isFullyEffectImmuneCard(inst)) {
+  if(isPlayerSupporterEffectsSuppressed(cp, inst) && inst.type === 'Supporter' && !isFullyEffectImmuneCard(inst)) {
     if(typeof triggerMajaMischievousActivities === 'function') triggerMajaMischievousActivities(opp, {mode:'suppressed', sourceCard:inst});
     showBlockedAnimation('Effect SUPPRESSED - Semper Fidelis');
     return;
@@ -4288,7 +4290,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
           && !(typeof isTargetImmuneToEffectOwner==='function'&&isTargetImmuneToEffectOwner(card,cp)))targets.push(card);
       });
       targets.sort((a,b)=>(Number(b.currentFate??b.fate)||0)-(Number(a.currentFate??a.fate)||0));
-      const target=targets[0];
+      const target=window.redirectMobileUmbrella(targets[0],cp);
       if(target){
         const before=Math.max(0,Number(target.currentFate??target.fate)||0);
         if(setCardFateValue(target,0,cp,{countOncePerSourceEffect:inst})||before===0){
@@ -5071,7 +5073,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       }));
       opponents.sort((a,b)=>aiOpponentCardDecisionFate(b,z)-aiOpponentCardDecisionFate(a,z));
       friendly.sort((a,b)=>(Number(a.currentFate ?? a.fate)||0)-(Number(b.currentFate ?? b.fate)||0));
-      const target = opponents[0];
+      const target = window.redirectMobileUmbrella(opponents[0],cp);
       if(target){
         const before = target.currentFate || target.fate || 0;
         const changed = typeof reduceStoredCardFateBy === 'function'
@@ -5094,9 +5096,11 @@ async function aiTriggerWhenSet(inst, z, r, c) {
       if(opps.length){
         opps.sort((a,b)=>aiOpponentCardDecisionFate(b.card,z)-aiOpponentCardDecisionFate(a.card,z));
         const t = opps[0];
-        if(!await payBerkeleyEffectCost(t.card,cp,z,t.r,t.c))break;
-        discardBoardCard(t.card, z, t.r, t.c,{berkeleyCostPaid:true});
-        if(G.board[z][t.r][t.c] !== t.card) log('p2', `AI: MINAE discarded ${t.card.name}`);
+        await window.resolveSinglePick(async (target,tz,tr,tc)=>{
+          if(!await payBerkeleyEffectCost(target,cp,tz,tr,tc))return;
+          discardBoardCard(target,tz,tr,tc,{berkeleyCostPaid:true});
+          if(G.board[tz][tr][tc]!==target)log('p2','AI: MINAE discarded '+target.name);
+        },t.card,z,t.r,t.c);
       } break;
     }
     case '18':
@@ -5148,7 +5152,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
           return aOpponent?bValue-aValue:aValue-bValue;
         });
         const target=targets[0];
-        if(target&&typeof discardBoardCard==='function')discardBoardCard(target.card,target.z,target.r,target.c);
+        if(target&&typeof discardBoardCard==='function')await window.resolveSinglePick(discardBoardCard,target.card,target.z,target.r,target.c);
       }
       break;
     }
@@ -5268,13 +5272,7 @@ async function aiTriggerWhenSet(inst, z, r, c) {
           system.morale[cp]=Math.max(0,before-15);
           if(typeof window.presentLegacyMoraleDelta==='function') window.presentLegacyMoraleDelta({playerIndex:cp,before:before,after:system.morale[cp],sourceIid:String(inst?.iid||''),semanticSourceCardId:'58',reason:'CROSSROADS_WORKER_COST'});
         }
-        best.effectUsedInitial=false;
-        best._effectTurnLocked=false;
-        best._effectNegatedByReaction=false;
-        best.whenSetActivated=false;
-        delete best._effectActivationInFlight;
-        delete best._pendingWhenSetEffect;
-        delete best._pendingWhenSetActivationInFlight;
+        resetCrossroadsSupporter(best);
         if(typeof addCardToHand==='function') addCardToHand(cp, best, { announce:false, arrivalKind:'search' });
         else G.players[cp].hand.push(best);
         G.players[cp].discard = G.players[cp].discard.filter(c=>c.iid!==best.iid);
@@ -5623,7 +5621,7 @@ async function aiRunSupporterBoardAbility(card, z, r, c) {
       }
       return aiOpponentCardDecisionFate(b.card,b.z) - aiOpponentCardDecisionFate(a.card,a.z);
     });
-    const target = targets[0] && targets[0].card;
+    const target = window.redirectMobileUmbrella(targets[0]?.card,cp);
     if(!target) return;
     const before = Math.max(0, Number(target.currentFate == null ? target.fate : target.currentFate) || 0);
     if(typeof setCardFateValue === 'function') setCardFateValue(target, before - 1, cp, {countOncePerSourceEffect:card});
@@ -5780,9 +5778,9 @@ async function aiRunEffect(card, z, r, c, options = {}) {
       contested.forEach((cell, cc)=>{ if(canDiscardOpponentCard(cell,cp,z,1,cc)) opps.push({card:cell,c:cc}); });
       if(opps.length){
         opps.sort((a,b)=>aiOpponentCardDecisionFate(b.card,z)-aiOpponentCardDecisionFate(a.card,z));
-        const target = opps[0];
-        if(!await payBerkeleyEffectCost(target.card,cp,z,1,target.c))break;
-        discardBoardCard(target.card, z, 1, target.c, {revealDiscard:true,berkeleyCostPaid:true});
+        const target = window.resolveSinglePick((card,z,r,c)=>({card,z,r,c}),opps[0].card,z,1,opps[0].c);
+        if(!await payBerkeleyEffectCost(target.card,cp,target.z,target.r,target.c))break;
+        discardBoardCard(target.card,target.z,target.r,target.c,{revealDiscard:true,berkeleyCostPaid:true});
         log('p2',`AI: El Matador discarded ${target.card.name}`);
       }
       break;
@@ -5804,7 +5802,8 @@ async function aiRunEffect(card, z, r, c, options = {}) {
       if(targets.length){
         targets.sort((a,b)=>aiOpponentCardDecisionFate(b.card,b.z)-aiOpponentCardDecisionFate(a.card,a.z));
         const dest = openCells[0];
-        const target = targets[0];
+        const pick = targets[0];
+        const target = window.resolveSinglePick((card,z,r,c)=>({card,z,r,c}),pick.card,pick.z,pick.r,pick.c);
         const state=G,turn=G.turn;
         try{await window.FateJuanCarlosTargetFx?.play(card,target.card,{z,r:dest.r,c:dest.c});}
         catch(err){console.warn('Juan Carlos animation failed',err);}

@@ -1071,7 +1071,26 @@ function getHandCardEffectModifiers(card) {
     addRow({key:'wodny-potok-villager',name:'A Snowy Village',
       text:'Wodny Potok Villager: searched into hand; cost reduced by 2 (minimum 0).',costDelta:-reduction});
   }
-  if(Number(card.counters?.sandomanFate)>0)addRow({key:'lightning-charge',name:'Lightning Charge',text:'Permanently strengthened in the deck by Sandoman.',fateDelta:Number(card.counters.sandomanFate)});
+  const invested = Number(card.counters?.investmentFate);
+  if(invested > 0) {
+    // Older matches only recorded the total. Split it only when the gains are known.
+    const count = Number(card.counters.investmentCount) || 1;
+    const gains = Array.from({length:count}, (_,i)=>Number(card.counters['investmentGain'+(i+1)]) || 0);
+    const missing = gains.filter(n=>!n).length;
+    const balance = invested - gains.reduce((sum,n)=>sum+n,0);
+    const known = missing === 1 || balance === missing*9 || balance === missing*18;
+    gains.forEach(function(gain,i){
+      const amount = gain || (known ? balance/missing : 0);
+      addRow({key:'hugh-roberts-smart-investments:' + (i+1), name:'Smart Investments',
+        text:amount ? '+' + amount + ' permanent Fate' : 'Smart Investments applied.',
+        fateDelta:amount});
+    });
+  }
+  const lightningGain = Number(card.counters?.sandomanFate);
+  if(lightningGain > 0) addRow({
+    key:'lightning-charge', name:'Lightning Charge',
+    text:'+' + lightningGain + ' permanent Fate from Sandoman.', fateDelta:lightningGain
+  });
   if (Array.isArray(card._handEffectModifiers)) card._handEffectModifiers.forEach(addRow);
   // Renderer snapshots and authoritative picker projections expose the same
   // rows without the legacy underscore. Accept both shapes so every picker
@@ -1117,7 +1136,10 @@ function getHandCardEffectModifiers(card) {
       fateDelta:current - printed
     });
   }
-  return rows;
+  // Snapshots may already include a generic reduction alongside Precise Shot.
+  const maria = rows.some(row=>row.key.startsWith('maria-song') || row.name==='Maria Song');
+  return rows.filter(row=>!(maria && row.key==='fate-reduction')
+    && !(invested>0 && row.key==='hugh-roberts-smart-investments'));
 }
 
 function getSupportReinforcementValue(card) {

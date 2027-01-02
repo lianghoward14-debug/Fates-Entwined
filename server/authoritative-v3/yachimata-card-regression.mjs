@@ -22,16 +22,17 @@ const set=(s,p,id,c=0)=>act(s,p,'SET_CARD',{cardIid:s.players[p].hand.find(c=>c.
 {
  let s=fixture(['129']);s=set(s,0,'129');assert.equal(poisonTimerMultiplier(s),1);s=act(s,0,'END_TURN');assert.equal(poisonTimerMultiplier(s),.5);s=act(s,1,'END_TURN');assert.equal(poisonTimerMultiplier(s),1);
 }
-{
+for(const gain of [4,8]){
  let s=fixture(['131','32','32','33','34','35','36']);
  takeFromHandToBoard(s,0,'32',{z:0,r:2,c:0});takeFromHandToBoard(s,0,'32',{z:0,r:2,c:1});
  const charge=s.players[0].hand.find(c=>c.id==='131');
  s.players[0].deck.push(...s.players[0].hand.filter(c=>c!==charge));s.players[0].hand=[charge];
+ if(gain===8)s.statuses.push({type:'PERMANENT_FATE_GAIN_POTENCY',playerIndex:0,sourceIid:'abed',statusId:'high-t',remainingOwnerTurns:1,value:1});
  const before=new Map(s.players[0].deck.map(c=>[c.iid,c.currentFate]));
  const consolidate=legalCommandTemplates(s,0).find(c=>c.type==='CONSOLIDATE_CARD'&&c.payload.cardIid===charge.iid);assert(consolidate);
  s=act(s,0,consolidate.type,consolidate.payload);
- assert.equal(s.players[0].deck.concat(s.players[0].hand).filter(c=>c.counters.sandomanFate===4).length,3);
- for(const c of s.players[0].deck.filter(c=>c.counters.sandomanFate))assert.equal(c.currentFate,before.get(c.iid)+4);
+ assert.equal(s.players[0].deck.concat(s.players[0].hand).filter(c=>c.counters.sandomanFate===gain).length,3);
+ for(const c of s.players[0].deck.filter(c=>c.counters.sandomanFate))assert.equal(c.currentFate,before.get(c.iid)+gain);
 }
 {
  let s=fixture(['139','32','33']);s=set(s,0,'139');s=act(s,0,'END_TURN');s=act(s,1,'END_TURN');
@@ -122,6 +123,18 @@ const set=(s,p,id,c=0)=>act(s,p,'SET_CARD',{cardIid:s.players[p].hand.find(c=>c.
  assert.deepEqual(shuffled.sort(),hand.sort());
  s=act(s,1,'END_TURN');
  assert(!s.statuses.some(x=>x.type==='POOP_THROW'));
+}
+for(const hidden of [false,true]){
+ let s=fixture(['141','32'],['16']);
+ const victim=takeFromHandToBoard(s,0,'32',{z:0,r:2,c:1});
+ const guard=s.players[0].hand[0].iid;
+ s=act(s,0,'SET_CARD',{cardIid:guard,destination:{z:1,r:2,c:0},faceDown:hidden});
+ s=act(s,0,'END_TURN');
+ s=set(s,1,'16');
+ s=act(s,1,'ANSWER_PROMPT',{promptId:s.pendingPrompt.promptId,selectedIid:victim.iid});
+ assert.equal(s.board[0][2][1]?.iid,victim.iid);
+ assert.equal(s.board[1][2][0],null);
+ assert(s.players[0].discard.some(c=>c.iid===guard));
 }
 for(const hidden of [false,true]){
  let s=fixture(['141','32'],['142']);

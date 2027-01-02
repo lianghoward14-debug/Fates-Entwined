@@ -40,13 +40,13 @@
       statusInstanceKey:s.statusId||s.type+':'+s.playerIndex,extraClass:'effect-pill-yachimata'}));
 
   window.showMagicSteakPicker=(options,select)=>{
-    const groups=[0,1].map(player=>`<section class="tanaka-side"><h3>${esc(G.players[player]?.name||'Player '+(player+1))}</h3><div>${options.filter(o=>Number(o.playerIndex)===player).map(o=>`<button type="button" class="tanaka-status" data-status="${esc(o.value)}"><span class="tanaka-status-icon">${icon(o.type)}</span><span><strong>${esc(o.label)}</strong><small>${esc(o.description||'Clear this active status effect.')}</small></span><span aria-hidden="true">↗</span></button>`).join('')||'<p class="tanaka-empty">No active status effects</p>'}</div></section>`).join('');
+    const groups=[0,1].map(player=>`<section class="tanaka-side"><h3>${esc(G.players[player]?.name||'Player '+(player+1))}</h3><div>${options.filter(o=>Number(o.displayOwner??o.playerIndex)===player).map(o=>`<button type="button" class="tanaka-status" data-status="${esc(o.value)}"><span class="tanaka-status-icon">${icon(o.type)}</span><span><strong>${esc(o.label)}</strong><small>${esc(o.description||'Clear this active status effect.')}</small></span><span aria-hidden="true">↗</span></button>`).join('')||'<p class="tanaka-empty">No active status effects</p>'}</div></section>`).join('');
     showModal('Magic Steak',`<section class="tanaka-picker"><header><img src="pfp/card-132-portrait.png?v=20261211" alt="Chef Tanaka"><div><span>CHEF TANAKA</span><h2>Magic Steak</h2><p>Recover <strong>28 Morale</strong>. You may also remove one status effect.</p></div></header><div class="tanaka-status-columns">${groups}</div>${options.some(o=>o.value==="healOnly")?'<button type="button" class="tanaka-status" data-status="healOnly" style="margin-top:16px;justify-content:center;border-color:#bca163"><strong>Recover 28 Morale only</strong></button>':""}</section>`,[],{immediate:true});
     document.querySelectorAll('.tanaka-status').forEach(button=>button.onclick=()=>{playSfx('cardSelect');closeModal();select(button.dataset.status);});
   };
   function localChoices(viewer){
     const choices=[];
-    const add=(label,owner,clear,description='',type='')=>choices.push({value:String(choices.length),label,playerIndex:Number(owner)||0,clear,description,type});
+    const add=(label,owner,clear,description='',type='',displayOwner=owner)=>choices.push({value:String(choices.length),label,displayOwner,playerIndex:Number(owner)||0,clear,description,type});
     for(const s of G._yachimataStatuses||[])if(s.expiresTurn==null||s.expiresTurn>=G.turn)add(data[s.type][1],s.playerIndex,()=>G._yachimataStatuses=G._yachimataStatuses.filter(x=>x!==s),data[s.type][2],s.type);
     if(G._timeStopSide===0 || G._timeStopSide===1)
       add('Time Stop',G._timeStopSide,()=>{G._timeStopSide=null;},'Skip the next draw and timed effects.');
@@ -58,12 +58,16 @@
       },data.MOBILE_UMBRELLA[2],status.type);
     }
     for(const wall of G._southWindMoraleBlocks || (G._southWindMoraleBlock?[G._southWindMoraleBlock]:[]))add('Shield Wall',wall.sourcePlayer,()=>{G._southWindMoraleBlocks=(G._southWindMoraleBlocks||[wall]).filter(x=>x!==wall);G._southWindMoraleBlock=G._southWindMoraleBlocks.at(-1)||null;},'Prevents Morale damage.');
-    if(G.oppSuppressedNextTurn)add('Semper Fidelis',G.suppressTarget,()=>{G.oppSuppressedNextTurn=false;G.suppressTarget=null;},'Supporter effects are suppressed.');
+    if(G.oppSuppressedNextTurn)add('Semper Fidelis',G.suppressTarget,()=>{G.oppSuppressedNextTurn=false;G.suppressTarget=null;},'Supporter effects are suppressed.','',1-G.suppressTarget);
     for(const [key,label] of [['_custardStatuses','Pampered Kitty'],['_bh19HighTStatuses','High-T'],['_administrativeBloatEffects','Administrative Bloat'],['_fortCalvinActive','Fort Calvin Watcher'],['_revolutionaryFlipGains','The Revolution Victorious!']]){
-      for(const s of G[key]||[])if((s.turn==null||s.turn===G.turn)&&(s.remaining==null||s.remaining>0))add(label,s.playerIndex??s.owner??s.targetPlayer,()=>G[key]=G[key].filter(x=>x!==s));
+      for(const s of G[key]||[])if((s.turn==null||s.turn===G.turn)&&(s.remaining==null||s.remaining>0)){
+        const affected=key==='_administrativeBloatEffects'?s.target:(s.playerIndex??s.owner??s.targetPlayer);
+        const displayOwner=key==='_administrativeBloatEffects'?(s.sourceOwner??1-affected):affected;
+        add(label,affected,()=>G[key]=G[key].filter(x=>x!==s),'','',displayOwner);
+      }
     }
-    if(G._bh21Concealment)add('The Vast Taklamakan',G._bh21Concealment.targetPlayer,()=>G._bh21Concealment=null);
-    if(G._artilleryLockTurnsLeft>0)add('Artillery Distance',G._artilleryLockOwner,()=>{G._artilleryLockTurnsLeft=0;G._artilleryLockedZone=null;});
+    if(G._bh21Concealment)add('The Vast Taklamakan',G._bh21Concealment.targetPlayer,()=>G._bh21Concealment=null,'','',G._bh21Concealment.sourceController??1-G._bh21Concealment.targetPlayer);
+    if(G._artilleryLockTurnsLeft>0)add('Artillery Distance',G._artilleryLockOwner,()=>{G._artilleryLockTurnsLeft=0;G._artilleryLockedZone=null;},'','',1-G._artilleryLockOwner);
     for(const b of G.blockedCells||[])add(b.type==='zoe'?'Do Not Disturb':'Blocked Square',b.owner,()=>G.blockedCells=G.blockedCells.filter(x=>x!==b));
     for(const [iid,s] of Object.entries(G._riveraActiveEffects||{}))add('Colonel Rivera',s.owner,()=>delete G._riveraActiveEffects[iid]);
     for(let player=0;player<2;player++){
@@ -206,9 +210,10 @@
   };
   window.redirectMobileUmbrella=(target,player)=>{
     if(!target || target.owner===player)return target;
-    const guard=G.board.flat(2).find(c=>c?.owner===target.owner && c?._umbrellaReady && !isSupporterEffectSuppressed(c));
+    const guard=G.board.flat(2).find(c=>c?.owner===target.owner && (c?._umbrellaReady || c?.counters?.umbrellaReady) && !isSupporterEffectSuppressed(c));
     if(!guard)return target;
     guard._umbrellaReady=false;
+    if(guard.counters)guard.counters.umbrellaReady=0;
     guard.faceDown=false;
     return guard;
   };

@@ -1,3 +1,6 @@
+import {ballad} from './ballad.mjs';
+import {placementOrder} from './placement.mjs';
+const zonePlans=new Set('harbor_patrol clockwork_orchard last_bell rose_window indie_album copper_foundry high_noon silent_majority night_ferry highland_chorus oppression_old_elite night_shift marine_jake ring_road first_battalion sad_tale el_viaje'.split(' ').map(x=>'ai_'+x));
 import {immediate} from './immediate.mjs';
 import {personaFor} from './personas.mjs';
 import {specialist,settle} from './specialist.mjs';
@@ -15,6 +18,9 @@ export function rivalPolicy(ai,deck,trace={comparisons:0,forecasts:0,changes:0})
    // Keep a stable planning horizon across every step of a turn.
    if(ai?.tier===0){
      // Beginners compare cards, but only consider one legal placement per card.
+     if(zonePlans.has(deck.baseStrategy)&&!state.pendingPrompt&&!state.pendingHandLimit){
+       moves=placementOrder(sampleWorld(state,p,0),p,moves);
+     }
      const seen=new Set();
      const shortlist=moves.filter(c=>{
        if(!c.payload?.destination||!c.payload.cardIid)return true;
@@ -46,6 +52,7 @@ export function rivalPolicy(ai,deck,trace={comparisons:0,forecasts:0,changes:0})
    }
    // Every rank runs the deck plan first. Only compare the options it releases.
    const normal=allowed=>tacticalChoice(allowed,state,p);
+   if(deck.id==='ai_indie_album_revised')return ballad(state,p,moves,trace,normal);
    if(deck.baseStrategy==='ai_zsofias_patience')return patience(state,p,moves,trace,normal);
    if(!objectives.has(deck.baseStrategy))return normal(moves);
    return specialist(deck,state,p,moves,trace,normal);

@@ -9,17 +9,17 @@ const supportActions=new Set(['05','12','22','33','50','64','67','68','bh23','bh
 // Once the first engine is online, compare an independent second front
 // against squeezing another trigger out of the original lane.
 const secondFront={
- sun_dial:['124','73','32'],silent_majority:['67','13','18'],
- high_water_mark:['40','22','05'],three_lanterns:['19','44','bh12'],
+ sun_dial:['40','73','32'],silent_majority:['67','13','18'],
+ high_water_mark:['40','22','05'],three_lanterns:['55','66','25'],
  night_ferry:['138','50','97'],open_season:['10','30','31','16'],
- first_battalion:['124','73','05'],lantern_fleet:['138','97','18'],
- second_sunrise:['122','124','123'],painted_current:['19','15','63'],
- silent_calendar:['126','137','18'],empty_cathedral:['02','124','50'],
- last_bell:['123','124','50'],paper_trail:['125','03','32'],
+ first_battalion:['124','73','05'],lantern_fleet:['90','97','18'],
+ second_sunrise:['122','124','123'],painted_current:['55','66','25'],
+ silent_calendar:['126','137','18'],empty_cathedral:['02','33','50'],
+ last_bell:['123','128','50'],paper_trail:['125','03','32'],
  storm_dice:['109','23','18'],clockwork_orchard:['46','05','bh25'],
- copper_foundry:['124','73','38'],harbor_patrol:['30','31','16','50'],
- ink_and_steel:['46','03','05'],island_relay:['40','bh01','32'],
- border_toll:['30','109','16'],highland_chorus:['19','15','bh05']
+ copper_foundry:['110','73','38'],harbor_patrol:['30','31','16','50'],
+ ink_and_steel:['131','03','05'],island_relay:['90','bh01','32'],
+ border_toll:['36','109','16'],highland_chorus:['19','23','bh05']
 };
 // Reconsider the *same* payment on another front. Only compare fully
 // resolved positions, leaving targeted effects and pending reactions alone.

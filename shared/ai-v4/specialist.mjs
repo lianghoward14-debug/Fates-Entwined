@@ -29,7 +29,7 @@ function continued(o,state,p,moves,trace){
      // Free deployments and revivals leave the valuable target alongside
      // its enabler. Route protection and subsequent buffs to the payoff.
      const payoff={paper_trail:'125',second_sunrise:'124',copper_foundry:'38',
-       lantern_fleet:'138',first_battalion:'bh17'}[o.name];
+       lantern_fleet:'110',first_battalion:'bh17'}[o.name];
      if(payoff){
        const prior=new Set(own(q.start,p).map(e=>e.card.iid));
        const target=own(state,p).find(e=>e.card.id===payoff&&!prior.has(e.card.iid));
@@ -42,6 +42,25 @@ function continued(o,state,p,moves,trace){
    return;
  }
  if(state.turn!==q.turn||state.revision!==q.revision)return cancel();
+ // A simulated hand is only a guess. Re-select from Maria's revealed legal targets.
+ const prompt=state.pendingPrompt;
+ if(prompt?.playerIndex===p&&prompt.type==='CARD_SELECTION'&&own(state,p).some(e=>e.card.iid===prompt.sourceIid&&e.card.id==='61')){
+   const options=moves.filter(x=>x.type==='ANSWER_PROMPT'&&x.payload.selectedIid);
+   const shown=state.players[1-p].hand.filter(x=>options.some(c=>c.payload.selectedIid===x.iid));
+   const score=c=>{
+     const card=shown.find(x=>x.iid===c.payload.selectedIid);
+     return card?shown.filter(x=>x.id===card.id).reduce((v,x)=>v+Math.min(9,x.currentFate??x.baseFate),0):0;
+   };
+   if(options.length){
+     if(JSON.parse(q.keys[0])[0]==='ANSWER_PROMPT')q.keys.shift();
+     q.revision++;
+     return options.sort((a,b)=>score(b)-score(a))[0];
+   }
+ }
+ // A Supporter-only hand produces no Maria prompt. Resume only when the
+ // exact next placement (including its payment and square) is still legal.
+ if(o.kind==='radius'&&!prompt&&JSON.parse(q.keys[0])[0]==='ANSWER_PROMPT'&&
+    moves.some(x=>x.type==='CONSOLIDATE_CARD'&&key(x)===q.keys[1]))q.keys.shift();
  const c=moves.find(x=>key(x)===q.keys[0]);
  if(!c)return cancel();
  q.keys.shift();q.revision++;
@@ -57,6 +76,20 @@ export function specialist(deck,state,p,commands,trace,normal){
  if(!o)throw Error(deck.id);
  const m=trace.objective??={kind:o.kind,attempts:0,breaks:0,searches:[],held:0};
  if(isOktaiConcealed(state,p)){pending.delete(trace);return normal(commands);}
+ // Keep the patrol's formation intact through searches and consolidations.
+ if(o.name==='harbor_patrol'&&!state.pendingPrompt&&state.turn<state.maxTurns-1){
+   const team=own(state,p);
+   const protect=new Set(team.filter(e=>e.card.id==='63'||e.card.id==='59'&&team.some(a=>a.z===e.z&&a.card.id==='63')).map(e=>e.card.iid));
+   if(protect.size){
+     const safe=commands.filter(c=>!c.payload?.tributeIids?.some(i=>protect.has(i))&&!(c.type==='DISCARD_CARD'&&protect.has(c.payload.targetIid)));
+     if(safe.length)commands=safe;
+   }
+ }
+ if(o.name==='night_shift'&&!state.pendingPrompt&&state.turn<20){
+   const keep=new Set(own(state,p).filter(e=>['65','34'].includes(e.card.id)).map(e=>e.card.iid));
+   const safe=commands.filter(c=>!c.payload?.tributeIids?.some(i=>keep.has(i)));
+   if(safe.length)commands=safe;
+ }
  const next=continued(o,state,p,commands,trace);
  if(next)return next;
  const s=sampleWorld(state,p,0),side=s.players[p],field=own(s,p);
@@ -64,6 +97,12 @@ export function specialist(deck,state,p,commands,trace,normal){
  const find=id=>field.find(e=>e.card.id===id);
  const core=o.steps.filter(x=>x.link!=='*').map(x=>x.id);
  const first=core[0],anchor=field.find(e=>e.card.iid===m.anchor);
+ const invested=x=>Number(x.currentFate??x.fate)>Number(x.baseFate??x.fate)+6;
+ if(o.name==='ai_bubble_2026'&&!s.pendingPrompt&&!s.pendingHandLimit){
+   const keep=new Set(field.filter(e=>invested(e.card)).map(e=>e.card.iid));
+   const safe=commands.filter(c=>!c.payload?.tributeIids?.some(i=>keep.has(i)));
+   if(safe.length)commands=safe;
+ }
  const reserve=core.filter((id,i)=>i||!canResume(o)||!field.some(e=>usableAnchor(o,s,e))).map(x=>x==='03'&&linaTarget(o,side)?'08':x);
  const need=reserve.filter(id=>!hand(id));
  const fuel=field.filter(e=>e.card.type==='Supporter'&&!core.includes(e.card.id));
@@ -78,7 +117,12 @@ export function specialist(deck,state,p,commands,trace,normal){
  const live=m.paid&&!!anchor;
  const exit=locked||risk||s.turn>o.until||unavailable||m.paid&&!live||m.failedTurns>=5;
  const priority=live?o.follow:exit?o.exit:need;
- const wanted=[...new Set([...priority,...(total<4?['09','73','74']:[]),...o.follow,...o.exit])].filter(x=>!hand(x));
+ // Budget the whole remaining sequence before spending on backup cards.
+ const price=x=>Number((side.hand.find(c=>c.id===x)||side.deck.find(c=>c.id===x))?.cost||0);
+ const shortfall=reserve.reduce((n,x)=>n+price(x),0)-total;
+ const supply=shortfall>1?['09','74','28','73','98']:['73','74','98','28','09'];
+ const wanted=[...new Set([...priority,...(!live&&!exit&&shortfall>0?supply:[]),...o.follow,...o.exit])]
+   .filter(x=>stock(x)&&(!hand(x)||supply.includes(x)));
  const base=list=>adaptive(deck,state,p,list,trace,normal);
  const close=c=>closing(state,s,p,commands,m,c);
  const prior=createCommandOrderer(s,p,trace.persona?.traits),bias=preference(s,p,trace.persona);
@@ -93,18 +137,67 @@ export function specialist(deck,state,p,commands,trace,normal){
  }
  if(s.pendingPrompt||s.pendingHandLimit){
    const prompt=s.pendingPrompt,src=cards.get(prompt?.sourceIid)?.id;
+   if(o.name==='ai_bubble_2026'&&['13','60','06'].includes(src)&&prompt.type==='CARD_SELECTION'){
+     // Choose the exact upgraded copy, even with several identical names.
+     const fetch=pick(commands.filter(c=>c.type==='ANSWER_PROMPT'),c=>{
+       const gains=(c.payload.selectedIids||[c.payload.selectedIid]).map(i=>cards.get(i)).filter(x=>x&&invested(x));
+       return gains.length?gains.reduce((v,x)=>v+Number(x.currentFate),0):-Infinity;
+     });
+     if(fetch&&step(s,p,fetch))return fetch;
+   }
+   // Forecast only from visible cards and hand size. A visible cluster
+   // is stronger evidence than the default early-game guess.
+   if((src==='105'||src==='107')&&prompt.type==='MODAL_CHOICE'){
+     const visible=own(s,1-p),types=['Initiator','Coordinator','Dauntless','Improvisor'];
+     const count=t=>visible.filter(e=>e.card.type===t).length;
+     const bestType=types.sort((a,b)=>count(b)-count(a))[0];
+     const action=s.players[1-p].hand.length<=2?'DRAW':
+       count('Coordinator')||count('Dauntless')?'FATE':s.turn<=8?'SEARCH':'FATE';
+     const answer=commands.find(c=>c.type==='ANSWER_PROMPT'&&c.payload.choice===(src==='105'?bestType:action));
+     if(answer&&step(s,p,answer))return answer;
+   }
+   if(o.name==='night_shift'&&['34','66'].includes(src)){
+     const declaration=commands.find(c=>c.payload.choice==='third_great_war');
+     if(declaration)return declaration;
+   }
+   if(src==='50'&&o.name==='rose_window'){
+     const protect=pick(commands.filter(c=>c.type==='ANSWER_PROMPT'&&Number.isInteger(c.payload.zone)),c=>{
+       const z=c.payload.zone,gap=zoneScore(s,z,p)-zoneScore(s,z,1-p);
+       return gap>0?-gap:-100;
+     });
+     if(protect&&step(s,p,protect))return protect;
+   }
+   if(src==='103'&&prompt.type==='BOARD_TARGET'){
+     const strike=pick(commands.filter(c=>c.type==='ANSWER_PROMPT'&&!c.payload.cancel),c=>{
+       const e=field.find(x=>x.card.iid===(c.payload.selectedIid??c.payload.targetIid));
+       return e?effectiveFate(s,e):-1;
+     });
+     if(strike&&step(s,p,strike))return strike;
+   }
    // A free deployment or a copy has a different target from a normal search.
    const targets={
+     endless_sea:{'06':['27','bh04','bh16']},
+     mill_race:{'29':['21'],'94':['21']},
+     north_star:{'58':['63','76','16'],'60':['63','76','120'],'13':['63','76'],'120':['103','bh01']},
+     sunset_great_lakes:{'60':['63','76']},
+     rose_window:{'60':['95','76','50']},
+     last_bell:{'60':['95','73','50'],'06':['127','128']},
+     harbor_patrol:{'13':['63','76','16'],'60':['63','76','20']},
+     broken_arrow:{'60':['76','73','114']},
+     open_season:{'60':s.turn<9?['65','73','76']:['76','44','16']},
+     night_shift:{'60':['65','47','64']},
+     high_noon:{'60':s.moralePressure.morale[p]<170?['33','18','76']:['18','76','72']},
+     copper_foundry:{'13':['73','05','09']},
      paper_trail:{'08':['125','03']},
-     empty_cathedral:{'08':['136','124']},
+     empty_cathedral:{'08':['136','12']},
      second_sunrise:{'69':['126','08'],'08':['124','126']},
      silent_calendar:{'69':['137','126'],'08':['137','126']},
-     copper_foundry:{'08':['38','124']},
+     copper_foundry:{'08':['38','05']},
      storm_dice:{'120':['134']},
      island_relay:{'120':['86','bh01']},
-     highland_chorus:{bh05:['19','57','15']}
+     highland_chorus:{bh05:['19','57','23']}
    }[o.name]?.[src];
-   if(targets&&!prompt.ordered){
+   if(targets&&prompt&&!prompt.ordered){
      for(const x of targets){
        const answer=commands.find(c=>c.type==='ANSWER_PROMPT'&&!c.payload.cancel&&
          (c.payload.selectedIids||[c.payload.selectedIid||c.payload.targetIid]).some(i=>cards.get(i)?.id===x));
@@ -127,6 +220,11 @@ export function specialist(deck,state,p,commands,trace,normal){
      if(target&&step(s,p,target))return target;
    }
    return base(commands);
+ }
+ // Avoid stacking the recurring five-Morale cost across multiple copies.
+ if(o.name==='clockwork_orchard'&&(find('106')||s.turn>16||s.moralePressure.morale[p]<=5*(s.maxTurns-s.turn)+35)){
+   const safe=commands.filter(c=>!plays(c)||id(c)!=='106');
+   if(safe.length)commands=safe;
  }
  const options=commands.filter(plays);
  const place=x=>commands.filter(c=>plays(c)&&id(c)===x);
@@ -172,12 +270,289 @@ export function specialist(deck,state,p,commands,trace,normal){
  const engine=counterEngine&&find(counterEngine);
  const activate=x=>commands.find(c=>c.type==='ACTIVATE_EFFECT'&&
    cards.get(c.payload.sourceIid||c.payload.cardIid)?.id===x);
+ // Continue the deck's actual payoff even when the full sequence cannot
+ // be proven in one turn. Keep the final two turns for the closing policy.
+ const laneGap=z=>zoneScore(s,z,p)-zoneScore(s,z,1-p);
+ const swing=z=>-Math.abs(laneGap(z)+3);
+ const deploy=(x,where=()=>true,value=()=>0)=>{
+   const list=place(x).filter(c=>where(c.payload.destination,c));
+   return pick(list,c=>value(c.payload.destination,c)*1000+rank(c));
+ };
+ const contested=(x)=>deploy(x,()=>true,d=>swing(d.z));
+ const use=x=>{const c=activate(x);return c&&step(s,p,c)?c:null;};
+ const fuelUp=()=>deploy('28')||deploy('09')||deploy('74')||deploy('73');
+ const plan=()=>{
+   switch(o.name){
+   case 'open_season':{
+     const kill=deploy('30',d=>enemy.some(e=>e.z===d.z&&e.r===1),d=>swing(d.z)+Math.max(0,...enemy.filter(e=>e.z===d.z&&e.r===1).map(e=>effectiveFate(s,e))));
+     if(kill)return kill;
+     if(!blocked&&s.turn<13&&hand('65'))return contested('65');
+     if(!blocked&&hand('76'))return deploy('76',()=>true,d=>-Math.abs(laneGap(d.z)+5));
+     if(!enemy.length)return deploy('98')||deploy('28');
+     if(hand('73')&&hand('39')&&!find('73'))return contested('73');
+     break;
+   }
+   case 'harbor_patrol':{
+     const raid=deploy('30',d=>enemy.some(e=>e.z===d.z&&e.r===1),d=>swing(d.z)+Math.max(0,...enemy.filter(e=>e.z===d.z&&e.r===1).map(e=>effectiveFate(s,e))));
+     if(raid)return raid;
+     // Hold one lane with Hoplites while the patrol clears another.
+     const guard=find('63');
+     if(hand('63')){
+       const line=deploy('63',d=>!guard||d.z===guard.z,d=>swing(d.z)+(d.r!==1?3:0));
+       if(line)return line;
+     }
+     if(stock('63')&&!hand('63')){
+       for(const card of ['13']){
+         const fetch=deploy(card,(d,c)=>!c.payload.tributeIids.some(i=>cards.get(i)?.id==='63'));
+         if(fetch)return fetch;
+       }
+     }
+     if(hand('11')){
+       const cover=deploy('11',(d,c)=>!field.some(e=>e.z===d.z&&e.card.id==='11')&&
+         field.filter(e=>e.z===d.z&&e.card.type==='Supporter'&&!c.payload.tributeIids.includes(e.card.iid)).length>=2,
+         d=>field.filter(e=>e.z===d.z&&e.card.type==='Supporter').length*5+swing(d.z));
+       if(cover)return cover;
+     }
+     if(hand('10')){
+       const deny=deploy('10',d=>enemy.filter(e=>e.z===d.z).length>=2,
+         d=>enemy.filter(e=>e.z===d.z&&effectiveFate(s,e)>0).length*4+swing(d.z));
+       if(deny)return deny;
+     }
+     if(hand('123')&&enemy.some(e=>effectiveFate(s,e)>=9))return contested('123');
+     if(!blocked&&hand('60')&&stock('63'))return contested('60');
+     if(!blocked&&hand('76')){
+       const fortify=deploy('76',()=>true,d=>-Math.abs(laneGap(d.z)+5));
+       if(fortify)return fortify;
+     }
+     if(hand('73')&&(hand('36')||hand('30')||hand('13')))return contested('73');
+     if(!blocked){
+       const remove=deploy('16',d=>enemy.some(e=>e.z===d.z&&e.card.type==='Supporter'),d=>swing(d.z));
+       if(remove)return remove;
+       const drain=deploy('31',d=>enemy.some(e=>e.z===d.z&&effectiveFate(s,e)>=4),d=>swing(d.z));
+       if(drain)return drain;
+     }
+     if(hand('36'))return deploy('36',()=>true,d=>enemy.filter(e=>e.z===d.z&&e.card.type==='Supporter').length*5+swing(d.z));
+     break;
+   }
+   case 'clockwork_orchard':
+     if(hand('46')&&s.turn<=16)return deploy('46',()=>true,d=>swing(d.z)-(field.some(e=>e.z===d.z&&e.card.id==='46')?10:0))||fuelUp();
+     if(!blocked&&s.moralePressure.morale[p]<175&&hand('33'))return contested('33');
+     if(find('106')&&use('20')&&s.turn%4===0)return use('20');
+     break;
+   case 'ai_bubble_2026':{
+     // Redeploy investments before another shuffle or discard.
+     const boosted=side.hand.filter(x=>Number(x.currentFate??x.fate)>Number(x.baseFate??x.fate)+6);
+     const invest=pick(options.filter(c=>boosted.some(b=>b.iid===c.payload.cardIid)),c=>rank(c)+100*swing(c.payload.destination.z));
+     if(invest)return invest;
+     if(side.deck.some(x=>invested(x)&&x.type==='Supporter')){
+       const fetch=(!blocked&&deploy('60'))||deploy('13')||deploy('06');
+       if(fetch)return fetch;
+     }
+     break;
+   }
+   case 'last_bell':
+     if(hand('95')&&s.turn<=14)return contested('95');
+     if(hand('73')&&hand('127')&&!find('73'))return contested('73');
+     if(hand('123')&&enemy.some(e=>effectiveFate(s,e)>=8))return contested('123')||fuelUp();
+     if(!blocked&&stock('95')&&s.turn<=12&&hand('60'))return deploy('60');
+     break;
+   case 'copper_foundry':
+     if(find('38')){
+       const eat=use('38');if(eat)return eat;
+       if(!blocked&&hand('05'))return deploy('05',d=>d.z===find('38').z);
+     }
+     if(!find('38')&&hand('38')&&find('110'))return contested('38')||fuelUp();
+     break;
+   case 'high_noon':
+     if(!blocked&&hand('18')&&s.players[1-p].hand.length>=2&&!s.statuses.some(t=>t.statusType==='SUPPORTER_EFFECTS_BLOCKED'&&t.playerIndex===1-p))return contested('18');
+     if(!blocked&&hand('33')&&s.moralePressure.morale[p]<175)return contested('33');
+     if(hand('73')&&hand('126')&&!find('73'))return contested('73');
+     if(!blocked&&hand('76'))return contested('76');
+     if(!blocked&&hand('72')&&s.players[1-p].hand.length)return contested('72');
+     if(hand('126')&&s.players[1-p].hand.length>=2)return contested('126')||fuelUp();
+     break;
+   case 'silent_majority':
+     if(!blocked&&hand('114')&&!find('114'))return contested('114');
+     if(!blocked&&hand('16'))return deploy('16',d=>enemy.some(e=>e.z===d.z&&e.card.type==='Supporter'),d=>swing(d.z));
+     break;
+   case 'night_ferry':
+     if(find('138')&&s.players[1-p].hand.length>=3){
+       for(const x of ['110','27','13','06']){
+         const play=deploy(x,d=>d.z===find('138').z);if(play)return play;
+       }
+     }
+     break;
+   case 'ring_road':
+     if(find('77')&&!blocked){
+       for(const x of ['25','59','44','98']){
+         const ally=deploy(x,d=>d.z===find('77').z&&laneGap(d.z)<9);
+         if(ally)return ally;
+       }
+     }
+     break;
+   case 'first_battalion':
+     if(find('124')&&hand('05')&&!blocked&&laneGap(find('124').z)<6)return deploy('05',d=>d.z===find('124').z);
+     break;
+   case 'el_viaje':
+     if(find('101')&&hand('33')&&!blocked)return deploy('33',d=>field.some(e=>e.z===d.z&&e.card.id==='101'),d=>swing(d.z));
+     break;
+   case 'night_shift':
+     {
+       const anchor=find('34')||find('65');
+       const band=x=>deploy(x,d=>!anchor||anchor.z===d.z,d=>field.filter(e=>e.z===d.z).length*4+(d.r===1?0:3));
+       if(!blocked&&hand('65')&&s.turn<15)return band('65')||contested('65');
+       if(hand('34')){const a=band('34');if(a)return a;}
+       if(find('34')&&hand('66')&&field.filter(e=>e.z===anchor.z).length>=3){
+         const a=band('66');if(a)return a;
+       }
+       if(find('34')&&hand('47')&&!blocked){const a=band('47');if(a)return a;}
+     }
+     if(find('121')&&!blocked&&hand('47'))return contested('47');
+     if(!blocked&&hand('64')&&[0,1,2].some(z=>laneGap(z)>=10))return contested('64');
+     break;
+   case 'oppression_old_elite':
+     if(hand('109'))return deploy('109',d=>!field.some(e=>e.z===d.z&&e.card.id==='109'),d=>swing(d.z)+s.board[d.z].flat().filter(x=>!x).length);
+     break;
+   case 'sad_tale':
+     if(find('bh17')&&hand('66'))return deploy('66',()=>true,d=>field.filter(e=>e.z===d.z).length*2+swing(d.z));
+     break;
+
+   case 'endless_sea':{
+     const extra=(s.geometry.playableExtraSquares||[]).filter(q=>q.owner===p&&cards.get(q.sourceIid)?.id==='02');
+     if(!extra.length){
+       if(hand('02'))return contested('02')||fuelUp();
+       // Jorge cannot fetch a Star. Search Kazumi for draws instead.
+       if(stock('02')&&s.turn<=16){
+         const draw=deploy('27')||(!hand('27')&&stock('27')&&deploy('06'));
+         if(draw)return draw;
+         if(hand('27')||hand('06'))return fuelUp();
+       }
+     }
+     const bonus=d=>extra.some(q=>q.z===d.z&&q.r===d.r&&q.c===d.c);
+     const hit=deploy('30',d=>enemy.some(e=>e.z===d.z&&e.r===1&&effectiveFate(s,e)>=6));
+     if(hit)return hit;
+     if(extra.length&&laneGap(extra[0].z)<10){
+       for(const x of ['bh04','bh16','53','52','74','28','31']){
+         const c=deploy(x,bonus);if(c)return c;
+       }
+     }
+     return (s.turn<=12&&deploy('65'))||use('bh16')||deploy('bh04',d=>enemy.some(e=>e.z===d.z),d=>swing(d.z));
+   }
+   case 'mill_race':{
+     // Henry scales with the discard, including the payment made for him.
+     if(hand('21')){
+       const henry=deploy('21',()=>true,(d,c)=>swing(d.z)+c.payload.tributeIids.length);
+       if(henry)return henry;
+       const build=fuelUp()||deploy('24')||deploy('32')||deploy('60')||deploy('42');
+       if(build)return build;
+       if(total<5&&s.turn<19)return commands.find(c=>c.type==='END_TURN');
+     }
+     if(stock('21')&&!hand('21'))return deploy('29')||deploy('94')||deploy('42')||deploy('32');
+     if(find('21'))return deploy('126')||deploy('42');
+     break;
+   }
+   case 'north_star':{
+     if(find('103')&&find('103').card.counters?.santiagoSupporterCounters>=2)return use('103');
+     if(find('103')||find('bh01')){
+       const charge=use('120')||deploy('120');if(charge)return charge;
+     }
+     const phalanx=find('63');
+     if(hand('63')){
+       const group=deploy('63',d=>!phalanx||d.z===phalanx.z,d=>swing(d.z));
+       if(group)return group;
+     }
+     if(!blocked){
+       if(stock('63')&&(phalanx||hand('13'))){
+         const gather=deploy('13',(d,c)=>!c.payload.tributeIids.some(i=>cards.get(i)?.id==='63'))||deploy('60');
+         if(gather)return gather;
+       }
+       if(hand('76'))return deploy('76',()=>true,d=>swing(d.z)-(d.z===phalanx?.z?12:0));
+       if(hand('73'))return contested('73');
+     }
+     const move=use('bh01');if(move)return move;
+     if(!find('bh01')&&hand('bh01'))return contested('bh01')||fuelUp();
+     if(!blocked){
+       const kill=deploy('16',d=>enemy.some(e=>e.z===d.z&&e.card.type==='Supporter'),d=>swing(d.z));
+       if(kill)return kill;
+       if(side.discard.some(x=>['63','76'].includes(x.id))&&s.moralePressure.morale[p]>55)return deploy('58');
+       if(!hand('bh01')&&stock('bh01')&&side.deck.length>=3)return deploy('27');
+     }
+     break;
+   }
+   case 'broken_arrow':
+     if(hand('73')&&!find('73')&&(hand('105')||hand('107')))return contested('73');
+     if(!blocked&&hand('114')&&!find('114')&&s.turn<13)return contested('114');
+     if(find('105')&&s.turn<23){const a=use('105');if(a)return a;}
+     if(hand('105')&&!find('105'))return contested('105')||fuelUp();
+     if(find('107')&&s.turn<23){const a=use('107');if(a)return a;}
+     if(hand('107')&&!find('107')&&(!hand('105')||find('105')))return contested('107')||fuelUp();
+     if(!blocked&&hand('76'))return contested('76');
+     if(!blocked&&find('114')&&s.turn<16)return deploy('18')||deploy('50');
+     break;
+   case 'rose_window':{
+     // Pin a low-value piece before closing off recovery in that lane.
+     const lane=[0,1,2].filter(z=>laneGap(z)>=1&&laneGap(z)<=9).sort((a,b)=>laneGap(a)-laneGap(b))[0];
+     if(lane!=null&&!blocked&&s.turn>=9&&hand('50'))return contested('50');
+     if(s.turn<=14&&hand('95'))return contested('95');
+     if(hand('bh05'))return contested('bh05')||fuelUp();
+     if(find('04')&&find('17'))return contested('43')||contested('17')||contested('04');
+     break;
+   }
+   case 'sunset_great_lakes':{
+     const chief=find('45');
+     if(!chief&&hand('45'))return deploy('45',d=>!field.some(e=>e.z===d.z&&e.card.type!=='Supporter'),d=>swing(d.z))||fuelUp();
+     const group=field.filter(e=>e.card.id==='63');
+     const z=group[0]?.z??chief?.z;
+     if(z!==undefined&&hand('63'))return deploy('63',d=>d.z===z);
+     if(!blocked&&stock('63')&&!hand('63'))return deploy('60');
+     if(!blocked&&hand('76'))return contested('76');
+     break;
+   }
+   case 'marine_jake':{
+     const jake=find('38');if(!jake)break;
+     const feed=use('38');if(feed)return feed;
+     const double=deploy('03',d=>d.z===jake.z);
+     if(double&&effectiveFate(s,jake)>=10)return double;
+     if(hand('03')&&total<2)return fuelUp()||deploy('60');
+     break;
+   }
+   case 'highland_chorus':{
+     const leader=find('19')||find('57');
+     if(!leader)return deploy('28')||deploy('74')||deploy('32')||deploy('68')||contested('19')||contested('57');
+     for(const x of ['19','57','23','bh05']){
+       const play=deploy(x,d=>d.z===leader.z&&laneGap(d.z)<14);
+       if(play)return play;
+     }
+     if(hand('57')||hand('23')||hand('19'))return fuelUp()||deploy('24');
+     if(!blocked&&stock('19')&&!hand('19'))return deploy('68')||deploy('29');
+     break;
+   }
+   }
+ };
+ const followUp=plan();
+ if(followUp){
+   if(exit&&!live&&!m.pivot)m.pivot=s.turn;
+   return followUp;
+ }
  if(engine){
    const have=Number(engine.card.counters?.[counterEngine==='134'?'gatchaCounters':'boleslawCounters']||0);
    const action=have>=2?activate(counterEngine):!blocked&&activate('120');
    if(action&&step(s,p,action))return action;
  }
- if(o.kind==='tax'&&find('36')){
+ if(!exit||live){
+   const response={
+     night_shift:['121'],north_star:['103'],broken_arrow:['105','107'],
+     scarlet_letter:['107'],black_revolution:['102','104','105']
+   }[o.name];
+   for(const x of response||[]){
+     if(x==='121'&&(!find(x)?.card.counters?.infernoCounters||!s.players[1-p].deck.length))continue;
+     if(x==='103'&&!(find(x)?.card.counters?.santiagoSupporterCounters>=2))continue;
+     if(x==='105'&&!enemy.some(e=>e.card.type==='Supporter')&&s.turn<10)continue;
+     const action=activate(x);
+     if(action&&step(s,p,action))return action;
+   }
+ }
+ if((o.kind==='tax'||o.kind==='toll')&&find('36')){
    const z=find('36').z,action=activate('36');
    if(action&&zoneScore(s,z,1-p)>0&&step(s,p,action))return action;
  }
@@ -192,14 +567,14 @@ export function specialist(deck,state,p,commands,trace,normal){
      if(!find('bh02')&&available('bh02')&&side.hand.length>3)wait('27','32');
      at('bh02','40','32','73');break;
    case 'silent_majority':
-     if(!find('bh08')&&hand('bh08')&&total>=3)wait('18','67');
-     at('bh08','67','12','18');break;
+     if(hand('114')&&!find('114'))wait('18');
+     at('114','12','67');break;
    case 'high_water_mark':
      if(!find('bh15')&&available('bh15'))wait('22','05');
      at('bh15','22','05');break;
    case 'three_lanterns':
-     if(hand('15')&&!find('15'))wait('19','bh12');
-     at('15','19','bh12','44');break;
+     if(hand('bh12')&&!find('bh12'))wait('44');
+     at('bh12','44','25','66','55');break;
    case 'night_ferry':
      if(!find('138')&&hand('138'))wait('110');
      at('138','110','06','13','27');break;
@@ -213,19 +588,19 @@ export function specialist(deck,state,p,commands,trace,normal){
      at('124','05','12');break;
    }
    case 'lantern_fleet':
-     if(!find('110')&&hand('110'))wait('138');
-     at('138','48','06','27');break;
+     if(!find('110')&&hand('110'))wait('90','48');
+     at('110','90','bh10');break;
    case 'second_sunrise':
      if(!pile.some(x=>Number(x.baseFate??x.fate)>=8))wait('122');
      if(stock('124')&&!pile.some(x=>x.id==='124')&&hand('122'))wait('42');break;
    case 'painted_current':
-     if(hand('130')&&!find('130')&&total>=3)wait('15','19');
-     at('130','15','19','29','28','98','09');break;
+     if(hand('130')&&!find('130')&&total>=3)wait('29','55');
+     at('130','44','25','29','28','98','09');break;
    case 'silent_calendar':
      if(!pile.some(x=>['126','137'].includes(x.id))||risk)wait('69');
      if(!s.players[1-p].hand.length)wait('126');break;
    case 'empty_cathedral':
-     at('136','124','12');break;
+     at('136','12');break;
    case 'last_bell':
      if(!(rewind>=6))wait('127');
      if(!enemy.some(e=>effectiveFate(s,e)>=6))wait('123');break;
@@ -249,17 +624,130 @@ export function specialist(deck,state,p,commands,trace,normal){
    case 'ink_and_steel':
      if(!find('40')&&hand('40')&&side.hand.length>2)wait('32','27');
      if(s.turn<18)wait('bh25');
-     at('46','03','05');break;
+     at('40','03','05');break;
    case 'island_relay':
-     if(!find('86')&&hand('86')&&total>=2)wait('40','48');
-     at('86','40','48');break;
+     if(!find('86')&&hand('86')&&total>=2)wait('83','48');
+     at('86','90','48','83');break;
    case 'border_toll':
      if(hand('109')&&!find('109')&&s.players[1-p].hand.length>3)wait('36');
      if(find('109')&&enemy.some(e=>e.z===find('109').z))at('109','36');
      break;
    case 'highland_chorus':
      if(!find('19')&&hand('19'))wait('57');
-     at('19','57','15','bh05');break;
+     at('19','57','23','bh05');break;
+   case 'winter_wheat':
+     if(field.filter(e=>e.card.type!=='Supporter').length<2)wait('83');
+     at('90','83');break;
+   case 'beacon_hill':
+     if(!find('61')&&!find('55')&&available('61'))wait('bh07');
+     at('bh07','55','61');break;
+   case 'high_meadow':
+     if(!find('85')&&!find('bh01')&&available('85'))wait('bh22');
+     at('85','12');break;
+   case 'night_shift':
+     if(!find('121')&&hand('121'))wait('47','64');
+     at('34','66','65','47');break;
+   case 'late_harvest':
+     if(!find('59'))wait('37');
+     at('11','59','18','37','24');break;
+   case 'black_ice':
+     if(!enemy.length)wait('10','31','16');
+     if(available('10')&&!find('10'))wait('41');break;
+   case 'scarlet_letter':
+     if(!s.players[1-p].hand.length)wait('26','61');
+     if(hand('26')&&!find('26'))wait('61');break;
+   case 'ring_road':
+     if(hand('51')&&!find('51'))wait('77');
+     at('77','66','25','44');break;
+   case 'rose_window':
+     if(!field.some(e=>e.card.type!=='Supporter'))wait('49');
+     at('04','50','17');break;
+   case 'north_star':
+     if(!enemy.length)wait('52','31','16');
+     if(!pile.some(c=>c.type==='Supporter'))wait('58');break;
+   case 'broken_arrow':
+     if(!find('105')&&hand('105'))wait('107');
+     if(!enemy.length)wait('50');break;
+   case 'afterglow':
+     if(![0,1,2].some(z=>zoneScore(s,z,p)-zoneScore(s,z,1-p)>=6))wait('bh09');
+     at('bh09','03','12');break;
+   case 'high_noon':
+     if(s.players[1-p].hand.length<3)wait('bh18');
+     if(!s.players[1-p].hand.length)wait('72');break;
+   case 'crescent_bay':
+     if(hand('131')&&!find('131'))wait('75','32');
+     if(side.hand.length<3)wait('bh13');break;
+   case 'oppression_old_elite':
+     if(hand('115')||side.hand.length<4)wait('119');
+     if(hand('117')&&!find('109'))wait('109');
+     at('109','36');break;
+   case 'ai_bubble_2026':
+     if(hand('bh19')&&!find('bh19'))wait('bh13');
+     if(hand('bh13')&&side.hand.length>=4)wait('27');break;
+   case 'infantry_havano':
+     if(!find('114'))wait('37');
+     at('34','66','114');break;
+   case 'el_viaje':
+     if(!find('101')&&hand('101'))wait('33','bh22');
+     at('101','12','33');break;
+   case 'revolutionary_oaf':
+     if(pile.length<5&&hand('42'))wait('21');
+     if(!find('21')&&!find('38'))wait('03');break;
+   case 'black_revolution':
+     if(!enemy.some(e=>e.r===1))wait('30');
+     if(!enemy.length)wait('50');break;
+   case 'sunset_great_lakes':
+     if(!find('45')&&hand('45'))wait('63');
+     at('45','63','76','bh22');break;
+   case 'sad_tale':
+     if(hand('bh17')&&!find('bh17')&&s.turn<10)wait('43');
+     at('43','66','04');break;
+   case 'perez_stratagem':
+     if(![0,1,2].some(z=>field.filter(e=>e.z===z).length>=2))wait('22');
+     at('95','05','44','22');break;
+   case 'pierogi_barrage':
+     if(!s.cardsPlacedLastTurn?.[1-p])wait('81');
+     if(s.turn<6)wait('bh06');break;
+   case 'real_estate':
+     if(!field.some(e=>e.card.type!=='Supporter'))wait('49');
+     at('14','17','04');break;
+   case 'no_cards_sleeve':
+     if(!s.players[1-p].hand.length)wait('72');
+     if(!find('88')&&!find('89')&&hand('88'))wait('99');
+     at('88','99','71');break;
+   case 'snowball_fight':
+     if(!find('93'))wait('37');
+     if(!enemy.length||s.turn<7)wait('41');break;
+   case 'adjacency_agency':
+     if(hand('bh11')&&!find('bh11'))wait('44');
+     at('01','bh11','bh12','44','24');break;
+   case 'classic_coordinators':
+     if(!find('15')&&hand('15'))wait('57');
+     at('15','19','23','57','49');break;
+   case 'marine_jake':
+     if(!find('38'))wait('03');
+     if(!pile.some(c=>c.id==='18'))wait('58');
+     at('38','12','03');break;
+   case 'indie_album':
+     if(s.turn<6)wait('bh06');
+     if(total<3)wait('87');
+     if(find('87')&&total>=2&&hand('bh06'))wait('32','42','74');break;
+   case 'test_of_time':
+     if(!find('46')&&available('46'))wait('bh20');
+     if(s.turn<18)wait('bh25');break;
+   case 'public_wintertide':
+     if(s.landscapeId!=='igb15'&&hand('82'))wait('100');
+     if(!find('89')&&!find('88'))wait('92');break;
+   case 'endless_sea':
+     if(!enemy.length)wait('bh04','31','52');
+     if(!enemy.some(e=>e.r===1))wait('30');
+     at('02','53','52');break;
+   case 'university_counterbattery':
+     if(!find('bh08')&&available('bh08'))wait('bh23','18');
+     at('bh08','67','18','bh23','79');break;
+   case 'mill_race':
+     if(pile.length<4&&available('126'))wait('21');
+     if(!pile.some(c=>c.type==='Initiator'))wait('69');break;
  }
  const safePayment=c=>!(c.payload.tributeIids||[]).some(i=>m.members?.includes(i));
  const canWait=!exit&&!risk&&!live&&s.turn<=o.until;
@@ -320,7 +808,7 @@ export function specialist(deck,state,p,commands,trace,normal){
  if(need.length&&(committed.length||field.some(e=>usableAnchor(o,s,e)))&&s.turn<=o.until){
    const wantedCard=side.deck.find(c=>c.id===need[0]);
    if(wantedCard){
-     const tutors=[...(wantedCard.rarity==='star'?['27']:[]),o.tutor,'84','06','68','60','13'];
+     const tutors=new Set([...(wantedCard.rarity==='star'?['27']:[]),o.tutor,'84','06','68','60','13','29','48']);
      const allowed=x=>x==='29'?wantedCard.affiliation==='third_great_war':
        x==='48'?wantedCard.affiliation==='expanded_worlds':x==='08'?wantedCard.affiliation==='reality':
        x==='68'?wantedCard.type==='Coordinator'&&wantedCard.rarity!=='star':
@@ -332,11 +820,14 @@ export function specialist(deck,state,p,commands,trace,normal){
      }
    }
  }
- if(committed.length&&total<6){
-   for(const x of ['28','09','73','98','74']){
+ if((committed.length||need.length)&&shortfall>0&&!onlyBlocked){
+   for(const x of supply){
      const list=candidates.filter(c=>plays(c)&&id(c)===x);
      const a=find(first);
-     const choice=pick(list,c=>rank(c)+(a&&c.payload.destination.z===a.z?20:0));
+     // Keep the anchor's last open slot for a required same-zone partner.
+     const needsRoom=a&&o.steps.some(t=>['+','~'].includes(t.link)&&!find(t.id));
+     const tight=needsRoom&&s.board[a.z].flat().filter(x=>!x).length<=2;
+     const choice=pick(list,c=>rank(c)+(a&&c.payload.destination.z===a.z?(tight?-120:20):0));
      if(choice)return choice;
    }
  }

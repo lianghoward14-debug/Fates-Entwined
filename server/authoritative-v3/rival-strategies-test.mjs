@@ -38,6 +38,12 @@ function fixture(o,p){
  s.board[1][2-r][0]=take(b,'98');
  if(o.kind==='rewind')s.boardTurnStartSnapshots[1-p]={turn:s.turn-1,cards:[]};
  b.hand=b.deck.splice(0,4);
+ if(o.kind==='barrage')s.cardsPlacedLastTurn[1-p]=3;
+ if(o.kind==='snipe'){
+   b.hand.push(s.board[0][2-r][0]);
+   s.board[0][2-r][0]=null;
+ }
+ if(o.kind==='purge')b.deck.push(...b.hand.splice(2));
  return s;
 }
 for(const p of [0,1]){
@@ -93,7 +99,7 @@ for(const deck of decks){
    }
    if(!trace.objective.paid){failed.push(o.name+'-policy-'+p);continue;}
    assert(delivered(o,start,actual,p,trace.objective.members));
-   const payoff={paper_trail:'125',second_sunrise:'124',copper_foundry:'38',lantern_fleet:'138',first_battalion:'bh17'}[o.name];
+   const payoff={paper_trail:'125',second_sunrise:'124',copper_foundry:'38',lantern_fleet:'110',first_battalion:'bh17'}[o.name];
    if(payoff)assert.equal(actual.board.flat(2).find(c=>c?.iid===trace.objective.anchor)?.id,payoff,o.name);
    // A revision change (e.g. an intervening reaction) invalidates the
    // sampled continuation, even if a command happens to remain legal.

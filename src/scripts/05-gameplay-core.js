@@ -87,7 +87,7 @@ function frenchFusiliersCopies(card, sourceId) {
 
 function cardActsAsPassive(card, sourceId) {
   if(!card) return false;
-  if(card.type==='Supporter' && isPlayerSupporterEffectsSuppressed(card.controller??card.owner) && !isFullyEffectImmuneCard(card)) return false;
+  if(card.type==='Supporter' && isPlayerSupporterEffectsSuppressed(card.controller??card.owner, card) && !isFullyEffectImmuneCard(card)) return false;
   if(card.statuses?.includes('HAUNTED_NO_EFFECTS')) return false;
   if(card._effectNegatedByReaction || card._effectSuppressedByReaction || card._reactionSuppressed || card._lydiaSuppressed || card._lumberjackSuppressed) return false;
   // Multiplayer projects reaction suppression as the canonical public card
@@ -6532,20 +6532,55 @@ function noteBalladSupporterSet(player, card) {
 function activeHandHoldersOnSide(side){
   return G._fourPlayerState ? G._fourPlayerState.seats.filter(p=>p.side===side && p.controller!=='empty') : [G.players[side]];
 }
+function activateFortCalvinWatcher(cp,inst){
+  // Flag: next 3 draws by opponent during draw phase are revealed
+  if(!G._fortCalvinActive) G._fortCalvinActive = [];
+  const watchedSeats=G._fourPlayer ? window.getFourPlayerOpponentSeats(cp) : [{id:null}];
+  watchedSeats.forEach(seat=>G._fortCalvinActive.push({
+    targetSeatId:seat.id,
+    owner:cp,
+    remaining:3,
+    characterSent:false,
+    sourceIid:inst.iid || null,
+    lastRevealedName:null,
+    lastRevealedWasCharacter:false,
+    sentCharacterName:null
+  }));
+  toast('Fort Calvin Watcher active — next 3 opponent draws will be revealed!');
+}
 function rollGatcha(card){
   if(card.faceDown || card.owner!==G.currentPlayer || isCardEffectSuppressed(card) || !(card.counters?.gatchaCounters>=2))return false;
   card.counters.gatchaCounters-=2;
-  const roll=Math.floor((G._onlineRng||Math.random)()*3);
-  if(roll===0)queueTimeStop(card.owner);
-  else if(roll===2)window.resolveYachimataCard({id:'140',iid:card.iid},card.owner);
-  else {
-    for(const target of activeHandHoldersOnSide(1-card.owner))target._merchantDrawPhases=(target._merchantDrawPhases||0)+3;
-    toast('Gatcha! · Draw denial');
+  const rng=G._onlineRng||Math.random;
+  const pool=['137','140','129','18','50','71','97'];
+  const id=pool[Math.floor(rng()*pool.length)];
+  switch(id){
+    case '137': queueTimeStop(card.owner); break;
+    case '140':
+    case '129': window.resolveYachimataCard({id,iid:card.iid},card.owner); break;
+    case '18': activateUsMarinesSuppressionEffect(card.owner,1-card.owner); break;
+    case '50': applyArtilleryLock(Math.floor(rng()*3),card.owner); break;
+    case '71': activateFortCalvinWatcher(card.owner,card); break;
+    case '97': activateAdministrativeBloat(card.owner,card); break;
   }
+  if(typeof refreshStatusEffectsNow==='function')refreshStatusEffectsNow();
   return true;
 }
 function freeSetWithinCap(card,player){
   return !isStructurallySupporterCard(card) || !isSupporterHardCapReached(player);
+}
+function resetCrossroadsSupporter(card){
+  card.effectUsedInitial=false;
+  card._effectTurnLocked=false;
+  card._effectNegatedByReaction=false;
+  card.whenSetActivated=false;
+  delete card._effectActivationInFlight;
+  delete card._pendingWhenSetEffect;
+  delete card._pendingWhenSetActivationInFlight;
+  if(String(card.id)==='120' && card.counters){
+    delete card.counters.effectUses;
+    delete card.counters.wodnyExtraUseSpent;
+  }
 }
 function noteGatchaSet(card){
   if(!['Dauntless','Coordinator'].includes(card.type))return;
@@ -7328,7 +7363,7 @@ async function resolveWhenSetEffect(inst, z, r, c, opts = {}) {
   // Match the authority: field abilities count, but abilities operating only
   // in the opening hand, hand, deck or discard do not count on placement.
   const _hasWhenSet = hasAuthoritativeWhenSetEffect(inst);
-  if(isPlayerSupporterEffectsSuppressed(cp) && inst.type === 'Supporter' && !isFullyEffectImmuneCard(inst)) {
+  if(isPlayerSupporterEffectsSuppressed(cp, inst) && inst.type === 'Supporter' && !isFullyEffectImmuneCard(inst)) {
     if(typeof triggerMajaMischievousActivities === 'function') triggerMajaMischievousActivities(opp, {mode:'suppressed', sourceCard:inst});
     showBlockedAnimation('Effect SUPPRESSED - Semper Fidelis');
     markInitialEffectResolved(inst);
@@ -8302,14 +8337,10 @@ async function resolveSmartInvestments(card, cp) {
       modifyFate(live, 9, 'permanent', cp, {deferBasePresentation:true});
       const after = Math.max(0, Number(live.currentFate ?? live.fate) || 0);
       if(after <= before) return;
-      if(typeof recordHandCardEffectModifier === 'function') {
-        recordHandCardEffectModifier(live, {
-          key:'hugh-roberts-smart-investments',
-          name:'Smart Investments',
-          text:'Smart Investments: this card permanently gained ' + (after - before) + ' Fate.',
-          fateDelta:after - before
-        });
-      }
+      const counters=live.counters ||= {};
+      counters.investmentFate=Number(counters.investmentFate||0)+(after-before);
+      counters.investmentCount=Number(counters.investmentCount||0)+1;
+      counters['investmentGain'+counters.investmentCount]=after-before;
       hand.splice(liveIndex, 1);
       G.players[cp].deck.push(live);
       invested.push(live);
@@ -8984,13 +9015,7 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
           if(typeof window.presentLegacyMoraleDelta==='function') window.presentLegacyMoraleDelta({playerIndex:cp,before:before,after:system.morale[cp],sourceIid:String(inst?.iid||''),semanticSourceCardId:'58',reason:'CROSSROADS_WORKER_COST'});
           else if(typeof window.refreshLegacyMoralePressure==='function') window.refreshLegacyMoralePressure({announce:true});
         }
-        c.effectUsedInitial=false;
-        c._effectTurnLocked=false;
-        c._effectNegatedByReaction=false;
-        c.whenSetActivated=false;
-        delete c._effectActivationInFlight;
-        delete c._pendingWhenSetEffect;
-        delete c._pendingWhenSetActivationInFlight;
+        resetCrossroadsSupporter(c);
         if(typeof addCardToHand==='function') addCardToHand(cp, c);
         else G.players[cp].hand.push(c);
         G.players[cp].discard=G.players[cp].discard.filter(d=>d.iid!==c.iid);
@@ -9174,20 +9199,7 @@ async function _executeWhenSetSwitch(inst, z, r, c, cp, opp, id) {
       break;
     }
     case '71': { // Fort Calvin Watcher: reveal three draws, redirect only the first Character
-      // Flag: next 3 draws by opponent during draw phase are revealed
-      if(!G._fortCalvinActive) G._fortCalvinActive = [];
-      const watchedSeats=G._fourPlayer ? window.getFourPlayerOpponentSeats(cp) : [{id:null}];
-      watchedSeats.forEach(seat=>G._fortCalvinActive.push({
-        targetSeatId:seat.id,
-        owner:cp,
-        remaining:3,
-        characterSent:false,
-        sourceIid:inst.iid || null,
-        lastRevealedName:null,
-        lastRevealedWasCharacter:false,
-        sentCharacterName:null
-      }));
-      toast('Fort Calvin Watcher active — next 3 opponent draws will be revealed!');
+      activateFortCalvinWatcher(cp,inst);
       break;
     }
     case '72': { // Robo en la Noche: steal random card from opponent's hand
@@ -10242,7 +10254,6 @@ async function triggerCharacterEffect(card, z, r, c, opts = {}) {
       pickCardInZone(z,'Select an opponent card in this zone\'s contested row to discard:',async (tgt,tz,tr,tc)=>{
         if(tgt.owner===cp){toast('Must select opponent card');return;}
         if(typeof isFullyEffectImmuneCard === 'function' ? isFullyEffectImmuneCard(tgt) : (tgt.immuneFlag || tgt.id==='76')){showBlockedAnimation('this card is immune');return;}
-        if(tr!==1){toast('Santiago can only target the contested row');return;}
         if(!await payBerkeleyEffectCost(tgt,cp,tz,tr,tc))return;
         discardBoardCard(tgt,tz,tr,tc, {revealDiscard:true,berkeleyCostPaid:true});
         log(cp===0?'p1':'p2',`El Matador del Mares: discarded ${tgt.name}`);
@@ -11957,7 +11968,10 @@ function isSupporterAuraSuppressed(card) {
   return card?.contributesAuras === false || isSupporterEffectSuppressed(card);
 }
 
-function isPlayerSupporterEffectsSuppressed(player) {
+function isPlayerSupporterEffectsSuppressed(player, card) {
+  // Mimicry temporarily borrows the copied card's id and type during resolution.
+  // Semper Fidelis targets the original Supporter, not the borrowed ability.
+  if(card?.id === 'bh05' || card?._bh05CopiedCardId) return false;
   return !!(G && G.oppSuppressedNextTurn && G.suppressTarget === player && !window.getCustardStatuses?.().some(s=>Number(s.playerIndex)===Number(player)));
 }
 
@@ -11978,7 +11992,7 @@ function isSupporterEffectSuppressed(card) {
   if(card._effectSuppressedByReaction || card._lydiaSuppressed) return true;
   if(card._reactionSuppressed) return true;
   if(isCardSuppressedByHenryDong(card)) return true;
-  return isPlayerSupporterEffectsSuppressed(card.owner);
+  return isPlayerSupporterEffectsSuppressed(card.owner, card);
 }
 
 function isEffectImmuneSource(card) {
@@ -12798,7 +12812,7 @@ async function activateVigilantes(card, z, r, c, options) {
   if(G.aiEnabled && cp === Number(G.aiPlayer)){
     const targets=(G.board[z] || []).flat().filter(eligible);
     targets.sort((a,b)=>Number(b.currentFate ?? b.fate ?? 0)-Number(a.currentFate ?? a.fate ?? 0));
-    if(targets.length) markTarget(targets[0]);
+    if(targets.length) markTarget(window.redirectMobileUmbrella(targets[0],cp));
     else {
       card.vigilanteUsed=true;card.whenSetActivated=true;card.effectUsedInitial=true;
       renderEffectResolutionForPlayer(cp,{hand:false});

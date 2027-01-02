@@ -15,6 +15,9 @@ Lost Civilization of the Old Age|旧時代の失われた文明|旧时代失落�
 Whiteboard Drawings|ホワイトボードの絵|白板上的画
 The Chihuahuan Desert|チワワ砂漠|奇瓦瓦沙漠
 The Shores of La Helena|ラ・エレナの海岸|拉海伦娜海岸
++ZXQ0QXZ permanent Fate|運命値が永続的に+ZXQ0QXZ|永久获得ZXQ0QXZ点命运值
+Investments: ZXQ0QXZ · +ZXQ1QXZ permanent Fate|投資ZXQ0QXZ回・運命値が永続的に+ZXQ1QXZ|投资ZXQ0QXZ次 · 永久获得ZXQ1QXZ点命运值
++ZXQ0QXZ permanent Fate from Sandoman.|サンドマンの効果で運命値が永続的に+ZXQ0QXZ。|桑多曼使此牌永久获得ZXQ0QXZ点命运值。
 The Tipping Point|転換点|临界点
 The Tipping Point cannot be entered on turns 16–20.|第16～20ターンは「転換点」に変更できません。|第16至20回合无法切换到“临界点”。
 The Moscow Protest cannot be changed away from once Turn 16 begins.|第16ターン以降は「モスクワ抗議活動」から他の風景に変更できません。|第16回合开始后无法将“莫斯科抗议”换成其他场景。

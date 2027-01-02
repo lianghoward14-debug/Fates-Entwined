@@ -30,7 +30,10 @@ export function clearableStatusChoices(state,viewer=state.activePlayer){
     if(!s.sourceIid || /USED|USE_TRACKER|USE_COUNTER|COUNTER_TRACKER|DELAYED_HAND_DELIVERY/.test(type)
       || s.type==='CARD_USE' || (s.expiresTurn!=null && state.turn>s.expiresTurn))return [];
     const name=YACHIMATA_STATUS[type]?.name||statusNames[type]||title(type);
-    return [{value:String(index),label:name,playerIndex:type==='MORALE_DAMAGE_INFLICTED_ZERO'?s.sourceController:s.playerIndex??s.sourceController,
+    // Keep the affected player for effect decisions, but group these like the HUD.
+    const bySource=['SUPPORTER_EFFECTS_BLOCKED','ZONE_ACTIONS_BLOCKED','FORT_CALVIN_WATCHER','CONSOLIDATION_COST_MODIFIER','BH21_FATE_MORALE_CONCEALMENT','MORALE_DAMAGE_INFLICTED_ZERO'].includes(type);
+    const displayOwner=bySource?(s.sourceController??s.sourceOwner??(1-s.playerIndex)):(s.playerIndex??s.sourceController);
+    return [{value:String(index),label:name,type,...(Number.isFinite(displayOwner)?{displayOwner}:{}),playerIndex:type==='MORALE_DAMAGE_INFLICTED_ZERO'?s.sourceController:s.playerIndex??s.sourceController,
       description:YACHIMATA_STATUS[type]?.description||title(type),sourceIid:s.sourceIid,
       statusId:s.statusId,positive:!s.negative && !['SUPPORTER_EFFECTS_BLOCKED','ZONE_ACTIONS_BLOCKED','FORT_CALVIN_WATCHER','CONSOLIDATION_COST_MODIFIER','POISON_POISON_FRUIT','POOP_THROW','TIME_STOP','MERCHANT_DRAW_DENIAL'].includes(type)}];
   });

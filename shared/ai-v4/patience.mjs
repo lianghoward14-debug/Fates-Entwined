@@ -18,7 +18,7 @@ const step=(s,p,c)=>{
  return r.ok?r.state:null;
 };
 const movesFor=(s,p)=>legalCommandTemplates(s,p).filter(c=>c.type!=='CONCEDE');
-export function burst(s,p,deadline=Infinity){
+export function burst(s,p,deadline=Infinity,opening){
  const hand=s.players[p].hand;
  if(!core.every(id=>hand.some(c=>c.id===id))||moraleConsolidationLimit(s,p)-moraleConsolidationsUsed(s,p)<3)return;
  const [abed,z,h]=core.map(id=>hand.find(c=>c.id===id).iid);
@@ -29,7 +29,7 @@ export function burst(s,p,deadline=Infinity){
  function search(w,path,zone){
    if(performance.now()>deadline||--budget<0||!w||w.outcome||w.turn!==s.turn||w.activePlayer!==p)return;
    const index=path.length;
-   const moves=movesFor(w,p);
+   const moves=index===0&&opening?opening:movesFor(w,p);
    if(index>=3){
      const c=w.pendingPrompt?target(moves,z):moves.find(m=>m.type==='ACTIVATE_EFFECT'&&(m.payload.sourceIid||m.payload.cardIid)===h);
      if(!c||index>=5)return;
@@ -49,7 +49,16 @@ export function burst(s,p,deadline=Infinity){
      (index!==2||c.payload.destination.z===zone));
    const seen=new Set();
    const score=c=>c.payload.tributeIids.reduce((n,id)=>n+(byId.get(id)==='73'?(index===1?10:-8):0)-1,0);
-   rows.sort((a,b)=>score(b)-score(a));
+   // Leave a pair in one zone for Howard and Zsofia, including a local tribute for each.
+   const available=active(w,p).filter(e=>e.card.type==='Supporter');
+   const weight=c=>{
+     const left=available.filter(e=>!c.payload.tributeIids.includes(e.card.iid));
+     const count=z=>left.filter(e=>e.z===z).length;
+     const room=index===0?Math.max(...[0,1,2].map(count)):count(c.payload.destination.z);
+     return score(c)+Math.min(2-index,room)*15;
+   };
+   const weights=new Map(rows.map(c=>[c,weight(c)]));
+   rows.sort((a,b)=>weights.get(b)-weights.get(a));
    for(const c of rows){
      const d=c.payload.destination.z,spent=c.payload.tributeIids;
      const sig=d+'|'+spent.join(',');
@@ -134,7 +143,7 @@ export function patience(s,p,moves,trace,normal){
      if(cover)return cover;
      if(!held('12')&&recruit('12'))return recruit('12');
      if(ahead){
-       for(const id of ['124','05','16']){
+       for(const id of ['05','79','58']){
          const next=pick(lane(id));
          if(next)return next;
        }
@@ -143,7 +152,8 @@ export function patience(s,p,moves,trace,normal){
    return normal(moves);
  }
  if(!missing.length&&!memory.interrupted&&s.turn>=4){
-   const result=burst(w,p,performance.now()+650);
+   const result=burst(w,p,performance.now()+900,moves);
+   if(globalThis.process?.env?.V4_PATIENCE_TRACE)console.log("proof",s.turn,result?.fate,moves.length);
    if(result&&match(moves,key(result.path[0]))){
      Object.assign(memory,{turn:s.turn,z:result.z,predicted:result.fate,queue:result.path.slice(1).map(key)});
      return match(moves,key(result.path[0]));
@@ -159,17 +169,22 @@ export function patience(s,p,moves,trace,normal){
  if(stranded||memory.interrupted||missing.length&&stock>=6&&w.turn>=8){
    const recovery=missing.map(recruit).find(Boolean);
    if(recovery)return recovery;
-   const pony=pick(place('124'));
-   if(pony){memory.pivot=w.turn;return pony;}
-   if(!held('124')&&recruit('124'))return recruit('124');
-   const threat=pick(place('05').filter(c=>own.some(e=>e.card.id==='124'&&e.z===c.payload.destination.z)));
-   if(threat)return threat;
+   // The restored list can recycle searches and Morale pressure with Crossroads.
+   if(w.players[p].discard.some(x=>['60','64','05'].includes(x.id))&&w.moralePressure.morale[p]>35){
+     const recover=pick(place('58'));
+     if(recover)return recover;
+   }
+   const swing=pick(place('05').filter(c=>{
+     const z=c.payload.destination.z;
+     return own.some(e=>e.z===z)&&Math.abs(zoneScore(w,z,p)-zoneScore(w,z,1-p))<=4;
+   }));
+   if(swing){memory.pivot=w.turn;return swing;}
  }
  const kv=place('84').filter(c=>!c.payload.tributeIids.some(id=>fuel.some(e=>e.card.iid===id&&['73','09'].includes(e.card.id))));
  if(kv.length&&(missing.length||stock>=7&&deck.some(c=>c.id==='73')&&hand.filter(c=>c.id==='73').length<2))return pick(kv);
  for(const id of ['28','98','09','73','60','74','79','16','05']){
    const options=place(id);
-   if(options.length&&stock<7){
+   if(options.length&&stock<7||options.length&&stock<10&&!missing.length&&id==='09'){
      const together=options.filter(c=>fuel.some(e=>e.z===c.payload.destination.z));
      return pick(together.length?together:options);
    }

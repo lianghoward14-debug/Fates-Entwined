@@ -7494,6 +7494,11 @@ function buildCardDetailTrackerHTML(card, viewerP, hideCard) {
     label = 'Morale Damage Inflicted';
     value = String(Math.max(0, Number(card.counters?.santiagoMoraleInflicted) || 0));
     sub = Math.max(0, Number(card.counters?.santiagoSupporterCounters) || 0) + ' counters available';
+  } else if(trackerId === '20') {
+    const maxUses = 2 + (isLandscapeActive('igb18') ? 1 : 0);
+    const remaining = card.usesLeft ?? (maxUses - Number(card.counters?.effectUses || 0));
+    label = 'Shield Wall Uses Remaining';
+    value = Math.max(0, remaining) + ' / ' + maxUses;
   } else if(trackerId === '40') {
     const maxUses = 2 + (isLandscapeActive('igb18') ? 1 : 0);
     const uses = Math.max(0, Number(card.usesLeft == null ? maxUses : card.usesLeft) || 0);

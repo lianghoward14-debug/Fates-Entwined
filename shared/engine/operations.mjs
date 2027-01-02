@@ -955,6 +955,12 @@ function changeFate(ctx, operation, absolute){
       entry.card.counters.divaBonusDrained = true;
     }
     commitPermanentFate(entry.card, transformed + chineseMacArthurBonus);
+    if(operation.reason === 'SMART_INVESTMENTS' && gain>0){
+      const counters=entry.card.counters ||= {};
+      counters.investmentFate=Number(counters.investmentFate||0)+gain;
+      counters.investmentCount=Number(counters.investmentCount||0)+1;
+      counters['investmentGain'+counters.investmentCount]=gain;
+    }
     if(operation.reason === 'ANNE_NEW_PATH'){
       entry.card.counters ||= {};
       entry.card.counters.anneFateGained=Number(entry.card.counters.anneFateGained||0)+Math.max(0,gain);
@@ -1116,6 +1122,10 @@ function transferCards(ctx, operation){
     // Only recycling out of discard renews a card's Jimmy contribution.
     if(entry.zone === 'discard' && destinationPile !== 'discard' && card.counters){
       delete card.counters.jimmyReductionEffectCounted;
+      if(card.id==='120' && destinationPile==='hand'){
+        delete card.counters.effectUses;
+        delete card.counters.wodnyExtraUseSpent;
+      }
     }
     const destination = ctx.state.players[playerIndex];
     if(destinationPile === 'deckTop') destination.deck.unshift(card);
@@ -1338,6 +1348,7 @@ function createTimedPlayerStatus(ctx, operation){
     status = {
       statusId,
       type:'TIMED_PLAYER_STATUS',
+      ...(operation.negative?{negative:true}:{}),
       statusType,
       playerIndex,
       sourceIid:operation.sourceIid || null,
@@ -1401,18 +1412,27 @@ function createMatchStatus(ctx, operation){
   }
   const type = String(input.type).toUpperCase();
   if(type==='GATCHA_ROLL'){
-    const rolled=['TIME_STOP','MERCHANT_DRAW_DENIAL','POOP_THROW'][nextInt(ctx.state.rngState,3)];
-    const status={...input,type:rolled,negative:true};
-    if(rolled==='POOP_THROW'){
+    const pool=['TIME_STOP','POOP_THROW','POISON_POISON_FRUIT','SUPPORTER_EFFECTS_BLOCKED',
+      'ZONE_ACTIONS_BLOCKED','FORT_CALVIN_WATCHER','CONSOLIDATION_COST_MODIFIER'];
+    const rolled=pool[nextInt(ctx.state.rngState,pool.length)];
+    const sourceController=1-playerIndex;
+    if(rolled==='SUPPORTER_EFFECTS_BLOCKED' || rolled==='ZONE_ACTIONS_BLOCKED'){
+      const zoneLock=rolled==='ZONE_ACTIONS_BLOCKED';
+      return createTimedPlayerStatus(ctx,{statusType:rolled,sourceIid,sourceController,playerIndex,
+        targetTurns:1,startsNextTargetTurn:zoneLock,negative:true,
+        ...(zoneLock?{zone:nextInt(ctx.state.rngState,3)}:{})});
+    }
+    const status={...input,type:rolled,sourceController,negative:true};
+    if(rolled==='POOP_THROW' || rolled==='POISON_POISON_FRUIT'){
       status.seatId=null;
       status.activeFromTurn=status.expiresTurn=ctx.state.turn+(playerIndex===ctx.state.activePlayer?2:1);
     }
-    if(rolled==='MERCHANT_DRAW_DENIAL'){
-      status.remainingDrawPhases=3;
-      if(ctx.state.fourPlayer && playerIndex===0){
-        return seatsOnSide(0,ctx.state).map(seatId=>createMatchStatus(ctx,{...operation,status:{...status,seatId}}));
-      }
+    if(rolled==='FORT_CALVIN_WATCHER'){
+      // Re-enter the normal operation so each targeted ally gets a draw tracker.
+      return applyOperation(ctx,{type:'CREATE_MATCH_STATUS',sourceIid,sourceController,
+        status:{...status,remaining:3,characterRedirected:false}});
     }
+    if(rolled==='CONSOLIDATION_COST_MODIFIER')Object.assign(status,{value:1,remaining:2});
     return createMatchStatus(ctx,{...operation,status});
   }
   if(type === 'MERCHANT_DRAW_DENIAL'){

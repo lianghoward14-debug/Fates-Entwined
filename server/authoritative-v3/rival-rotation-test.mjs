@@ -10,6 +10,35 @@ import {scripts} from '../../shared/ai-v4/scripts.mjs';
 import {branches} from '../../shared/ai-v4/branches.mjs';
 const decks=pool.getDeckCatalog().opponentDecks;
 assert.equal(decks.length,60);
+// Count each named lead, primary scripted play and required combo once per deck.
+// Search and emergency-only inclusions are not focal roles.
+const cards=catalog.getCardCatalog().cards;
+const focal=new Map(),lines=new Set(),requiredLines=new Set();
+for(const d of decks){
+ const plan=objectives.get(d.baseStrategy);
+ const required=plan?plan.steps.map(x=>x.id):['bh19','89','03'];
+ const main=plan?scripts.get(d.baseStrategy).main.map(x=>x.id):required;
+ const primary=[...required,...main];
+ const combo=required.join(',');
+ assert(!requiredLines.has(combo),d.id+' repeats a required sequence');
+ requiredLines.add(combo);
+ const key=main.join(',');
+ assert(!lines.has(key),d.id+' repeats an opening');
+ lines.add(key);
+ const seen=new Set();
+ for(const id of new Set([d.faceCardId,...primary])){
+   assert(d.ids.includes(id),d.id+' missing '+id);
+   const card=cards.find(c=>c.id===id);
+   if(card.type==='Supporter'||card.rarity==='star')continue;
+   const name=card.name.split(' (')[0].normalize('NFD').replace(/\p{Diacritic}/gu,'');
+   if(seen.has(name))continue;
+   seen.add(name);
+   const roles=focal.get(name)||[];
+   roles.push(d.id);
+   assert(roles.length<=3,card.name+' leads '+roles.join(', '));
+   focal.set(name,roles);
+ }
+}
 for(const d of decks){
  const id=resolveDeck({originalDeck:d.ids}).baseStrategy;
  assert.equal(id,d.baseStrategy);
